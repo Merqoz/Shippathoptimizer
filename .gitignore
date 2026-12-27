@@ -1,0 +1,4 @@
+# The downloaded forecast is not kept here: it is new every few hours
+app/data/live.js
+app/data/many.js
+app/data/log.txt

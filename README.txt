@@ -1,0 +1,168 @@
+﻿SAIL ROUTE PLANNER
+Haugesund to Bergen, and the harbours between
+
+
+START
+  1. Right-click the zip file and choose "Extract all".
+  2. Double-click Start.bat in the new folder.
+
+  Windows may say that it protected your PC, because the file came from the internet.
+  Choose "More info" and then "Run anyway".
+  The app is a web page that opens in its own Microsoft Edge or Chrome window. Nothing is installed.
+  If you have an earlier version, use this folder instead of the old one.
+
+
+THE MAP
+  Whole trip     shows all the routes.
+  Whole map      shows everything the app covers, with the coast around it.
+  Only the map   hides the panels. "Show the panels" or Esc brings them back.
+
+  Drag to move and scroll to zoom. Drag the start or the finish to put it somewhere else.
+  The large boat sails the chosen route. Every tack and gybe is drawn where it is planned, with the
+  current taken into account, so the bow may point a little beside the line. Zoom in to see it well.
+  A dashed line means that the boat goes under engine there.
+
+  Signs on the chosen route show where and when to do something:
+    Engine 20:54 to 23:23     on at the filled dot, off at the ring
+    First reef, Second reef   make the sails smaller there. "Full sail": take the reef out again
+    ½ foresail                roll the foresail half in, to see well and turn easily in narrow water
+    A moon or an anchor       a night or a stop in harbour, with the times you come in and leave
+  Where there is no room for a sign you only see its mark. Zoom in to read it.
+  The time scale at the bottom shows the same: green for the sails (the paler, the less sail), pink for
+  the engine and a shade where it is dark. A night in harbour is folded into a narrow strip.
+
+
+START NOW, BEST TIME OR NIGHT STOPS
+  Start now     Up to six different routes, leaving now.
+  Best time     Works out the best route for every hour of the next 24 and compares them.
+  Night stops   Looks at the whole forecast, two and a half days, and asks: when should I leave, and
+                should I sleep in a harbour on the way? It compares the harbours that are little of a
+                detour, with up to two stops of at least 7 hours, and shows the best plans with
+                different harbours. The table compares the best plan with leaving now.
+
+  A plan is good when little time is spent under way, in the dark and above your limits:
+    An hour in the dark counts as two. You can change that. "Dark" means that the sun is more than
+    6 degrees below the horizon, so that land and small boats are hard to see.
+    Time above your limits counts three times as much as in the choice of a route.
+    Each hour beyond 12 without a stop counts as three. You can change the 12.
+    Each stop counts as one hour, and each hour that you arrive later as 3 minutes.
+  The app does not know whether a harbour has room, or how deep it is at the quay. Check that first.
+
+
+THE FORECAST
+  Start.bat downloads these, at most every two hours:
+    wind       every kilometre and every hour, about two and a half days ahead   MET Norway
+    current    every 800 m and every hour, tide included                         MET Norway
+    waves      every 4 km at sea                                                 MET Norway
+    tide       high and low water in Bergen                                      Kartverket
+  It is about 15 MB, so on a slow line it takes some minutes before the app opens. If the detailed
+  forecast cannot be reached, the simpler one of 5 MB is used, and the lower left corner says so.
+  Then 30 versions of the wind forecast follow, about 12 MB, while the app is open. The black window
+  closes by itself when they are there.
+
+  Gusts come from the forecast when it has them. Where there are no gusts or waves in the forecast,
+  as in the fjords, they are estimated from the wind, the land around and the open water.
+
+  Without internet the app uses your last download. If that is too old, it shows a real sample
+  forecast from 16 to 18 November 2015. A yellow box at the lower left tells you when it does.
+
+
+THE TIDE IN NARROW SOUNDS
+  A forecast with 800 m between the points cannot see a sound that is 700 m wide. The pilot book,
+  Den norske los, tells when the stream runs hardest there, counted from high water in Bergen.
+  In these sounds the app keeps the slow drift from the forecast, and lets the tide follow the
+  pilot book and the size of today's tide: Vatlestraumen, Stokksundet, Nyleia, Lukksundet and
+  Salhusstraumen. The text about a route says when you pass, what the stream does and when it turns.
+  For Vatlestraumen the book only says "several knots". The app uses 2.5 knots at spring tide, on top
+  of the drift. That is a guess. You can change it in app\data\places.js.
+
+
+HOW SURE IS THE ANSWER?
+  A forecast is never quite right, so MET Norway makes 30 versions of it. The app sails your trip in
+  all of them, the same way round the islands but with the tacks that each wind asks for.
+  "Allow for" is the time that 9 of 10 versions stay under. The grey band in the graph of the start
+  hours holds 8 of 10 versions: a wide band means an uncertain hour.
+  Quickest   the start with the shortest trip in the forecast itself.
+  Safest     the start that still looks good when the forecast is wrong: the best of the bad cases,
+             where strong wind, gusts and waves above your limits count three times as much as usual.
+  The sample day has only one forecast. There the app makes up 30 versions with typical mistakes:
+  up to about 3 hours early or late, 20 % weaker or stronger, and 20 degrees to either side.
+
+
+YOUR BOAT
+  The panel on the right holds a photo, name, type, length, draft, mast height and notes.
+  Bridges that are too low for your mast are avoided. With a draft above 4 m the routes keep to
+  water deeper than 10 m.
+  The photo, the details and your polars stay in the browser on this computer.
+
+  Six numbers decide how the boat is sailed:
+  Time per tack    The time you lose each time you tack or gybe. A trained crew loses about 15 seconds,
+                   two people on a cruise often a minute or more. A higher number gives longer legs.
+  Engine speed     Your speed under engine in calm weather. Wind from ahead slows the boat down: against
+                   25 knots, 5.5 knots become 3.7. The boat leaves and enters harbours under engine,
+                   about half a nautical mile, and may use it in sounds with less than about 1.2 km
+                   between the shallows. Setting or lowering the sails counts as 2 minutes.
+                   Under engine you follow the rules for motor boats.
+                   0 means never. Then the app waits for an hour when the stream lets you through.
+  Engine below     In open water the engine starts where the sails would give less than this towards
+                   the goal, the tacks included. It must also be clearly faster than the sails, so it
+                   does not start against a strong wind. 0 means never in open water.
+  First reef,      The wind felt on board that calls for smaller sails. That is the wind and your own
+  Second reef      speed together: against the wind, 13 knots in the forecast feel like 18. A reef goes
+                   in ten minutes before it is needed, and stays in when it is soon needed again.
+                   0 for the first reef means no signs for the sails at all. Reefs do not change the
+                   speed in the calculation, because a polar is made for the right amount of sail.
+  From shallows    How far to keep from water under 5 m where there is room. Where there is less room
+                   the route goes as close as about 150 m, and 40 m in the main fairways.
+
+
+YOUR POLAR
+  The polar tells how fast your boat sails for each wind speed and wind angle.
+  Choose "Add a polar", or drag a file onto the window.
+
+  CSV file   Wind angles down the side and wind speeds along the top, or the other way round.
+             app\polars\typical-35ft.csv shows the layout.
+  Picture    A screenshot, scan or photo of the round graph (PNG, JPG and others).
+             The app draws the lines it found on top of your picture. Compare them, check the wind
+             speeds, above all the yellow ones, and choose "Use this polar".
+  PDF        Open it, press Windows + Shift + S, mark the graph, go back to the app and press Ctrl+V.
+
+  Large and sharp pictures read best. If the lines look wrong, drag the cross to the centre of the
+  graph, the ring to one of its circles and 0° to straight ahead. Remove lines that should not be there,
+  and click on lines that were missed. "Save as CSV" keeps the result as a table that you can edit.
+
+
+HOW THE BEST ROUTE IS CHOSEN
+  The quickest route wins, but time above your limits counts extra: 35 % for each knot of wind,
+  25 % for each knot of gusts and 14 % for each 10 cm of waves above them. Only the worst of the three
+  counts. Open "Limits" to change them, or set them to 0 to go by time alone. Time spent nearer the
+  shallows than you asked for counts 60 to 120 % extra.
+  Every tack takes the time you set for it, and the route uses the full width of a fjord. The boat is
+  held at most a few degrees closer to the wind than the best angle in your polar.
+
+  Against zigzag: each turn in tight water also counts 5 minutes extra, so the route takes one long leg
+  or the engine instead of many short legs. Tight means less than about 1.2 km between the shallows, and
+  the extra fades to a third where there are 2.2 km. Starting or stopping the engine counts the same.
+  These minutes only decide which route is chosen. They are not added to the trip time.
+  Change the number above the list of routes: 0 goes by time alone, a higher number gives fewer turns.
+
+
+WHAT THE APP DOES NOT KNOW
+  Other boats and who gives way, closures and notices, and speed limits.
+  Waves do not slow the boat down in the calculation. They only count against your limit.
+  Steep waves where wind and tide meet are not in it either.
+  Bridge heights are listed for this stretch of coast only.
+  Whether a harbour has room for you, and how tired the crew is.
+  This is a planning aid. Do not navigate by it. Check the official chart before you sail.
+
+
+CHANGE IT YOURSELF
+  app\data\places.js    harbours, main fairways, bridges, narrow sounds, names on the chart
+  app\js\engine.js      the route calculation
+  app\js\nights.js      how plans with night stops are compared
+  app\js\sun.js         when it is dark
+  app\js\graph.js       reading a polar from a picture
+  app\start.ps1         the download. MET Norway asks for a contact address: put your e-mail near the top.
+  app\fetch.cs          reads the detailed forecast. Windows compiles it at each start.
+
+  Sources and licences: app\licences.txt
