@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sail Route Planner</title>
+<meta name="description" content="Plans sailing trips between Bergen and Haugesund with wind, current, depths and your own polar. Planning aid, not for navigation.">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -102,7 +105,7 @@
     <div class="row"><button id="big" type="button">Enlarge</button><button id="csv" type="button">Save as CSV</button><button id="drop" type="button" hidden>Remove</button></div>
     <input id="file" type="file" accept=".csv,.pol,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg" hidden>
     <p id="polarNote" role="status"></p>
-    <p class="hint">From a CSV file or a picture. Ctrl+V works too.</p>
+    <p class="hint">From a CSV file or a picture.<span class="keys"> Ctrl+V works too.</span></p>
     <p class="sentence">The boat reaches <input id="percent" type="number" min="50" max="110" step="5" value="85" aria-label="Percent of polar speed"> % of this polar.</p>
   </section>
 </aside>

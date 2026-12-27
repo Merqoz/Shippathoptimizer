@@ -32,6 +32,7 @@
     return { kind, start: f.start, hours: f.hours, tide: table || [], streams, gustKind: sea.gust.kind, waveKind: sea.wave.kind, wx: E.makeWeather(f.wind, f.current, sea.gust, sea.wave), ...more };
   }
   let src, trouble = ''; const L = window.LIVE, web = location.protocol !== 'file:';      // web: opened as a page, not from a folder with Start.bat
+  if (web) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'app.webmanifest'; document.head.append(l); }      // lets a phone put it on the home screen
   if (L && (L.detail || L.wind)) {
     try {
       let f = null, fine = false; if (L.detail) f = await DETAIL.forecast(L.detail, C, unzip), fine = true; else f = GRIB.forecast(bytes(L.wind), bytes(L.current), C);
@@ -98,6 +99,7 @@
   let queue = [], turnsLeft = [];
   const places = { airGap: P.airGap, fairways: P.fairways.map(f => [f[1], f[2].map(xy)]), bridges: P.bridges.map(b => [b[0], b[1], xy(b[2]), xy(b[3])]), passages: P.passages.map(p => [p[0], xy(p[1]), xy(p[2])]), sounds: sounds.filter(z => z.kn >= 2).map(z => [900, z.line]) };
   const code = URL.createObjectURL(new Blob([`(${workerMain})((${makeEngine})())`], { type: 'text/javascript' })), team = [];
+  const touch = matchMedia('(pointer: coarse)').matches;                 // phones and tablets have less memory
   function hire() {
     const w = new Worker(code), m = { w, busy: false, ready: false }; team.push(m);
     w.onmessage = e => heard(m, e.data); w.onerror = e => fail('The route engine stopped: ' + e.message);
@@ -119,7 +121,7 @@
     if (queue.length) { m.busy = true; m.w.postMessage(queue.shift()); }
     else if (turnsLeft.length) { m.busy = true; m.w.postMessage({ cmd: 'version', job: S.sureJob, m: turnsLeft.shift(), items: S.sureItems.map(z => ({ p: z.p, points: z.points })) }); }
   }
-  const staff = most => { const want = Math.max(2, Math.min(6, most, (navigator.hardwareConcurrency || 4) - 1)); while (team.length < want) hire(); team.forEach(next); };
+  const staff = most => { const want = Math.max(2, Math.min(touch ? 3 : 6, most, (navigator.hardwareConcurrency || 4) - 1)); while (team.length < want) hire(); team.forEach(next); };
   function fail(t) { $('bar').hidden = true; $('list').style.opacity = 1; $('fault').hidden = false; $('fault').textContent = t; }
 
   /* ---------- five routes for one start time ---------- */
@@ -171,7 +173,7 @@
     const nightly = !!S.routes[0].legs; $('colTime').textContent = nightly ? 'Under way' : 'Time'; $('colLast').textContent = nightly ? 'In the dark' : 'Tide';
     for (const b of [...$('list').tBodies]) b.remove(); $('list').insertAdjacentHTML('beforeend', S.routes.map((r, i) => {
       const tide = Math.round((r.noCurrent - r.hours) * 60), over = r.windyHours > 0.08 || r.gustyHours > 0.08, best = !i && S.routes.length > 1, last = r.legs ? r.dark > 1 / 60 ? brief(r.dark) : 'none' : $('tide').checked ? (tide > 0 ? `saves ${tide} min` : tide < 0 ? `costs ${-tide} min` : 'no change') : 'off';
-      return `<tbody data-i="${i}" class="${best ? 'best' : ''}" style="--c:${r.color}"><tr><td rowspan="2"><span class="no">${i + 1}</span></td><td class="t">${dur(r.hours)}</td><td>${hhmm(r.arrive)}${!r.legs && F.w.format(at(r.arrive)) === F.w.format(at(S.t0)) ? '' : ` <small>${F.w.format(at(r.arrive))}</small>`}</td><td><span class="${over ? 'over' : ''}">${Math.round(r.maxWind)} kn</span></td><td>${r.tacks + r.gybes}</td><td>${last}</td></tr><tr><td colspan="5">${best ? `<span class="tag">Best ${r.legs ? 'plan' : 'choice'}</span> ` : ''}<span class="name" role="button" tabindex="0">${html(r.legs ? `${r.name}. Leaves ${[r.start, ...r.stays.map(z => z.to)].map(when).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : r.name)}</span></td></tr></tbody>`;
+      return `<tbody data-i="${i}" class="${best ? 'best' : ''}" style="--c:${r.color}"><tr><td rowspan="2"><span class="no">${i + 1}</span></td><td class="t">${dur(r.hours).replace(/ min$/, '<span class="min"> min</span>')}</td><td>${hhmm(r.arrive)}${!r.legs && F.w.format(at(r.arrive)) === F.w.format(at(S.t0)) ? '' : ` <small>${F.w.format(at(r.arrive))}</small>`}</td><td><span class="${over ? 'over' : ''}">${Math.round(r.maxWind)} kn</span></td><td>${r.tacks + r.gybes}</td><td>${last}</td></tr><tr><td colspan="5">${best ? `<span class="tag">Best ${r.legs ? 'plan' : 'choice'}</span> ` : ''}<span class="name" role="button" tabindex="0">${html(r.legs ? `${r.name}. Leaves ${[r.start, ...r.stays.map(z => z.to)].map(when).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : r.name)}</span></td></tr></tbody>`;
     }).join(''));
   }
   function pick(i) {
@@ -390,7 +392,7 @@
   map.on('offline', () => { map.show.tiles = false; document.querySelector('[data-show=tiles]').setAttribute('aria-pressed', false); map.refresh(); toast('The official sea chart needs an internet connection. Showing the built-in chart.'); });
   for (const b of document.querySelectorAll('[data-show]')) b.onclick = () => { const k = b.dataset.show; map.show[k] = !map.show[k]; b.setAttribute('aria-pressed', map.show[k]); map.refresh(); };
   // the whole chart is on screen from the start; short trips get a closer look
-  const whole = () => map.fit(map.area, 14, [50, 0, 40, 0]), trip = () => map.fit(S.routes.length ? S.routes.flatMap(r => r.points) : S.ends, 46, [36, 0, 24, 0]);
+  const phone = () => innerWidth <= 860, top = () => $('tools').offsetHeight + 16, whole = () => map.fit(map.area, phone() ? 8 : 14, [top(), 0, phone() ? 58 : 40, 0]), trip = () => map.fit(S.routes.length ? S.routes.flatMap(r => r.points) : S.ends, phone() ? 24 : 46, [phone() ? top() : 36, 0, phone() ? 52 : 24, 0]);
   function frame(pts) { const y = pts.map(p => p[1]); if (Math.max(...y) - Math.min(...y) > 0.4 * C.h * C.cell) whole(); else trip(); }
   $('in').onclick = () => map.zoom(1.5); $('out').onclick = () => map.zoom(1 / 1.5); $('fit').onclick = trip; $('all').onclick = whole;
   const panels = () => { const w = document.body.classList.contains('wide'), b = document.body.classList.contains('noboat'); $('wide').setAttribute('aria-pressed', w); $('wide').textContent = w ? 'Show the panels' : 'Only the map'; $('boatOn').setAttribute('aria-pressed', !w && !b); $('boatOn').hidden = w; strip(); };

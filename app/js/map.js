@@ -243,14 +243,14 @@ function makeMap(base, over, E, info) {
 
   /* ----- pointer ----- */
   const fingers = new Map(); let moved = 0;
-  const nearEnd = (px, py) => ends ? ends.findIndex(p => { const [x, y] = scr(p[0], p[1]); return Math.hypot(px - x, py - y) < 16; }) : -1;
-  function nearRoute(px, py) {
-    let best = -1, bd = 9; routes.forEach((r, i) => { for (let k = 1; k < r.points.length; k++) {
+  const nearEnd = (px, py, finger) => ends ? ends.findIndex(p => { const [x, y] = scr(p[0], p[1]); return Math.hypot(px - x, py - y) < (finger ? 28 : 16); }) : -1;
+  function nearRoute(px, py, finger) {
+    let best = -1, bd = finger ? 20 : 9; routes.forEach((r, i) => { for (let k = 1; k < r.points.length; k++) {
       const [xa, ya] = scr(...r.points[k - 1]), [xb, yb] = scr(...r.points[k]), ex = xb - xa, ey = yb - ya, l = ex * ex + ey * ey, f = l ? Math.max(0, Math.min(1, ((px - xa) * ex + (py - ya) * ey) / l)) : 0, d = Math.hypot(px - xa - f * ex, py - ya - f * ey) + (i === sel ? 0 : i * 0.01);
       if (d < bd) { bd = d; best = i; } } }); return best;
   }
   const pos = e => { const r = over.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  over.addEventListener('pointerdown', e => { const p = pos(e); over.setPointerCapture(e.pointerId); fingers.set(e.pointerId, p); moved = 0; const n = nearEnd(...p); drag = fingers.size === 1 && n >= 0 ? { end: n } : { pan: true }; });
+  over.addEventListener('pointerdown', e => { const p = pos(e); over.setPointerCapture(e.pointerId); fingers.set(e.pointerId, p); moved = 0; const n = nearEnd(...p, e.pointerType === 'touch'); drag = fingers.size === 1 && n >= 0 ? { end: n } : { pan: true }; });
   over.addEventListener('pointermove', e => {
     const p = pos(e), was = fingers.get(e.pointerId);
     if (!was) { const n = nearEnd(...p), r = n < 0 ? nearRoute(...p) : -1; over.style.cursor = n >= 0 ? 'grab' : r >= 0 ? 'pointer' : 'default'; if (r !== hot) { hot = r; emit('hover', r); dirtyOver(); } emit('point', world(...p)); return; }
@@ -262,7 +262,7 @@ function makeMap(base, over, E, info) {
   });
   const up = e => {
     if (!fingers.has(e.pointerId)) return; const p = pos(e); fingers.delete(e.pointerId);
-    if (drag && drag.end >= 0 && moved > 4) emit('end', drag.end, ends[drag.end]); else if (moved < 5) { const r = nearRoute(...p); if (r >= 0) emit('pick', r); } drag = null;
+    if (drag && drag.end >= 0 && moved > 4) emit('end', drag.end, ends[drag.end]); else if (moved < (e.pointerType === 'touch' ? 12 : 5)) { const r = nearRoute(...p, e.pointerType === 'touch'); if (r >= 0) emit('pick', r); } drag = null;
   };
   over.addEventListener('pointerup', up); over.addEventListener('pointercancel', up);
   over.addEventListener('pointerleave', () => { if (hot >= 0) { hot = -1; emit('hover', -1); dirtyOver(); } emit('point', null); });
