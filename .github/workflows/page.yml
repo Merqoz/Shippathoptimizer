@@ -58,6 +58,18 @@ jobs:
         with:
           path: app
 
+  try:
+    name: Try it the way a PC does
+    # only after a change in the repository, and it never stops the page from being published
+    if: github.event_name != 'schedule'
+    continue-on-error: true
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - shell: powershell
+        run: .\.github\try.ps1
+
   publish:
     name: Publish the page
     needs: [ready, weather]
