@@ -291,8 +291,8 @@ public static class SailForecast
         {
             if (b[i] != 'G' || b[i + 1] != 'R' || b[i + 2] != 'I' || b[i + 3] != 'B') { i++; continue; }
             int size = b[i + 4] << 16 | b[i + 5] << 8 | b[i + 6], p = i + 8; if (b[i + 7] != 1 || size < 40 || i + size > b.Length) return b;      // not the kind of file described above: leave it alone
-            bool height = b[p + 8] == 100 || b[p + 8] == 229 && b[p + 3] == 140, everyHour = b[p + 17] == 1 && b[p + 20] == 0;
-            if (height && !(everyHour && b[p + 18] % 3 != 0)) { o.Write(b, i, size); n++; }
+            bool height = b[p + 8] == 100 || b[p + 8] == 229 && b[p + 3] == 140, hourly = b[p + 17] == 1 && b[p + 20] == 0;
+            if (height && !(hourly && (b[p + 15] + b[p + 18]) % 3 != 0)) { o.Write(b, i, size); n++; }
             i += size;
         }
         return n < 9 ? b : o.ToArray();
