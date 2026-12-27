@@ -11,6 +11,7 @@ $old = Join-Path ([IO.Path]::GetTempPath()) 'forecast-on-the-page'
 $log = New-Object System.Collections.Generic.List[string]
 function Note($text) { $line = "$text"; Write-Host $line; $log.Add($line) }
 
+$clock = [Diagnostics.Stopwatch]::StartNew()
 Note ('Checked ' + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC')
 
 # 1. what the page has now. Dated back a few hours, so that start.ps1 looks for something newer
@@ -41,8 +42,12 @@ Note ''
 Test-Forecast
 if ($LASTEXITCODE -eq 1) { Restore 'live.js' 'LIVE' 'The newest forecast could not be read.'; Test-Forecast }
 if ($LASTEXITCODE -eq 2) { Restore 'many.js' 'MANY' 'The versions could not be read.' }
+$size = foreach ($name in 'live.js', 'many.js') { $file = Get-Item (Join-Path $data $name) -ErrorAction SilentlyContinue; if ($file) { '{0} {1:0.0} MB' -f $name, ($file.Length / 1MB) } }
+Note ('  Size      ' + ($size -join ', '))
+Note ('  Ready     ' + [math]::Round($clock.Elapsed.TotalSeconds) + ' seconds after the start')
 
 [IO.File]::WriteAllLines((Join-Path $data 'log.txt'), $log)
-# the same on the page of this run on GitHub
+# the same on the page of this run on GitHub, and as a note there that can be read without signing in
 if ($env:GITHUB_STEP_SUMMARY) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "``````text`n" + ($log -join "`n") + "`n```````n") }
+if ($env:GITHUB_ACTIONS) { Write-Host ('::notice title=The weather for the page::' + (($log -join "`n") -replace '%', '%25' -replace "`n", '%0A')) }
 exit 0

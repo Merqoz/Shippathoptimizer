@@ -16,8 +16,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ready:
+    name: Is the web page switched on?
+    # Settings > Pages > Source must be "GitHub Actions". Without that nothing can be published
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      switched: ${{ steps.setting.outputs.switched }}
+    steps:
+      - id: setting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || true)
+          if [ "$kind" = workflow ]; then echo "switched=yes" >> "$GITHUB_OUTPUT"; exit; fi
+          echo "switched=no" >> "$GITHUB_OUTPUT"
+          echo "::warning title=The web page is not switched on::Open Settings > Pages in this repository and set Source to GitHub Actions. The page then comes online at the next run."
+
   weather:
     name: Get the weather
+    needs: ready
+    # no need to ask for new weather every three hours when there is no page to put it on
+    if: needs.ready.outputs.switched == 'yes' || github.event_name != 'schedule'
     # Windows, because this is the same script that gets the weather on a PC
     runs-on: windows-latest
     timeout-minutes: 20
@@ -38,8 +60,8 @@ jobs:
 
   publish:
     name: Publish the page
-    # Fails until Settings > Pages > Source is set to "GitHub Actions"
-    needs: weather
+    needs: [ready, weather]
+    if: needs.ready.outputs.switched == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
