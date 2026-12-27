@@ -9,6 +9,8 @@ START
   Windows may say that it protected your PC, because the file came from the internet.
   Choose "More info" and then "Run anyway".
   The app is a web page that opens in its own Microsoft Edge or Chrome window. Nothing is installed.
+  The same app is on the web, also for a phone, with new weather every three hours:
+  https://merqoz.github.io/Shippathoptimizer/
   If you have an earlier version, use this folder instead of the old one.
 
 
@@ -55,10 +57,10 @@ THE FORECAST
     current    every 800 m and every hour, tide included                         MET Norway
     waves      every 4 km at sea                                                 MET Norway
     tide       high and low water in Bergen                                      Kartverket
-  It is about 15 MB, so on a slow line it takes some minutes before the app opens. If the detailed
-  forecast cannot be reached, the simpler one of 5 MB is used, and the lower left corner says so.
-  Then 30 versions of the wind forecast follow, about 12 MB, while the app is open. The black window
-  closes by itself when they are there.
+  On a normal line the app opens within a minute. On a slow one it can take some minutes, because
+  it is about 15 MB. If the detailed forecast cannot be reached, the simpler one of 5 MB is used, and
+  the lower left corner says so. Then 30 versions of the wind forecast follow, about 12 MB, while the
+  app is open. The black window closes by itself when they are there.
 
   Gusts come from the forecast when it has them. Where there are no gusts or waves in the forecast,
   as in the fjords, they are estimated from the wind, the land around and the open water.

@@ -29,6 +29,7 @@ The full guide is in [README.txt](README.txt).
 
 GitHub runs [page.yml](.github/workflows/page.yml) every three hours. It gets the forecast with the same script as on a PC, checks that the app can read it, and puts the page online. If there is no new forecast, the page keeps the one it has.
 
+- The web page must be switched on once: **Settings**, **Pages**, **Source**: GitHub Actions. Until then nothing is published.
 - What happened the last time: [log.txt](https://merqoz.github.io/Shippathoptimizer/data/log.txt)
 - To get new weather at once: **Actions**, **Web page**, **Run workflow**
 - GitHub pauses the job when nothing in the repository has changed for 60 days. You can turn it on again under **Actions**.
@@ -45,6 +46,8 @@ GitHub runs [page.yml](.github/workflows/page.yml) every three hours. It gets th
 | `tests` | Checks that run with Node. Nothing to install: `node tests/known.js` |
 
 `known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours.
+
+The others need a downloaded forecast in `app/data`. `forecast.js` checks that the app can read it, `compare.js` compares it with MET Norway's simpler forecast, and `open.js` opens the app in Edge or Chrome and presses **Start now**. After each change GitHub also runs `Start.bat` on a Windows PC.
 
 ## Data
 
