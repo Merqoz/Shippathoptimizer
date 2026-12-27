@@ -61,9 +61,7 @@
     if (M.times[0] > src.start / 36e5 + 6 || M.times[M.times.length - 1] < src.start / 36e5 + 24) throw new Error('The versions are out of date.');
     return DETAIL.versions(M, C, unzip, src.start);
   }
-  let many = null; const wants = src.kind === 'live' && window.MANY && window.MANY.wait;           // start.ps1 is still getting them
-  if (src.kind === 'live' && !wants) try { many = await readMany(window.MANY); } catch (err) { console.info(err.message); }
-  if (!many && !wants) many = madeUp();
+  let many = src.kind === 'live' ? null : madeUp();                       // the real ones are a large file, so the app opens first and fetches them afterwards
 
   /* ---------- clock and words ---------- */
   const dark = SUN.dark(src.start, 0, src.hours + 30, 60, 5.2);                  // hours too dark to see well, for the middle of the chart
@@ -344,13 +342,13 @@
   function sureText() {
     const e = $('sure'), r = S.routes[S.sel]; if (!e || !r) return; const z = r.sure, lim = val('limit') || val('gust') || val('wave'), made = many && many.kind === 'made';
     e.innerHTML = '<b>How sure:</b> ' + (z ? `8 of 10 versions of the forecast give ${dur(z.low)} to ${dur(z.allow)}. Allow for ${dur(z.allow)}.${lim ? ` ${z.over ? z.over === z.n ? `All ${z.n}` : `${z.over} of ${z.n}` : `None of ${z.n}`} go above your limits for more than 15 minutes.` : ''}${made ? ` <span class="soft">${src.kind === 'live' ? 'MET Norway\'s 30 versions could not be used' : 'The sample day has only one forecast'}, so these are 30 made-up ones with typical mistakes.</span>` : ''}`
-      : z === null ? 'the current is so strong that some versions of the forecast give no way through under sail.' : S.sureJob ? `checking ${many.members} versions of the forecast, ${S.sureGot.size} done.` : many ? 'checking the versions of the forecast.' : 'waiting for 30 versions of the forecast. They come within a few minutes.');
+      : z === null ? 'the current is so strong that some versions of the forecast give no way through under sail.' : S.sureJob ? `checking ${many.members} versions of the forecast, ${S.sureGot.size} done.` : many ? 'checking the versions of the forecast.' : web ? 'getting 30 versions of the forecast.' : 'waiting for 30 versions of the forecast. They come within a few minutes.');
   }
-  // the 30 versions are downloaded while the app is open: look for them every few seconds
-  if (wants) { let tries = 0; const look = () => { const t = document.createElement('script'); t.src = 'data/many.js?' + (++tries); t.onload = t.onerror = async () => {
+  // On a PC, start.ps1 may still be downloading the 30 versions while the app is open: look for them every few seconds.
+  if (!many) { let tries = 0; const look = () => { const t = document.createElement('script'); t.src = 'data/many.js?' + (++tries); t.onload = t.onerror = async () => {
     t.remove(); if (window.MANY && window.MANY.wait && tries < 120) { setTimeout(look, 4000); return; }
     try { many = await readMany(window.MANY); } catch (err) { console.info(err.message); many = madeUp(); }
-    window.MANY = null; for (const m of team) m.w.postMessage({ cmd: 'many', many }); if ($('bar').hidden && !queue.length) assess(); }; document.head.append(t); }; setTimeout(look, 4000); }
+    window.MANY = null; for (const m of team) m.w.postMessage({ cmd: 'many', many }); if ($('bar').hidden && !queue.length) assess(); }; document.head.append(t); }; setTimeout(look, 300); }
 
   function begin(mode) {
     S.mode = mode; S.later = S.planJob = 0; queue = []; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode); const nightly = mode === 'nights';

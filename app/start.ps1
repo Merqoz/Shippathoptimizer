@@ -38,7 +38,7 @@ function Get-Grib($content) {
   $data = Get-Bytes ($grib + $content)
   # every GRIB file starts with these four letters
   if ($data.Length -lt 1000 -or [Text.Encoding]::ASCII.GetString($data, 0, 4) -ne 'GRIB') { throw 'The answer was not a forecast file.' }
-  [Convert]::ToBase64String($data)
+  return ,$data
 }
 
 function Use-Reader {
@@ -78,12 +78,16 @@ if (Test-Fresh $live 2) {
       $why = Reason $_
       Say "That did not work: $why"
       Say 'Getting the simpler forecast instead...'
-      $wind = Get-Grib 'weather'
-      $current = Get-Grib 'current'
+      $wind = [Convert]::ToBase64String((Get-Grib 'weather'))
+      $current = [Convert]::ToBase64String((Get-Grib 'current'))
       $parts += ('wind: "' + $wind + '"'), ('current: "' + $current + '"'), ('plain: "' + $why + '"')
     }
     Say 'Getting the waves, and high and low water in Bergen...'
-    try { $parts += 'waves: "' + (Get-Grib 'waves') + '"' } catch { Say "No waves: $(Reason $_)" }
+    try {
+      $waves = Get-Grib 'waves'
+      try { Use-Reader; $waves = [SailForecast]::Waves($waves) } catch { }                    # only what the app needs of it
+      $parts += 'waves: "' + [Convert]::ToBase64String($waves) + '"'
+    } catch { Say "No waves: $(Reason $_)" }
     try {
       $plain = [Globalization.CultureInfo]::InvariantCulture
       $from = (Get-Date).ToUniversalTime().AddHours(-12).ToString('yyyy-MM-ddTHH:mm', $plain)

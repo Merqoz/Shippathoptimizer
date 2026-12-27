@@ -197,7 +197,7 @@ const GRIB = (function () {
   }
 
   // Height of the waves (wind sea and swell together, metres) on the grid 'spec', for the hours from start on. have: where the file has waves.
-  const isWave = m => m.discipline === -1 ? m.param === 100 && m.table < 128 || m.param === 229 && m.table === 140 : m.discipline === 10 && m.category === 0 && m.param === 3;
+  const isWave = m => m.discipline === -1 ? m.param === 100 && m.table <= 128 || m.param === 229 && m.table === 140 : m.discipline === 10 && m.category === 0 && m.param === 3;
   function waves(b, chart, start, hours, spec) {
     const by = new Map(); for (const m of read(b)) if (isWave(m)) { const h = Math.round((m.time - start) / 36e5); if (!by.has(h)) by.set(h, m); }
     const at = [...by.keys()].sort((a, b) => a - b); if (at.length < 4 || at[0] > 6 || at[at.length - 1] < Math.min(24, hours - 1)) throw new Error('No usable waves were found in the downloaded file.');
