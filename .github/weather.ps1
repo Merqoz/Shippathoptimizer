@@ -42,6 +42,17 @@ Note ''
 Test-Forecast
 if ($LASTEXITCODE -eq 1) { Restore 'live.js' 'LIVE' 'The newest forecast could not be read.'; Test-Forecast }
 if ($LASTEXITCODE -eq 2) { Restore 'many.js' 'MANY' 'The versions could not be read.' }
+# after a change in the repository: does the simpler forecast tell the same weather? Not every three hours, it is one more download
+if ($env:GITHUB_EVENT_NAME -and $env:GITHUB_EVENT_NAME -ne 'schedule') {
+  try {
+    $agent = "SailRoutePlanner/1.1 (https://github.com/$env:GITHUB_REPOSITORY)"
+    $pair = foreach ($what in 'weather', 'current') {
+      $file = Join-Path $old "$what.grb"; $file
+      Invoke-WebRequest "https://api.met.no/weatherapi/gribfiles/1.1/?area=west_norway&content=$what" -OutFile $file -UserAgent $agent -UseBasicParsing -TimeoutSec 60
+    }
+    & { $ErrorActionPreference = 'Continue'; & node (Join-Path $root 'tests/compare.js') $pair[0] $pair[1] 2>&1 | ForEach-Object { Note $_ } }
+  } catch { Note "  Not compared: $($_.Exception.Message)" }
+}
 $size = foreach ($name in 'live.js', 'many.js') { $file = Get-Item (Join-Path $data $name) -ErrorAction SilentlyContinue; if ($file) { '{0} {1:0.0} MB' -f $name, ($file.Length / 1MB) } }
 Note ('  Size      ' + ($size -join ', '))
 Note ('  Ready     ' + [math]::Round($clock.Elapsed.TotalSeconds) + ' seconds after the start')

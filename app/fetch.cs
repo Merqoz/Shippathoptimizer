@@ -215,10 +215,11 @@ public static class SailForecast
     static string Zip(byte[] b) { var o = new MemoryStream(); using (var z = new GZipStream(o, CompressionMode.Compress, true)) z.Write(b, 0, b.Length); return "\"" + Convert.ToBase64String(o.ToArray()) + "\""; }
     static string Zip(double[] v) { var b = new byte[v.Length * 4]; Buffer.BlockCopy(Array.ConvertAll(v, x => (float)x), 0, b, 0, b.Length); return Zip(b); }
     // Whole hundredths, each as the difference from the hour before at the same point. -32768 = no value.
-    static string Zip(double[] v, int layers, bool[] keep)
+    // round: to the nearest 2, 5 or 10 hundredths. Far finer than any forecast, and it makes the files a third smaller
+    static string Zip(double[] v, int layers, bool[] keep, int round)
     {
         int n = keep.Length; var b = new byte[v.Length * 2]; int o = 0;
-        for (int p = 0; p < n; p++) { short last = 0; for (int t = 0; t < layers; t++) { double x = v[t * n + p]; short s = !keep[p] || double.IsNaN(x) ? short.MinValue : (short)Math.Max(-32767, Math.Min(32767, Math.Round(x * 100))); int d = (s - last) & 0xFFFF; last = s; b[o++] = (byte)d; b[o++] = (byte)(d >> 8); } }
+        for (int p = 0; p < n; p++) { short last = 0; for (int t = 0; t < layers; t++) { double x = v[t * n + p]; short s = !keep[p] || double.IsNaN(x) ? short.MinValue : (short)Math.Max(-32760, Math.Min(32760, Math.Round(x * 100 / round) * round)); int d = (s - last) & 0xFFFF; last = s; b[o++] = (byte)d; b[o++] = (byte)(d >> 8); } }
         return Zip(b);
     }
     static string List(double[] t, int[] span) { var s = new StringBuilder("["); for (int i = span[0]; i <= span[2]; i += span[1]) s.Append(s.Length > 1 ? "," : "").Append(t[i].ToString("0.####", Dot)); return s.Append("]").ToString(); }
@@ -257,15 +258,15 @@ public static class SailForecast
         var z = Cut(WindFile, all); double[] t = Clock(WindFile, TimeOf(all, s)); int[] span = Span(t, 72, 1), one = { 0, 1, 0 };
         double[] v = Take(WindFile, all, s, span, one, z), from = Take(WindFile, all, d, span, one, z), u = new double[v.Length], w = new double[v.Length];
         for (int k = 0; k < v.Length; k++) { double a = from[k] * Math.PI / 180; u[k] = -v[k] * Math.Sin(a); w[k] = -v[k] * Math.Cos(a); }
-        int nt = Count(span); string wind = "{\"model\":\"1 km\",\"times\":" + List(t, span) + "," + Place(z) + ",\"own\":false,\"u\":" + Zip(u, nt, z.Keep) + ",\"v\":" + Zip(w, nt, z.Keep) + "}", gust = "null";
+        int nt = Count(span); string wind = "{\"model\":\"1 km\",\"times\":" + List(t, span) + "," + Place(z) + ",\"own\":false,\"u\":" + Zip(u, nt, z.Keep, 5) + ",\"v\":" + Zip(w, nt, z.Keep, 5) + "}", gust = "null";
         try
         {   // gusts: from the same file if it has them, otherwise from the forecast it is built on
             Field g = Pick(all, "wind_speed_of_gust", "wind_speed_of_gust_10m", "wind_gust_10m");
-            if (g != null) gust = "{\"times\":" + List(t, span) + "," + Place(z) + ",\"s\":" + Zip(Take(WindFile, all, g, span, one, z), nt, z.Keep) + "}";
+            if (g != null) gust = "{\"times\":" + List(t, span) + "," + Place(z) + ",\"s\":" + Zip(Take(WindFile, all, g, span, one, z), nt, z.Keep, 5) + "}";
             else
             {
                 all = Describe(ManyFile); g = Pick(all, "wind_speed_of_gust", "wind_speed_of_gust_10m", "wind_gust_10m");
-                if (g != null) { z = Cut(ManyFile, all); t = Clock(ManyFile, TimeOf(all, g)); span = Span(t, 72, 1); gust = "{\"times\":" + List(t, span) + "," + Place(z) + ",\"s\":" + Zip(Take(ManyFile, all, g, span, one, z), Count(span), z.Keep) + "}"; }
+                if (g != null) { z = Cut(ManyFile, all); t = Clock(ManyFile, TimeOf(all, g)); span = Span(t, 72, 1); gust = "{\"times\":" + List(t, span) + "," + Place(z) + ",\"s\":" + Zip(Take(ManyFile, all, g, span, one, z), Count(span), z.Keep, 5) + "}"; }
             }
         }
         catch (Exception) { gust = "null"; }                                                                          // the app then estimates them
@@ -279,7 +280,7 @@ public static class SailForecast
         if (u == null || v == null) { own = true; u = Pick(all, "x_sea_water_velocity", "sea_water_x_velocity", "u"); v = Pick(all, "y_sea_water_velocity", "sea_water_y_velocity", "v"); }
         if (u == null || v == null) throw new Exception("The current file has no current.");
         var z = Cut(CurrentFile, all); double[] t = Clock(CurrentFile, TimeOf(all, u)); int[] span = Span(t, 72, 1), one = { 0, 1, 0 }; int nt = Count(span);
-        return "\"current\":{\"model\":\"800 m\",\"times\":" + List(t, span) + "," + Place(z) + ",\"own\":" + (own ? "true" : "false") + ",\"u\":" + Zip(Take(CurrentFile, all, u, span, one, z), nt, z.Keep) + ",\"v\":" + Zip(Take(CurrentFile, all, v, span, one, z), nt, z.Keep) + "}";
+        return "\"current\":{\"model\":\"800 m\",\"times\":" + List(t, span) + "," + Place(z) + ",\"own\":" + (own ? "true" : "false") + ",\"u\":" + Zip(Take(CurrentFile, all, u, span, one, z), nt, z.Keep, 2) + ",\"v\":" + Zip(Take(CurrentFile, all, v, span, one, z), nt, z.Keep, 2) + "}";
     }
 
     public static string Versions()
@@ -291,6 +292,6 @@ public static class SailForecast
         if (members < 5) throw new Exception("The file has only " + members + " versions.");
         var z = Cut(ManyFile, all); double[] t = Clock(ManyFile, TimeOf(all, u)); int[] span = Span(t, 72, 3), every = { 0, 1, members - 1 }; int layers = Count(span) * members;
         // the numbers come with the versions inside each moment; the app sorts that out
-        return "{\"fetched\":\"" + DateTime.UtcNow.ToString("s", Dot) + "Z\",\"members\":" + members + ",\"times\":" + List(t, span) + "," + Place(z) + ",\"own\":" + (own ? "true" : "false") + ",\"u\":" + Zip(Take(ManyFile, all, u, span, every, z), layers, z.Keep) + ",\"v\":" + Zip(Take(ManyFile, all, v, span, every, z), layers, z.Keep) + "}";
+        return "{\"fetched\":\"" + DateTime.UtcNow.ToString("s", Dot) + "Z\",\"members\":" + members + ",\"times\":" + List(t, span) + "," + Place(z) + ",\"own\":" + (own ? "true" : "false") + ",\"u\":" + Zip(Take(ManyFile, all, u, span, every, z), layers, z.Keep, 10) + ",\"v\":" + Zip(Take(ManyFile, all, v, span, every, z), layers, z.Keep, 10) + "}";
     }
 }
