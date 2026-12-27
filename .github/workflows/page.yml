@@ -10,38 +10,44 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: web-page
   cancel-in-progress: false
 
 jobs:
-  publish:
+  weather:
+    name: Get the weather
     # Windows, because this is the same script that gets the weather on a PC
     runs-on: windows-latest
     timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-
-      # Fails until Settings > Pages > Source is set to "GitHub Actions"
-      - id: pages
-        uses: actions/configure-pages@v6
 
       - name: Check the route calculation
         run: node tests/known.js
 
       - name: Get the weather
         shell: powershell
-        run: .\.github\weather.ps1 -Page '${{ steps.pages.outputs.base_url }}'
+        run: .\.github\weather.ps1 -Page 'https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}'
 
-      - uses: actions/upload-pages-artifact@v5
+      - name: Pack the page
+        uses: actions/upload-pages-artifact@v5
         with:
           path: app
 
+  publish:
+    name: Publish the page
+    # Fails until Settings > Pages > Source is set to "GitHub Actions"
+    needs: weather
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
       - id: publish
         uses: actions/deploy-pages@v5

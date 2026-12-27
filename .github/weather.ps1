@@ -43,4 +43,6 @@ if ($LASTEXITCODE -eq 1) { Restore 'live.js' 'LIVE' 'The newest forecast could n
 if ($LASTEXITCODE -eq 2) { Restore 'many.js' 'MANY' 'The versions could not be read.' }
 
 [IO.File]::WriteAllLines((Join-Path $data 'log.txt'), $log)
+# the same on the page of this run on GitHub
+if ($env:GITHUB_STEP_SUMMARY) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "``````text`n" + ($log -join "`n") + "`n```````n") }
 exit 0
