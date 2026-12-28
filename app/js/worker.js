@@ -3,7 +3,7 @@ function workerMain(E) {
   'use strict';
   let chart, places, wx, lines = [], many = null, held = null, lanes = [], lanesFor = 0; const graphs = new Map(), polars = new Map();
 
-  // zones: the person's own circles, { x, y, r, kind }: 'out' = stay out of it, 'engine' = the engine is off inside
+  // zones: the person's own circles, { x, y, r, kind }: 'out' = stay out of it, 'engine' = the engine is off inside, 'motor' = the engine is on inside
   function graph(mast, draft, zones = []) {
     const deep = draft > 4 ? 3 : 2, shut = places.bridges.filter(b => mast + places.airGap > b[1]), out = zones.filter(z => z.kind === 'out').map(z => [z.x, z.y, z.r]), key = deep + shut.map(b => b[0]).join('|') + out.join('|');
     if (!graphs.has(key)) {
@@ -15,13 +15,34 @@ function workerMain(E) {
   function boat(p) {
     const key = [p.percent, p.tack, JSON.stringify(p.polar)].join('|'); if (!polars.has(key)) polars.set(key, E.makePolar(p.polar, p.percent, p.tack / 3600)); return polars.get(key);
   }
+  // p.rule: 'sail' = the engine stays off all the way, 'engine' = it runs all the way
   function plan(p) {
     const zones = p.zones || [], g = graph(p.mast, p.draft, zones), piece = chart.world ? E.sharedWater(g, p.from, p.to) : g.main, from = E.nearestNode(g, ...p.from, piece), to = E.nearestNode(g, ...p.to, piece);
     if (from === to) throw new Error('Start and finish are the same place, or too close together for this chart.');
-    const quiet = zones.filter(z => z.kind === 'engine').map(z => [z.x, z.y, z.r]), out = zones.filter(z => z.kind === 'out').map(z => [z.x, z.y, Math.PI * z.r * z.r / 1e6]);
-    return [g, boat(p), { from, to, t0: p.t0, limit: p.limit, gust: p.gust, wave: p.wave, zigzag: p.zigzag / 60, still: !p.tide, tack: p.tack / 3600, engine: p.engine, least: p.least, reef: [p.reef1, p.reef2 ? Math.max(p.reef1, p.reef2) : Infinity], room: p.room, dock: chart.cell > 125 ? [false, false] : p.dock, count: p.count, minApart: p.apart / 100,
-      islands: out.length ? [...chart.islands, ...out].sort((a, b) => b[2] - a[2]) : chart.islands, minIsland: g.scale * g.scale, slowest: 2.2, quiet, hush: quiet.length ? E.hush(g, quiet) : null, piece }];
+    const some = k => zones.filter(z => z.kind === k).map(z => [z.x, z.y, z.r]), quiet = some('engine'), loud = some('motor'), engine = p.rule === 'sail' ? 0 : p.engine, out = zones.filter(z => z.kind === 'out').map(z => [z.x, z.y, Math.PI * z.r * z.r / 1e6]);
+    return [g, boat(p), { from, to, t0: p.t0, limit: p.limit, gust: p.gust, wave: p.wave, zigzag: p.zigzag / 60, still: !p.tide, tack: p.tack / 3600, engine, only: p.rule === 'engine', least: p.least, reef: [p.reef1, p.reef2 ? Math.max(p.reef1, p.reef2) : Infinity], room: p.room, dock: chart.cell > 125 ? [false, false] : p.dock, count: p.count, minApart: p.apart / 100,
+      islands: out.length ? [...chart.islands, ...out].sort((a, b) => b[2] - a[2]) : chart.islands, minIsland: g.scale * g.scale, slowest: 2.2, quiet, hush: quiet.length ? E.hush(g, quiet) : null, loud, roar: engine && loud.length ? E.hush(g, loud) : null, piece }];
   }
+
+  /* The person's own route: from the start through their points to the finish, one stretch after the other, each with its own rule ('auto', 'sail' or 'engine').
+   * p.stops: [{ x, y, stay: hours }], p.rules: one more than the stops, p.way: the line that was pulled, [[x, y], ...]. Away from the points the route stays beside it.
+   * Gives { legs, stops: where the route passes them }, or { stuck: the stretch where there is no way } */
+  function own(p) {
+    const [g0, pol, o0] = plan(p), places = p.stops.map(s => [s.x, s.y]), [g, nodes] = places.length ? E.pinned(g0, places, o0.piece, [o0.from, o0.to]) : [g0, []], way = [o0.from, ...nodes, o0.to], legs = []; let t = p.t0, lane = null;
+    if (p.way && p.way.length > 1) { lane = E.besides(g, p.way, 7); for (const [x, y] of places) { const r = 1.4 * E.distTo(p.way, x, y) + 8 * g.S * g.cell; for (let a = 0; a < g.n; a++) if ((g.X[a] - x) ** 2 + (g.Y[a] - y) ** 2 < r * r) lane[a] = 1; } }
+    for (let k = 0; k + 1 < way.length; k++) {
+      const { stops, rules, way: line, ...plain } = p, rule = rules[k] || 'auto', dock = [k === 0 && p.dock[0], k + 2 === way.length && p.dock[1]], q = { ...o0, from: way[k], to: way[k + 1], t0: t, leadOnly: true, dock: chart.cell > 125 ? [false, false] : dock, engine: rule === 'sail' ? 0 : o0.engine, only: rule === 'engine' };
+      let [r] = lane ? E.alternatives(g, wx, pol, { ...q, mask: lane }) : []; if (!r) [r] = E.alternatives(g, wx, pol, q); if (!r) return { stuck: k };
+      // what the current does: the same way through still water
+      const beside = E.besides(g, r.points), [a, b] = o0.still ? [] : [true, false].map(still => E.search(g, wx, pol, { ...q, mask: beside, still })); r.noCurrent = a && a.end >= 0 && b.end >= 0 ? r.hours + a.hours - b.hours : r.hours;
+      const from = [g.X[way[k]], g.Y[way[k]]], to = [g.X[way[k + 1]], g.Y[way[k + 1]]], last = legs[k - 1], lost = last && !stops[k - 1].stay ? E.turn(last.modes[last.modes.length - 1], r.modes[0], q) : 0; if (lost) later(r, lost);
+      legs.push({ ...name(r), rule, p: { ...plain, from, to, t0: t, rule, dock } }); t = r.arrive + (k < stops.length ? stops[k].stay || 0 : 0);
+    }
+    return { legs, stops: nodes.map(a => [g.X[a], g.Y[a]]) };
+  }
+  // the same route a little later: the time for the turn, or for starting or stopping the engine, at the point where it begins
+  function later(r, d) { for (const l of r.log) l[0] += d; r.log.unshift([r.log[0][0] - d, ...r.log[0].slice(1)]); for (const q of r.power) { q.on += d; q.off += d; } for (const z of r.sails) { z.t0 += d; z.t1 += d; } r.arrive += d; r.hours += d; r.noCurrent += d; }
+  const summed = legs => { const o = { points: legs.flatMap((r, k) => k ? r.points.slice(1) : r.points) }; for (const k of ['hours', 'cost', 'nm', 'tacks', 'gybes', 'upwind', 'engine', 'windyHours', 'gustyHours', 'roughHours', 'overHours', 'strain']) o[k] = legs.reduce((s, r) => s + r[k], 0); for (const k of ['maxWind', 'maxGust', 'maxWave']) o[k] = Math.max(...legs.map(r => r[k])); return o; };
 
   // names of the sounds and bridges on a finished route, and of the sounds taken under engine
   function name(r) {
@@ -63,8 +84,9 @@ function workerMain(E) {
         const [g, pol, o] = plan(m.p), ends = [[g.X[o.from], g.Y[o.from]], [g.X[o.to], g.Y[o.to]]]; o.first = r => postMessage({ cmd: 'first', job: m.job, route: name(r), ends });      // the best one is drawn while the others are looked for
         const rs = E.alternatives(g, wx, pol, o, f => postMessage({ cmd: 'progress', job: m.job, f })); rs.forEach(name); postMessage({ cmd: 'routes', job: m.job, routes: rs, ends });
       } else if (m.cmd === 'scan') {
-        const [g, pol, o] = plan(m.p), r = E.scanStart(g, wx, pol, o);
+        let r; if (m.p.stops) { const z = own(m.p); r = z.legs ? { t0: m.p.t0, ...summed(z.legs) } : null; } else { const [g, pol, o] = plan(m.p); r = E.scanStart(g, wx, pol, o); }
         postMessage({ cmd: 'scan', job: m.job, i: m.i, r });
+      } else if (m.cmd === 'own') { postMessage({ cmd: 'answer', id: m.id, ...own(m.p) });
       } else if (m.cmd === 'reach') {                                      // quick times between one place and many, for plans with nights in harbour
         const [g, pol, o] = plan(m.p); postMessage({ cmd: 'answer', id: m.id, r: E.reach(g, wx, pol, { ...o, back: m.back }, m.places.map(p => E.nearestNode(g, ...p, o.piece))) });
       } else if (m.cmd === 'leg') {                                        // the best route for one leg of such a plan
@@ -72,7 +94,7 @@ function workerMain(E) {
       } else if (m.cmd === 'many') { many = m.many; held = null;
       } else if (m.cmd === 'version') {                                    // finished routes in one other version of the forecast
         if (!held || held.m !== m.m) held = { m: m.m, wx: E.version(wx, many, m.m) }; if (lanesFor !== m.job) { lanes = []; lanesFor = m.job; }
-        const r = m.items.map((it, i) => { const [g, pol, o] = plan(it.p); return E.trial(g, held.wx, pol, o, lanes[i] || (lanes[i] = E.besides(g, it.points))); });
+        const r = m.items.map((it, i) => { try { const [g, pol, o] = plan(it.p); return E.trial(g, held.wx, pol, o, lanes[i] || (lanes[i] = E.besides(g, it.points))); } catch { return null; } });      // two points in one square: too short to tell
         postMessage({ cmd: 'version', job: m.job, m: m.m, r });
       }
     } catch (err) { postMessage({ cmd: 'error', job: m.job, id: m.id, text: err.message }); }

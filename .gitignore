@@ -2,3 +2,4 @@
 app/data/live.js
 app/data/many.js
 app/data/log.txt
+__pycache__/

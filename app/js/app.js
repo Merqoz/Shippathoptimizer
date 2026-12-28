@@ -76,18 +76,19 @@
   const inside = (e, room = 600) => { const [x, y] = homePlane.toXY(e.lat, e.lon); return x > room && y > room && x < C.w * C.cell - room && y < C.h * C.cell - room; };
 
   let drawer = null, tasks = 0; const drawing = new Map();               // the worker that makes regions, started when it is needed
-  function region(ends, tell) {
+  function region(ends, tell, through) {
     if (!drawer) {
       const file = URL.createObjectURL(new Blob([`(() => { const PLANE = (${makePlane})((${geoCode})()), E = (${makeEngine})(); (${regionMain})(PLANE, (${makeLand})(PLANE), E); })()`], { type: 'text/javascript' })); drawer = new Worker(file);
       drawer.onmessage = e => { const d = e.data, z = drawing.get(d.id); if (!z) return; if (d.tell) { z.tell(d.tell, d.f); return; } drawing.delete(d.id); if (d.error) z.no(new Error(d.error)); else z.ok(d); }; drawer.onerror = e => { for (const z of drawing.values()) z.no(new Error(e.message)); drawing.clear(); drawer = null; };
       drawer.postMessage({ cmd: 'init', base: world.base, index: bytes(window.WORLD.index), coast: bytes(window.WORLD.coast), doors: window.WORLD.doors, home: { spec: homePlane.spec, chart: { w: C.w, h: C.h, cell: C.cell }, depth: homeDepth } });
     }
-    return new Promise((ok, no) => { const id = ++tasks; drawing.set(id, { ok, no, tell }); drawer.postMessage({ cmd: 'region', id, ends, most: touch ? 9e6 : 19.5e6 }); });
+    return new Promise((ok, no) => { const id = ++tasks; drawing.set(id, { ok, no, tell }); drawer.postMessage({ cmd: 'region', id, ends, through, most: touch ? 9e6 : 19.5e6 }); });
   }
-  /* The region for a trip: the detailed chart when both ends lie on it, otherwise one made for the trip. */
-  async function regionFor(a, b, tell) {
-    if (inside(a) && inside(b)) return HOME; const key = [a, b].map(e => e.lat.toFixed(4) + ',' + e.lon.toFixed(4)).sort().join(' '), known = made.find(z => z.key === key && Date.now() - z.born < 36e5); if (known) return known;
-    const d = await region([[a.lat, a.lon], [b.lat, b.lon]], tell), plane = PLANE.make(d.spec), w = d.weather, wx = E.makeWeather(w.wind, w.current, w.gust, w.wave), X = d.w * d.cell, Y = d.h * d.cell, mid = plane.toLL(X / 2, Y / 2), near = [[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]].some(([u, v]) => { const [x, y] = plane.toXY(...homePlane.toLL(u * C.w * C.cell, v * C.h * C.cell)); return x > 0 && y > 0 && x < X && y < Y; });
+  const holds = (N, e) => { if (N.home) return inside(e); const [x, y] = N.plane.toXY(e.lat, e.lon), c = N.chart, m = 12 * c.cell; return x > m && y > m && x < c.w * c.cell - m && y < c.h * c.cell - m; };
+  /* The region for a trip: the detailed chart when the ends and the points between them lie on it, otherwise one made for the trip. */
+  async function regionFor(a, b, tell, stops = []) {
+    if ([a, b, ...stops].every(e => inside(e))) return HOME; const key = [a, b].map(e => e.lat.toFixed(4) + ',' + e.lon.toFixed(4)).sort().join(' '), known = made.find(z => z.key === key && Date.now() - z.born < 36e5 && stops.every(e => holds(z, e))); if (known) return known;
+    const d = await region([[a.lat, a.lon], [b.lat, b.lon]], tell, stops.map(e => [e.lat, e.lon])), plane = PLANE.make(d.spec), w = d.weather, wx = E.makeWeather(w.wind, w.current, w.gust, w.wave), X = d.w * d.cell, Y = d.h * d.cell, mid = plane.toLL(X / 2, Y / 2), near = [[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]].some(([u, v]) => { const [x, y] = plane.toXY(...homePlane.toLL(u * C.w * C.cell, v * C.h * C.cell)); return x > 0 && y > 0 && x < X && y < Y; });
     const N = { key, born: Date.now(), plane, chart: { w: d.w, h: d.h, cell: d.cell, islands: d.islands, lines: d.lines, world: true }, depth: d.depth, metres: d.metres, way: d.way, zone: a.zone || (world.nearest(a.lat, a.lon, 4e5) || { port: { zone: '' } }).port.zone || '', dark: SUN.dark(w.start, 0, w.hours + 30, ...mid),
       many: { ...madeUp(), nx: 2, ny: 2 }, places: near ? { ...passage(q => plane.toXY(...homePlane.toLL(...xy(q)))), sounds: [] } : { airGap: P.airGap, fairways: [], bridges: [], passages: [], sounds: [] },
       src: { kind: 'world', start: w.start, hours: w.hours, tide: [], streams: [], gustKind: 'met', waveKind: 'met', wx, fetched: w.made, run: w.run, streamsToo: w.streams } };
@@ -95,7 +96,7 @@
   }
   // from here on everything is about this region
   function enter(N) {
-    if (N === R && team.length) return; R = N; src = N.src; many = N.many; dark = N.dark; F = words(N.zone); for (const m of team) m.w.terminate(); team.length = 0; queue = []; turnsLeft = []; asked.clear(); S.routes = []; S.results = []; S.best = -1; hire(); map.setRegion(N); about();
+    if (N === R && team.length) return; R = N; src = N.src; many = N.many; dark = N.dark; F = words(N.zone); for (const m of team) m.w.terminate(); team.length = 0; queue = []; turnsLeft = []; asked.clear(); S.routes = []; S.results = []; S.best = -1; hire(); map.setRegion(N); about(); S.time = nowH(); strip(); setTime(S.time);
   }
 
   /* ---------- clock and words ---------- */
@@ -115,7 +116,8 @@
   }
 
   /* ---------- state and settings ---------- */
-  const S = { mode: null, t0: 0, starts: [], results: [], best: -1, worst: -1, safe: -1, routes: [], sel: 0, time: 0, t1: 1, tick: 0, job: 0, scanJob: 0, planJob: 0, sureJob: 0, regionJob: 0, later: 0, refit: true, ends: [null, null], names: ['', ''], zones: store.get('zones', []).filter(z => z && z.r > 0 && Number.isFinite(z.lat + z.lon)) };
+  const RULES = ['auto', 'sail', 'engine'], good = e => !!e && Number.isFinite(e.lat + e.lon), mineFrom = m => m && Array.isArray(m.stops) && m.stops.every(good) && Array.isArray(m.rules) && m.rules.length === m.stops.length + 1 && m.rules.every(r => RULES.includes(r)) ? { stops: m.stops.map(z => ({ lat: z.lat, lon: z.lon, name: String(z.name || '').slice(0, 40), stay: Math.max(0, Math.min(72, +z.stay || 0)) })), rules: m.rules.slice(), way: Array.isArray(m.way) && m.way.length > 1 ? m.way : null } : { stops: [], rules: ['auto'], way: null };
+  const S = { span: 'trip', at: null, mine: mineFrom(store.get('mine', null)), own: null, ownJob: 0, ownFault: null, past: [], mode: null, t0: 0, starts: [], results: [], best: -1, worst: -1, safe: -1, routes: [], sel: 0, time: 0, t1: 1, tick: 0, job: 0, scanJob: 0, planJob: 0, sureJob: 0, regionJob: 0, later: 0, refit: true, ends: [null, null], names: ['', ''], zones: store.get('zones', []).filter(z => z && z.r > 0 && Number.isFinite(z.lat + z.lon)) };
   for (const k of ['count', 'apart', 'limit', 'gust', 'wave', 'zigzag', 'longest', 'night']) $(k).value = store.get(k, $(k).value);
   $('tide').checked = store.get('tide', true);
   const boat = makeBoat({ E, store, changed: () => { margin(); again(); } });
@@ -124,6 +126,7 @@
   function margin() { const b = boat.params(); if (far()) { $('margin').textContent = `Routes keep about ${b.room > 150 ? b.room : 150} m from land where there is room. Outside the chart between Bergen and Haugesund the app knows no depths, rocks, bridges or local rules. Planning aid only: check the official chart and notices before you sail.`; return; } $('margin').textContent = `Routes keep ${b.room > 150 ? `${b.room} m from water charted under ${b.draft > 4 ? 10 : 5} m where there is room, about 150 m where there is less` : `about 150 m from water charted under ${b.draft > 4 ? 10 : 5} m`}, and 40 m in the main fairways. Other boats and local rules are not included. Planning aid only: check the official chart and notices before you sail.`; }
   const val = k => { const e = $(k), v = parseFloat(e.value); return Math.max(+e.min, Math.min(+e.max, Number.isFinite(v) ? v : +e.defaultValue)); };
   const here = e => R.plane.toXY(e.lat, e.lon);                          // a place on the flat map of the region
+  const within = e => { const [x, y] = here(e), c = R.chart; return x > 0 && y > 0 && x < c.w * c.cell && y < c.h * c.cell; };      // does this region hold the place?
   // the person's circles that lie in this region
   const circles = () => { const c = R.chart, far = Math.hypot(c.w, c.h) * c.cell, mid = R.plane.toLL(c.w * c.cell / 2, c.h * c.cell / 2); return S.zones.filter(z => PLANE.apart(...mid, z.lat, z.lon) < far + z.r).map(z => { const [x, y] = here(z); return { x: Math.round(x), y: Math.round(y), r: z.r, kind: z.kind }; }); };
   const params = t0 => ({ from: here(S.ends[0]), to: here(S.ends[1]), zones: circles(), t0, limit: val('limit'), gust: val('gust'), wave: val('wave'), zigzag: val('zigzag'), tide: $('tide').checked, count: Math.round(val('count')), apart: val('apart'), dock: S.names.map(n => n !== 'My point'), ...boat.params() });
@@ -140,7 +143,7 @@
     else { m = /^\s*(\d{1,2})\s*°\s*(\d{1,2}(?:[.,]\d+)?)\s*['′]?\s*([NS])[\s,;]*(\d{1,3})\s*°\s*(\d{1,2}(?:[.,]\d+)?)\s*['′]?\s*([EWØV])\s*$/i.exec(s); if (!m) return null; a = (+m[1] + f(m[2]) / 60) * (/s/i.test(m[3]) ? -1 : 1); b = (+m[4] + f(m[5]) / 60) * (/[wv]/i.test(m[6]) ? -1 : 1); }
     return Math.abs(a) <= 85 && Math.abs(b) <= 180 ? { lat: a, lon: b } : null;
   }
-  function setEnd(i, q) { S.ends[i] = q; S.names[i] = q.name; fields[i].show(); S.refit = true; store.set('trip', S.ends); if (q.name !== MINE) store.set('recent', [q, ...store.get('recent', []).filter(r => r.name !== q.name || Math.abs(r.lat - q.lat) > 0.05)].slice(0, 8)); if (S.ends[0] && S.ends[1]) { firstWords(); if (map) map.setEnds(S.ends, S.names); } }
+  function setEnd(i, q) { const was = S.ends[i]; S.ends[i] = q; S.names[i] = q.name; if (was) fitMine(); fields[i].show(); S.refit = true; store.set('trip', S.ends); if (q.name !== MINE) store.set('recent', [q, ...store.get('recent', []).filter(r => r.name !== q.name || Math.abs(r.lat - q.lat) > 0.05)].slice(0, 8)); if (S.ends[0] && S.ends[1]) { firstWords(); if (map) map.setEnds(S.ends, S.names); } }
   // the start screen: the time of a start now, by the clock of the place where the trip starts
   function firstWords() {
     const [a, b] = S.ends, sample = HOME.src.kind !== 'live' && inside(a) && inside(b), f = words(a.zone || HOME.zone), now = new Date(), t = f.t.format(now);
@@ -170,6 +173,9 @@
   }
   let map = null; const fields = [field(0), field(1)];
 
+  // a short message on the map. back: with a button that takes the last change back
+  const hush = () => { $('toast').hidden = true; }, toast = (t, back) => { const e = $('toast'); e.textContent = t; if (back) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = back; e.append(' ', b); } e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(hush, 6000); };
+
   /* ---------- background workers ---------- */
   let queue = [], turnsLeft = [];
   const code = URL.createObjectURL(new Blob([`(${workerMain})((${makeEngine})())`], { type: 'text/javascript' })), team = [];
@@ -184,13 +190,13 @@
     if (d.cmd === 'ready') { m.ready = true; begun(); next(m); return; }
     if (d.cmd === 'progress') { if (d.job === S.job) $('bar').firstChild.style.width = Math.round(d.f * 100) + '%'; return; }
     if (d.cmd === 'first') { if (d.job === S.job) glimpse(d); return; }
-    if (d.cmd === 'routes') { if (d.job === S.job) gotRoutes(d); next(m); return; }
+    if (d.cmd === 'routes') { m.busy = false; if (d.job === S.job) gotRoutes(d); next(m); return; }
     if (d.id) { m.busy = false; const f = asked.get(d.id); asked.delete(d.id); if (f) f(d); next(m); return; }
     if (d.cmd === 'scan') { m.busy = false; if (d.job === S.scanJob) gotStart(d.i, d.r); next(m); return; }
     if (d.cmd === 'version') { m.busy = false; if (d.job === S.sureJob) gotVersion(d.m, d.r); next(m); return; }
     if (d.cmd === 'error') { m.busy = false; if (d.job === S.job || d.job === S.scanJob) fail(d.text); next(m); }
   }
-  const asked = new Map(); let ticket = 0; const question = q => new Promise(ok => { const id = ++ticket; asked.set(id, ok); queue.push({ ...q, id }); });      // a question to any worker that is free
+  const asked = new Map(); let ticket = 0; const question = (q, first) => new Promise(ok => { const id = ++ticket; asked.set(id, ok); if (first) queue.unshift({ ...q, id }); else queue.push({ ...q, id }); });      // a question to any worker that is free
   function next(m) {                                                    // start hours and legs first, then the versions of the forecast
     if (!m.ready || m.busy) return;
     if (queue.length) { m.busy = true; m.w.postMessage(queue.shift()); }
@@ -202,7 +208,7 @@
   /* ---------- five routes for one start time ---------- */
   function plan(t0) {
     S.t0 = t0; S.job = ++S.tick; S.sureJob = 0; turnsLeft = []; $('fault').hidden = true; $('bar').hidden = false; $('bar').firstChild.style.width = '4%'; $('list').style.opacity = .45;
-    team[0].w.postMessage({ cmd: 'routes', job: S.job, p: params(t0) });
+    team[0].busy = true; team[0].w.postMessage({ cmd: 'routes', job: S.job, p: params(t0) }); planOwn();
   }
   function spots(r, others) {                                         // places for the route's number: far from the other routes and from the boat
     const near = [map.at(r, S.time), map.at(S.routes[0], S.time)], out = [], c = []; for (let k = 0; k < r.log.length; k += 3) {
@@ -220,11 +226,11 @@
       const was = k && Math.abs(r.sails[k - 1].t1 - z.t0) < 1e-6 ? r.sails[k - 1] : null, stop = r.power.find(q => Math.abs(q.off - z.t0) < 0.1); if (!was) { if (stop && (z.reef || z.half)) stop.then = sailWord(z); return; }
       const half = q => q.half && q.reef < 2, reef = z.reef < was.reef && z.reef ? 'Back to first reef' : big(REEF[z.reef]), text = z.reef !== was.reef ? half(z) ? (z.reef ? reef : 'Full mainsail') + ', ½ foresail' : reef : half(z) ? '½ foresail' : 'Full foresail', { x, y } = map.at(r, z.t0); r.trims.push({ t: z.t0, x, y, text, next: (z.reef !== was.reef ? reef : text).toLowerCase(), reef: z.reef, half: z.half });
     });
-    r.dark = (r.legs || [r]).reduce((h, q) => h + SUN.share(dark, q.arrive - q.hours, q.arrive), 0);
+    r.dark = (r.legs || r.own && r.own.legs || [r]).reduce((h, q) => h + SUN.share(dark, q.arrive - q.hours, q.arrive), 0);
     r.next = [...r.turns, ...r.power.flatMap(q => [[q.on, 'engine on'], [q.off, 'engine off']]), ...r.trims.map(z => [z.t, z.next]), ...(r.stays || []).map(z => [z.from, 'harbour'])].sort((a, b) => a[0] - b[0]);
   }
   const amount = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, count = r => [r.tacks ? amount(r.tacks, 'tack') : '', r.gybes ? amount(r.gybes, 'gybe') : ''].filter(Boolean).join(' and ');
-  function empty(ends) { S.routes = []; $('strip').classList.add('idle'); map.setRoutes([], ends); for (const b of [...$('list').tBodies]) b.remove(); $('detail').innerHTML = ''; boat.live(null); $('few').hidden = true; }
+  function empty(ends) { S.routes = []; map.setRoutes([], ends); for (const b of [...$('list').tBodies]) b.remove(); $('detail').innerHTML = ''; boat.live(null); $('few').hidden = true; strip(); setTime(S.time); }
   // the best route alone, on the map only, while the others are still being worked out
   function glimpse(d) {
     const r = d.route; empty(d.ends); r.color = COLORS[0]; r.tags = []; turns(r); map.setTime(S.time = S.t0 + r.hours * 0.45); map.setRoutes([r], d.ends); if (S.refit || !map.fine(map.area)) trip(); $('few').hidden = false; $('few').textContent = `The best route is on the map: ${dur(r.hours)}. Looking for others.`;
@@ -237,16 +243,16 @@
     if (!rs.length) { empty(d.ends); fail(S.zones.length && circles().length ? 'No way through was found. One of your circles may be in the way: make it smaller, move it, or try another hour.' : boat.params().engine ? 'No way through was found. Move the start or finish to open water, or lower the mast height if a bridge is in the way.' : 'No way through was found under sail at this hour. The stream in a narrow sound may be too strong: try another hour, or give the boat an engine speed.'); return; }
     const common = rs.length > 1 ? rs[0].via.filter(v => rs.every(r => r.via.includes(v))) : [], used = new Map();
     rs.forEach((r, i) => { r.color = COLORS[i]; const n = r.via.filter(v => !common.includes(v)); r.name = n.length ? join(n) : r.via.length ? join(r.via) : 'Direct'; const k = used.get(r.name) || 0; used.set(r.name, k + 1); if (k) r.name += k > 1 ? ', third variant' : ', further out'; });
-    $('strip').classList.remove('idle'); S.routes = rs; S.sel = 0; S.t0 = rs[0].log[0][0]; S.t1 = Math.max(...rs.map(r => r.arrive)); S.time = Math.min(S.t1, S.t0 + rs[0].hours * 0.45); for (const r of rs) turns(r); { const beat = rs[0].log.filter(p => p[11] < 2 && p[6] < 60); if (beat.length > 8) S.time = beat.reduce((a, p) => Math.abs(p[0] - S.time) < Math.abs(a[0] - S.time) ? p : a)[0] + 0.02; }      // into the wind: show the boat while it tacks
+    S.routes = rs; S.sel = 0; S.t0 = rs[0].log[0][0]; S.t1 = Math.max(...rs.map(r => r.arrive)); S.time = Math.min(S.t1, S.t0 + rs[0].hours * 0.45); for (const r of rs) turns(r); { const beat = rs[0].log.filter(p => p[11] < 2 && p[6] < 60); if (beat.length > 8) S.time = beat.reduce((a, p) => Math.abs(p[0] - S.time) < Math.abs(a[0] - S.time) ? p : a)[0] + 0.02; }      // into the wind: show the boat while it tacks
     rs.forEach((r, i) => { r.tags = rs.length > 1 ? spots(r, rs.filter((_, k) => k !== i)) : []; });
     if (!R.home) sideNames(rs); map.setRoutes(rs, d.ends); if (S.refit || !map.fine(map.area)) { S.refit = false; trip(); }
     R.moved = d.ends.map((q, k) => PLANE.apart(...R.plane.toLL(...q), S.ends[k].lat, S.ends[k].lon) / 1852); const n = Math.round(val('count')); $('few').hidden = rs.length >= n; $('few').textContent = `${rs.length > 1 ? `Only ${rs.length} routes are` : 'No other route is'} at least ${val('apart')} % different without being much slower or windier. Lower the percentage to see more.`;
     // the close look at one start hour now and then finds something better than the quick one did: then the table says the same as the list
-    const i = S.mode === 'best' && S.best >= 0 ? S.starts.indexOf(S.t0) : -1, q = rs[0], old = i >= 0 && S.results[i]; if (old) {
+    const i = S.mode === 'best' && !mine() && S.best >= 0 ? S.starts.indexOf(S.t0) : -1, q = rs[0], old = i >= 0 && S.results[i]; if (old) {
       const f = q.hours / old.hours, z = old.sure; S.results[i] = { ...old, ...Object.fromEntries(['hours', 'cost', 'points', 'strain', 'windyHours', 'gustyHours', 'roughHours', 'overHours', 'maxWind', 'maxGust', 'maxWave', 'tacks', 'gybes'].map(k => [k, q[k]])), sure: z && { ...z, low: z.low * f, allow: z.allow * f } };
       if (Math.abs(q.hours - old.hours) > 1 / 120) { verdict(); drawDay(); }
     }
-    listRoutes(); pick(0); assess();
+    if (S.own) withOwn(); else { listRoutes(); pick(0); assess(); }
   }
   /* Names for routes out in the world: the side of an island on which they pass, a port that they pass, or how they differ from the best one. */
   function sideNames(rs) {
@@ -262,16 +268,19 @@
       r.name = n || (r.nm <= 1.05 * Math.min(...rs.map(z => z.nm)) ? 'The short way' : 'The middle way'); const k = used.get(r.name) || 0; used.set(r.name, k + 1); if (k) r.name += k > 1 ? ', third variant' : ', second variant';
     });
   }
+  const STAR = '<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.8.7-4.3 4 1.1 5.7-5.1-2.8-5.1 2.8L6 11.8l-4.3-4 5.8-.7z" fill="#fff"/></svg>';
+  // " by Mosterhamn (2 h) and Point 2"
+  const byWay = () => { const l = S.mine.stops.map(z => z.name + (z.stay ? ` (stay ${dur(z.stay).replace(/ 0 min$/, '')})` : '')); return l.length ? ' by ' + l.join(', ').replace(/, ([^,]*)$/, ' and $1') : ''; };
   function listRoutes() {
-    const nightly = !!S.routes[0].legs; $('colTime').textContent = nightly ? 'Under way' : 'Time'; $('colLast').textContent = nightly ? 'In the dark' : R.home ? 'Tide' : 'Current';
-    for (const b of [...$('list').tBodies]) b.remove(); $('list').insertAdjacentHTML('beforeend', S.routes.map((r, i) => {
-      const tide = Math.round((r.noCurrent - r.hours) * 60), over = r.windyHours > 0.08 || r.gustyHours > 0.08, best = !i && S.routes.length > 1, last = r.legs ? r.dark > 1 / 60 ? brief(r.dark) : 'none' : $('tide').checked ? (tide > 0 ? `saves ${tide} min` : tide < 0 ? `costs ${-tide} min` : 'no change') : 'off';
-      return `<tbody data-i="${i}" class="${best ? 'best' : ''}" style="--c:${r.color}"><tr><td rowspan="2"><span class="no">${i + 1}</span></td><td class="t">${dur(r.hours).replace(/(h \d+) min$/, r.hours < 24 ? '$1<span class="min"> min</span>' : '$1').replace(' days ', ' d ')}</td><td>${hhmm(r.arrive)}${!r.legs && F.w.format(at(r.arrive)) === F.w.format(at(S.t0)) ? '' : ` <small>${F.w.format(at(r.arrive))}</small>`}</td><td><span class="${over ? 'over' : ''}">${Math.round(r.maxWind)} kn</span></td><td>${r.tacks + r.gybes}</td><td>${last}</td></tr><tr><td colspan="5">${best ? `<span class="tag">Best ${r.legs ? 'plan' : 'choice'}</span> ` : ''}<span class="name" role="button" tabindex="0">${html(r.legs ? `${r.name}. Leaves ${[r.start, ...r.stays.map(z => z.to)].map(when).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : r.name)}</span></td></tr></tbody>`;
+    const nightly = !!S.routes[0].legs, apps = S.routes.filter(r => !r.own).length; $('colTime').textContent = nightly ? 'Under way' : 'Time'; $('colLast').textContent = nightly ? 'In the dark' : R.home ? 'Tide' : 'Current';
+    for (const b of [...$('list').tBodies]) b.remove(); $('list').insertAdjacentHTML('beforeend', S.routes.map((r, i) => [r, i]).sort((a, b) => !!b[0].own - !!a[0].own || a[1] - b[1]).map(([r, i]) => {      // the person's own route on top
+      const tide = Math.round((r.noCurrent - r.hours) * 60), over = r.windyHours > 0.08 || r.gustyHours > 0.08, best = !i && apps > 1, last = r.legs ? r.dark > 1 / 60 ? brief(r.dark) : 'none' : $('tide').checked ? (tide > 0 ? `saves ${tide} min` : tide < 0 ? `costs ${-tide} min` : 'no change') : 'off';
+      return `<tbody data-i="${i}" class="${best ? 'best' : ''}" style="--c:${r.color}"><tr><td rowspan="2"><span class="no">${r.own ? STAR : i + 1}</span></td><td class="t">${dur(r.hours).replace(/(h \d+) min$/, r.hours < 24 ? '$1<span class="min"> min</span>' : '$1').replace(' days ', ' d ')}</td><td>${hhmm(r.arrive)}${!r.legs && F.w.format(at(r.arrive)) === F.w.format(at(S.t0)) ? '' : ` <small>${F.w.format(at(r.arrive))}</small>`}</td><td><span class="${over ? 'over' : ''}">${Math.round(r.maxWind)} kn</span></td><td>${r.tacks + r.gybes}</td><td>${last}</td></tr><tr><td colspan="5">${best ? `<span class="tag">Best ${r.legs ? 'plan' : 'choice'}</span> ` : ''}<span class="name" role="button" tabindex="0">${html(r.own ? r.name + byWay() : r.legs ? `${r.name}. Leaves ${[r.start, ...r.stays.map(z => z.to)].map(when).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : r.name)}</span></td></tr></tbody>`;
     }).join(''));
   }
   function pick(i) {
     S.sel = i; map.select(i); for (const b of $('list').tBodies) { const on = +b.dataset.i === i; b.classList.toggle('on', on); b.querySelector('.name').setAttribute('aria-pressed', on); }
-    const r = S.routes[i], b = S.routes[0], lim = val('limit') || val('gust') || val('wave'), out = []; if (r.legs) { S.t0 = r.start; S.t1 = r.arrive; if (S.time <= S.t0 || S.time >= S.t1) S.time = S.t0 + r.legs[0].hours * 0.6; }
+    const r = S.routes[i], b = S.routes[0], apps = S.routes.filter(q => !q.own), lim = val('limit') || val('gust') || val('wave'), out = []; if (r.legs) { S.t0 = r.start; S.t1 = r.arrive; if (S.time <= S.t0 || S.time >= S.t1) S.time = S.t0 + r.legs[0].hours * 0.6; }
     const windy = q => q.overHours > 0.08 ? `${dur(q.overHours)} above your limits` : 'nothing above your limits', part = (h, k, u) => h > 0.08 ? ` (${dur(h)} above your ${val(k)}${u})` : '';
     const some = h => h > 1 / 60 ? dur(h) : 'nothing', shade = q => q.dark > 1 / 60 ? `${dur(q.dark)} in the dark` : 'daylight all the way';
     if (r.legs) {
@@ -280,8 +289,8 @@
       const place = k => html(k < 0 ? S.names[0] === 'My point' ? 'the start' : S.names[0] : k < r.stays.length ? r.stays[k].name : S.names[1] === 'My point' ? 'the finish' : S.names[1]);
       out.push(...r.legs.map((q, k) => `<b>${big(when(q.arrive - q.hours)).replace(/^(\S+) (\S+)$/, '$2 $1')} to ${hhmm(q.arrive)}:</b> ${place(k - 1)} to ${place(k)}, ${q.nm.toFixed(0)} nautical miles, wind to ${Math.round(q.maxWind)} kn, ${q.tacks + q.gybes ? count(q) : 'no turns'}.`));
     } else if (S.routes.length > 1) {
-      const mins = q => Math.round(q.hours * 60), quick = S.routes.reduce((a, c) => mins(c) < mins(a) ? c : a, b), swings = q => q.tacks + q.gybes;
-      if (i === 0) out.push(quick === b ? `<b>Why this one:</b> it is the quickest of the ${S.routes.length}${lim ? ', with ' + windy(b) : ''}.` : `<b>Why this one:</b> route ${S.routes.indexOf(quick) + 1} is ${dur((mins(b) - mins(quick)) / 60)} quicker, but ${quick.overHours > b.overHours + 0.08 ? `has ${windy(quick)}. This one has ${b.overHours > 0.08 ? dur(b.overHours) : 'nothing'}` : lim && quick.strain > b.strain * 1.05 + 0.02 ? 'goes further above your limits' : swings(quick) > swings(b) ? 'has more turns in tight water' : R.home ? 'passes closer to the shallows' : 'passes closer to land'}.`);
+      const mins = q => Math.round(q.hours * 60), quick = apps.reduce((a, c) => mins(c) < mins(a) ? c : a, b), swings = q => q.tacks + q.gybes;
+      if (i === 0) out.push(quick === b ? `<b>Why this one:</b> it is the quickest ${apps.length > 1 ? `of the ${apps.length}` : 'way that the app found'}${lim ? ', with ' + windy(b) : ''}.` : `<b>Why this one:</b> route ${S.routes.indexOf(quick) + 1} is ${dur((mins(b) - mins(quick)) / 60)} quicker, but ${quick.overHours > b.overHours + 0.08 ? `has ${windy(quick)}. This one has ${b.overHours > 0.08 ? dur(b.overHours) : 'nothing'}` : lim && quick.strain > b.strain * 1.05 + 0.02 ? 'goes further above your limits' : swings(quick) > swings(b) ? 'has more turns in tight water' : R.home ? 'passes closer to the shallows' : 'passes closer to land'}.`);
       else { const m = (mins(r) - mins(b)) / 60; out.push(`<b>Against the best choice:</b> ${!m ? 'the same time' : dur(Math.abs(m)) + (m > 0 ? ' longer' : ' quicker')}${lim ? ', with ' + windy(r) : ''}.`); }
     }
     if (!R.home) {
@@ -315,7 +324,6 @@
     for (const n of P.notices) if (r.via.includes(n.passage)) out.push(`<span class="note" style="display:block">${html(n.text)} <a href="${html(n.link)}" target="_blank" rel="noopener">${html(n.link.replace(/^https:\/\/|\/$/g, ''))}</a></span>`);
     $('detail').innerHTML = out.map(t => `<p>${t}</p>`).join('') + '<button type="button" id="gpx">Save route as GPX</button>';
     $('gpx').onclick = () => saveGpx(r); strip(); setTime(S.time); sureText();
-    const water = k => src.tide.filter(e => e[2] === k && (r.legs || [{ arrive: S.t1, hours: S.t1 - S.t0 }]).some(q => e[0] >= q.arrive - q.hours && e[0] <= q.arrive)).map(e => hhmm(e[0])).join(', '), hi = water(1), lo = water(0); $('windHead').textContent = `Wind, knots (thin line: gusts${r.dark > 1 / 60 ? ', shaded: dark' : ''})`; $('curHead').textContent = 'Current, knots' + (hi ? `  ▲ high water ${hi}` : '') + (lo ? `  ▼ low water ${lo}` : '');
   }
   // when the route goes through a narrow sound, what the stream does there, and when it turns: [hour, text]
   function sound(r, z) {
@@ -324,20 +332,103 @@
   }
   function saveGpx(r) {
     const one = (q, from, to, start) => {
-      let n = 0; const own = r.turns.filter(z => z[0] >= start - 1e-6 && z[0] <= q.arrive + 1e-6), word = k => { const a = q.modes[k - 1], b = q.modes[k]; return a === b ? '' : b === 2 ? ' engine on' : a === 2 ? ' engine off' : a === undefined || b === undefined ? '' : ' ' + own[n++][1]; };
-      const pts = q.points.map(([x, y], k) => { const [a, b] = latlon(x, y); return `    <rtept lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><name>${String(k + 1).padStart(2, '0')}${word(k)}</name></rtept>`; }).join('\n');
+      let n = 0; const own = r.turns.filter(z => z[0] >= start - 1e-6 && z[0] <= q.arrive + 1e-6), word = k => { const a = q.modes[k - 1], b = q.modes[k]; return a === b ? '' : b === 2 ? ' engine on' : a === 2 ? ' engine off' : a === undefined || b === undefined ? '' : own[n] ? ' ' + own[n++][1] : ''; }, named = k => { const i = r.own ? r.cuts.indexOf(k) : -1; return i < 0 ? '' : ' ' + html(r.own.stops[i].name); };
+      const pts = q.points.map(([x, y], k) => { const [a, b] = latlon(x, y); return `    <rtept lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><name>${String(k + 1).padStart(2, '0')}${named(k)}${word(k)}</name></rtept>`; }).join('\n');
       return `  <rte>\n    <name>${html(`${from} to ${to}`)}${r.legs ? '' : ': ' + html(r.name)}</name>\n    <desc>Planning aid, not for navigation. Start ${at(start).toISOString()}</desc>\n${pts}\n  </rte>\n`;
     };
-    const stops = [S.names[0], ...(r.stays || []).map(z => z.name), S.names[1]], body = (r.legs || [r]).map((q, k) => one(q, stops[k], stops[k + 1], q.arrive - q.hours)).join('');
+    const stops = [S.names[0], ...(r.legs ? r.stays : []).map(z => z.name), S.names[1]], body = (r.legs || [r]).map((q, k) => one(q, stops[k], stops[k + 1], q.arrive - q.hours)).join('');
     const f = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Sail Route Planner" xmlns="http://www.topografix.com/GPX/1/1">\n${body}</gpx>\n`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f], { type: 'application/gpx+xml' })); a.download = 'route.gpx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
+
+  /* ---------- the person's own route: through their points, with sail or engine between them ----------
+   * S.mine: { stops: [{ lat, lon, name, stay: hours }], rules: one for each stretch, way: the line that was pulled }. Away from the points the route stays beside that line. */
+  const RULE = { auto: 'App decides', sail: 'Sail only', engine: 'Engine' }, OWN = '#1B1F23', POINT = /^Point \d+$/;
+  const mine = () => S.mine.stops.length > 0 || S.mine.rules.some(r => r !== 'auto'), ownParams = t0 => ({ ...params(t0), stops: S.mine.stops.map(z => { const [x, y] = here(z); return { x, y, stay: z.stay || 0 }; }), rules: S.mine.rules.slice(), way: S.mine.way ? S.mine.way.map(p => R.plane.toXY(...p)) : null });
+  const endName = k => S.names[k] === MINE ? k ? 'the finish' : 'the start' : S.names[k], spotName = k => k < 0 ? endName(0) : k < S.mine.stops.length ? S.mine.stops[k].name : endName(1), lineOf = r => r.points.map(p => latlon(...p));
+  function planOwn() {
+    S.own = null; S.ownFault = null; S.ownJob = 0; if (!mine() || S.mode === 'nights' || !S.mode) { listWay(); return; }
+    if (S.mine.rules.includes('engine') && !boat.params().engine) { S.ownFault = { text: 'Your boat has no engine speed. Set it under “My boat”.' }; listWay(); return; }
+    const job = S.ownJob = ++S.tick; listWay(); staff(2); question({ cmd: 'own', p: ownParams(S.t0) }, true).then(d => {
+      if (job !== S.ownJob) return; S.ownJob = 0;
+      if (!d.legs) { const k = d.stuck; S.ownFault = k === undefined ? { text: d.text || 'This route could not be worked out.' } : { leg: k, text: S.mine.rules[k] === 'sail' ? 'No way under sail at this hour: the stream is too strong.' : 'No way through was found here.' }; dropOwn(); listWay(); return; }
+      S.own = whole(d); listWay(); if ($('bar').hidden && S.routes.length && !S.routes[0].legs) withOwn();
+    }); team.forEach(next);
+  }
+  // one route out of its stretches
+  function whole(d) {
+    const L = d.legs, Z = S.mine.stops, sum = k => L.reduce((h, r) => h + r[k], 0), most = k => Math.max(...L.map(r => r[k])), all = k => [...new Set(L.flatMap(r => r[k]))], log = [], stays = [], power = [], sails = [], cuts = [], points = [], modes = [];
+    L.forEach((r, i) => {
+      const wait = i < Z.length && Z[i].stay || 0, part = r.log.map(p => p.slice()), through = i && !(Z[i - 1].stay > 0);
+      if (i < Z.length) { if (wait) { const e = part[part.length - 1]; e[7] = e[8] = e[9] = 0; e[11] = 4; stays.push({ name: Z[i].name, from: r.arrive, to: r.arrive + wait, night: nightsIn(r.arrive, r.arrive + wait), x: e[1], y: e[2] }); } else part.pop(); }
+      log.push(...part); points.push(...(i ? r.points.slice(1) : r.points)); modes.push(...r.modes); if (i < Z.length) cuts.push(points.length - 1);
+      // what goes on past a point is one spell, not two
+      for (const q of r.power) { const z = power[power.length - 1]; if (through && z && Math.abs(z.off - q.on) < 1e-6) { z.off = q.off; z.to = q.to; z.asked = z.asked || q.asked; for (const k of ['open', 'wind', 'push']) z[k] = k === 'open' ? z[k] + q[k] : q[k] || z[k]; z.through = [...new Set([...z.through, ...q.through])]; } else power.push({ ...q }); }
+      for (const q of r.sails) { const z = sails[sails.length - 1]; if (through && z && q.t0 - z.t1 < 0.05) { z.t1 = q.t0; if (z.reef === q.reef && z.half === q.half) { z.t1 = q.t1; z.most = Math.max(z.most, q.most); continue; } } sails.push({ ...q }); }
+    });
+    const o = { log, stays, power, sails, cuts, points, modes, start: S.t0, arrive: L[L.length - 1].arrive, via: all('via'), under: all('under'), name: 'Your route', color: OWN };
+    for (const k of ['hours', 'noCurrent', 'nm', 'tacks', 'gybes', 'upwind', 'calm', 'engine', 'windyHours', 'gustyHours', 'roughHours', 'overHours', 'strain']) o[k] = sum(k); for (const k of ['maxWind', 'maxGust', 'maxWave']) o[k] = most(k);
+    o.own = { legs: L, stops: Z.map((z, k) => ({ name: z.name, t: L[k].arrive, off: Math.hypot(d.stops[k][0] - here(z)[0], d.stops[k][1] - here(z)[1]) / 1852 })) }; return o;
+  }
+  function withOwn() {
+    const first = !S.routes.some(q => q.own), rs = [...S.routes.filter(q => !q.own), S.own], keep = S.time; turns(S.own); S.routes = rs; S.t1 = Math.max(...rs.map(q => q.arrive)); if (!first) S.time = Math.max(S.t0, Math.min(S.t1, keep));
+    rs.forEach((q, i) => { q.tags = rs.length > 1 ? spots(q, rs.filter((_, k) => k !== i)) : []; }); map.setRoutes(rs); $('list').style.opacity = 1; listRoutes(); pick(rs.length - 1); assess();
+  }
+  function dropOwn() { if (!S.routes.some(q => q.own)) return; S.routes = S.routes.filter(q => !q.own); S.t1 = Math.max(...S.routes.map(q => q.arrive)); map.setRoutes(S.routes); listRoutes(); pick(0); assess(); }
+
+  // every change of it goes through here, so that it can be undone
+  function change(f, word) { S.past.push(JSON.stringify(S.mine)); if (S.past.length > 40) S.past.shift(); f(S.mine); settle(word); }
+  function undo() { const z = S.past.pop(); if (z) { S.mine = JSON.parse(z); settle(''); } hush(); }
+  const settleQuietly = () => { store.set('mine', S.mine); showStops(); listWay(); };
+  const showStops = () => map.setStops(S.mode === 'nights' ? [] : S.mine.stops);
+  function settle(word) { S.mine.stops.forEach((z, k) => { if (POINT.test(z.name) || !z.name) z.name = `Point ${k + 1}`; }); store.set('mine', S.mine); showStops(); listWay(); if (word) toast(word, undo); rework(); }
+  function rework() {
+    if (!S.mode || S.mode === 'nights') return; if (!S.mine.stops.every(z => holds(R, z))) { begin(S.mode); return; }      // a point outside the chart of this trip
+    if (S.mode === 'best' && S.best >= 0) { scan(); planOwn(); return; } if (mine()) planOwn(); else { S.own = null; S.ownJob = 0; S.ownFault = null; dropOwn(); listWay(); }
+  }
+  // on which stretch of the person's route does a new point belong?
+  function stretch(q) {
+    const r = S.own || S.routes.find(z => z.own), [x, y] = here(q); if (r && r.own.legs.length === S.mine.rules.length) { let b = 0, bd = Infinity; r.own.legs.forEach((l, k) => { const d = E.distTo(l.points, x, y); if (d < bd - 1) { bd = d; b = k; } }); return b; }
+    const w = [S.ends[0], ...S.mine.stops, S.ends[1]], d = (a, b) => PLANE.apart(a.lat, a.lon, b.lat, b.lon); let b = 0, bd = Infinity; for (let k = 0; k + 1 < w.length; k++) { const z = d(w[k], q) + d(q, w[k + 1]) - d(w[k], w[k + 1]); if (z < bd) { bd = z; b = k; } } return b;
+  }
+  // on: { i: the route that was pulled, leg }. Without it the point comes from a click on the map
+  function addStop(q, on) {
+    const e = pointAt(q), z = { lat: e.lat, lon: e.lon, name: e.name === MINE ? '' : e.name, stay: 0, port: e.name !== MINE }, r = on ? S.routes[on.i] : null, sel = S.routes[S.sel], again = r && !r.own && S.mine.stops.length > 0;
+    change(m => {
+      if (r && !r.own || !mine()) { const line = r || sel; m.stops = [z]; m.rules = ['auto', 'auto']; m.way = line && !line.legs ? lineOf(line) : null; }
+      else { const k = r ? on.leg : stretch(z); m.stops.splice(k, 0, z); m.rules.splice(k, 0, m.rules[k]); }
+    }, again ? `Your route now follows route ${on.i + 1}.` : 'Point added. Drag it to move it.');
+  }
+  const dropStop = k => change(m => { m.stops.splice(k, 1); const [a] = m.rules.splice(k, 1); if (a !== m.rules[k]) m.rules[k] = 'auto'; if (!m.stops.length && m.rules[0] === 'auto') m.way = null; }, 'Point removed.');
+  const setRule = (k, v) => change(m => { m.rules[k] = v; if (!m.stops.length && v === 'auto') m.way = null; }, '');
+  // points that make no sense for new ends of the trip are taken out
+  function fitMine() { const m = S.mine, [a, b] = S.ends; m.way = null; if (!m.stops.length || !a || !b) return; const w = [a, ...m.stops, b]; let s = 0; for (let k = 1; k < w.length; k++) s += PLANE.apart(w[k - 1].lat, w[k - 1].lon, w[k].lat, w[k].lon); if (s < 2.5 * PLANE.apart(a.lat, a.lon, b.lat, b.lon) + 60e3) return; S.past.push(JSON.stringify(m)); S.mine = { stops: [], rules: ['auto'], way: null }; store.set('mine', S.mine); if (map) map.setStops([]); listWay(); toast('Your points lie far from this trip, so they were taken out.', undo); }
+
+  // the list between "From" and "To"
+  function listWay() {
+    const m = S.mine, box = $('way'), n = m.stops.length, r = S.own || (S.ownJob ? null : S.routes.find(q => q.own)), fresh = r && !S.ownFault && S.mode !== 'nights' && r.own.legs.length === n + 1, key = JSON.stringify([m.stops.map(z => [z.name, z.stay]), m.rules, S.names]); box.hidden = !n && (!S.mode || S.mode === 'nights'); $('tripHint').textContent = S.mode === 'nights' && mine() ? 'Your own points are not used in plans with night stops.' : S.mode && S.mode !== 'nights' ? 'Pull the route line on the map to add your own points.' : 'Type the name of any port, or click anywhere on the map.';
+    if (box.dataset.key !== key) {
+      box.dataset.key = key; const leg = k => `<li class="leg" data-k="${k}"><select aria-label="Sail or engine from ${html(spotName(k - 1))} to ${html(spotName(k))}">${RULES.map(v => `<option value="${v}"${v === m.rules[k] ? ' selected' : ''}>${RULE[v]}</option>`).join('')}</select><span></span></li>`;
+      const stop = (z, k) => `<li class="stop" data-k="${k}"><button type="button" class="find" title="Show it on the map" aria-label="Show ${html(z.name)} on the map"><i class="point"></i></button><input type="text" class="title" maxlength="40" autocomplete="off" spellcheck="false" value="${html(z.name)}" aria-label="Name of point ${k + 1}"><label title="How long you stop there. 0 = only pass by.">stay <input type="number" min="0" max="72" step="0.5" value="${z.stay || 0}" aria-label="Hours to stay at ${html(z.name)}"> h</label><button type="button" class="drop" title="Remove" aria-label="Remove ${html(z.name)}">×</button><small></small></li>`;
+      box.innerHTML = leg(0) + m.stops.map((z, k) => stop(z, k) + leg(k + 1)).join('');
+    }
+    for (const l of box.children) {
+      const k = +l.dataset.k, bad = S.ownFault && S.ownFault.leg === k; if (l.className.startsWith('leg')) { const q = fresh ? r.own.legs[k] : null; l.className = `leg ${m.rules[k]}${bad ? ' bad' : ''}`; l.querySelector('span').textContent = bad ? S.ownFault.text : q ? `${brief(q.hours)}, ${q.nm < 10 ? q.nm.toFixed(1) : q.nm.toFixed(0)} nm` : S.ownJob ? 'working it out' : ''; }
+      else { const q = fresh ? r.own.stops[k] : null; l.querySelector('small').textContent = q ? `${when(q.t)}${q.off > 0.12 ? `. The route passes ${q.off.toFixed(1)} nm away: it is too shallow or too near land there` : ''}` : ''; }
+    }
+    $('wayFault').hidden = !(S.ownFault && S.ownFault.leg === undefined); $('wayFault').textContent = S.ownFault && S.ownFault.leg === undefined ? S.ownFault.text : '';
+  }
+  $('way').addEventListener('change', e => { const l = e.target.closest('li'), k = l && +l.dataset.k; if (!l) return; if (e.target.tagName === 'SELECT') setRule(k, e.target.value); else if (e.target.type === 'number') { const v = Math.max(0, Math.min(72, parseFloat(e.target.value) || 0)); e.target.value = v; change(m => { m.stops[k].stay = v; }, ''); } else rename(k, e.target.value); });
+  $('way').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+  $('way').addEventListener('click', e => { const l = e.target.closest('li.stop'), k = l && +l.dataset.k; if (!l) return; if (e.target.closest('.drop')) dropStop(k); else if (e.target.closest('.find')) { const z = S.mine.stops[k]; map.fit([[z.lat, z.lon]], 60, undefined, Math.max(0.012, map.metre(z.lat))); } });
+  // a new name changes nothing in the calculation
+  function rename(k, v) { S.mine.stops[k].name = v.trim().slice(0, 40) || `Point ${k + 1}`; store.set('mine', S.mine); const r = S.routes.find(q => q.own) || S.own; if (r && r.own.stops[k]) { r.own.stops[k].name = S.mine.stops[k].name; let n = 0; S.mine.stops.forEach((z, i) => { if (z.stay > 0 && r.stays[n]) { if (i === k) r.stays[n].name = z.name; n++; } }); } showStops(); listWay(); if (S.routes.some(q => q.own)) { listRoutes(); pick(S.sel); } }
 
   /* ---------- best start within 24 hours ---------- */
   let hoverDay = -1;
   function scan() {
     const t = nowH(); S.starts = [t]; for (let h = Math.floor(t) + 1; h <= t + 24; h++) S.starts.push(h);
-    S.results = S.starts.map(() => null); S.best = S.worst = S.safe = -1; S.chosen = null; S.scanJob = ++S.tick; S.job = S.sureJob = 0; turnsLeft = []; S.scanParams = S.starts.map(params); queue = S.scanParams.map((p, i) => ({ cmd: 'scan', job: S.scanJob, i, p }));
+    S.results = S.starts.map(() => null); S.best = S.worst = S.safe = -1; S.chosen = null; S.scanJob = ++S.tick; S.job = S.sureJob = 0; turnsLeft = []; S.scanParams = S.starts.map(t => mine() ? ownParams(t) : params(t)); queue = S.scanParams.map((p, i) => ({ cmd: 'scan', job: S.scanJob, i, p }));
     $('fault').hidden = true; $('compare').hidden = $('saves').hidden = true; $('dayBox').hidden = false; $('list').style.opacity = .45; scanText(); drawDay();
     staff(6);
   }
@@ -414,7 +505,7 @@
   function gotPlans(rs, straight) {
     $('bar').hidden = true; $('list').style.opacity = 1; S.routes = rs; S.sel = 0; rs.forEach((r, i) => { r.color = COLORS[i]; turns(r); }); if (straight) turns(straight); const b = rs[0]; S.t0 = b.start; S.t1 = b.arrive; S.time = b.start + b.legs[0].hours * 0.55;
     { const beat = b.legs[0].log.filter(p => p[11] < 2 && p[6] < 60); if (beat.length > 8) S.time = beat.reduce((a, p) => Math.abs(p[0] - S.time) < Math.abs(a[0] - S.time) ? p : a)[0] + 0.02; }
-    $('strip').classList.remove('idle'); rs.forEach((r, i) => { r.tags = rs.length > 1 ? spots(r, rs.filter((_, k) => k !== i)) : []; }); const ends = [b.legs[0].ends[0], b.legs[b.legs.length - 1].ends[1]];
+    rs.forEach((r, i) => { r.tags = rs.length > 1 ? spots(r, rs.filter((_, k) => k !== i)) : []; }); const ends = [b.legs[0].ends[0], b.legs[b.legs.length - 1].ends[1]];
     map.setRoutes(rs, ends); R.moved = null; if (S.refit || !map.fine(map.area)) { S.refit = false; trip(); }
     const n = Math.round(val('count')); $('few').hidden = rs.length >= n; $('few').textContent = rs.length > 1 ? `Only ${rs.length} plans were found for this trip.` : 'There is no other plan for this trip.';
     const same = straight && !b.stays.length && Math.abs(b.start - nowH()) < 0.2; $('whenText').textContent = same ? 'Starting now, without a stop, is the best plan.' : `Start ${when(b.start)}, ${b.stays.length ? b.stays.map(z => `${z.night > 1 ? `spend ${z.night} nights` : z.night ? 'spend the night' : 'wait'} in ${z.name} until ${when(z.to)}`).join(', then ') : 'without a stop'}. You arrive ${when(b.arrive)}.`;
@@ -430,14 +521,14 @@
   function assess() {
     if (!many || !S.routes.length) { sureText(); return; }
     const item = (r, p, q = r) => ({ r, p, points: q.points, hours: q.hours, strain: q.strain, over: q.overHours }), day = S.mode === 'best' ? S.results.map((r, i) => r && r.sure === undefined ? item(r, S.scanParams[i]) : null).filter(Boolean) : [];
-    S.sureItems = [...day, ...S.routes.flatMap(r => r.legs ? r.legs.map(q => item(r, q.p, q)) : [item(r, params(S.t0))])]; S.sureJob = ++S.tick; S.sureGot = new Map(); turnsLeft = [-1, ...Array(many.members).keys()]; staff(day.length ? 6 : 3); sureText();
+    S.sureItems = [...day, ...S.routes.flatMap(r => r.legs || r.own ? (r.legs || r.own.legs).map(q => item(r, q.p, q)) : [item(r, params(S.t0))])]; S.sureJob = ++S.tick; S.sureGot = new Map(); turnsLeft = [-1, ...Array(many.members).keys()]; staff(day.length ? 6 : 3); sureText();
   }
   function gotVersion(m, r) {
     S.sureGot.set(m, r); if (S.sureGot.size <= many.members) { sureText(); return; }
     const main = S.sureGot.get(-1), N = many.members, own = new Map(); S.sureItems.forEach((z, i) => own.set(z.r, [...(own.get(z.r) || []), i]));
     for (const [r, list] of own) {
       const runs = Array.from({ length: N }, (_, m) => {                                      // the whole trip in one version: [hours, extra hours above the limits, strain]
-        const got = S.sureGot.get(m), sum = [0, 0, 0]; for (const i of list) { const z = got[i], b = main[i], q = S.sureItems[i]; if (!z || !b) return null; sum[0] += q.hours * z[0] / b[0]; sum[1] += q.over + z[1] - b[1]; sum[2] += q.strain + z[2] - b[2]; } return sum;
+        const got = S.sureGot.get(m), sum = [0, 0, 0]; for (const i of list) { const z = got[i], b = main[i], q = S.sureItems[i]; if (!b) { sum[0] += q.hours; sum[1] += q.over; sum[2] += q.strain; continue; } if (!z) return null; sum[0] += q.hours * z[0] / b[0]; sum[1] += q.over + z[1] - b[1]; sum[2] += q.strain + z[2] - b[2]; } return sum;
       }).filter(Boolean); if (runs.length < 0.8 * N) { r.sure = null; continue; }
       const h = runs.map(z => z[0]);                                                         // safest: strong wind counts three times as much as in the choice of route
       r.sure = { low: quant(h, 0.1), allow: quant(h, 0.9), bad: quant(runs.map(z => z[0] + 3 * Math.max(0, z[2])), 0.9), over: runs.filter(z => z[1] > 0.25).length + N - runs.length, n: N, kind: many.kind };
@@ -455,52 +546,80 @@
     let got; try { got = await readMany(window.MANY); } catch (err) { console.info(err.message); got = madeUp(); }
     HOME.many = got; window.MANY = null; if (R !== HOME) return; many = got; for (const m of team) m.w.postMessage({ cmd: 'many', many }); if ($('bar').hidden && !queue.length) assess(); }; document.head.append(t); }; setTimeout(look, 300); }
 
+  // the first button says when the trip starts, if that is not now
+  const startWord = () => { $('nowWord').textContent = S.at === null ? 'Start now' : `Start ${hhmm((S.at - src.start) / 36e5)}`; $('nowWord').title = S.at === null ? '' : 'Click to start now instead'; };
   async function begin(mode) {
     S.mode = mode; S.later = S.planJob = S.job = S.scanJob = S.sureJob = 0; queue = []; turnsLeft = []; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode); const nightly = mode === 'nights', job = S.regionJob = ++S.tick, [a, b] = S.ends;
-    document.body.classList.remove('first'); $('nightRow').hidden = $('planBox').hidden = !nightly; $('apartBox').hidden = nightly; $('versus').hidden = true;
+    document.body.classList.remove('first'); listWay(); showStops(); const via = nightly ? [] : S.mine.stops; $('nightRow').hidden = $('planBox').hidden = !nightly; $('apartBox').hidden = nightly; $('versus').hidden = true;
     if (PLANE.apart(a.lat, a.lon, b.lat, b.lon) < 200) { empty(); fail('Start and finish are the same place. Choose another.'); return; }
-    if (!(inside(a) && inside(b))) { $('fault').hidden = $('dayBox').hidden = true; $('bar').hidden = false; $('bar').firstChild.style.width = '3%'; $('list').style.opacity = .45; $('whenText').textContent = 'Getting the coast and the wind for this trip.'; }
-    let N; try { N = await regionFor(a, b, (t, f) => { if (job === S.regionJob) { $('whenText').textContent = t + '.'; $('bar').firstChild.style.width = Math.round(3 + 55 * f) + '%'; } }); }
+    if (![a, b, ...via].every(e => inside(e))) { $('fault').hidden = $('dayBox').hidden = true; $('bar').hidden = false; $('bar').firstChild.style.width = '3%'; $('list').style.opacity = .45; $('whenText').textContent = 'Getting the coast and the wind for this trip.'; }
+    let N; try { N = await regionFor(a, b, (t, f) => { if (job === S.regionJob) { $('whenText').textContent = t + '.'; $('bar').firstChild.style.width = Math.round(3 + 55 * f) + '%'; } }, via); }
     catch (e) { if (job === S.regionJob) { empty(); $('whenText').textContent = ''; fail(e.message); } return; }
     if (job !== S.regionJob) return; enter(N); map.setEnds(S.ends, S.names);
-    if (nightly) { $('dayBox').hidden = true; nights().catch(e => { console.error(e); fail('The plans could not be worked out: ' + e.message); }); } else if (mode === 'best') scan(); else { $('dayBox').hidden = true; const t = nowH(); $('whenText').textContent = `Starts at ${hhmm(t)}, ${F.full.format(at(t))}${src.kind === 'archive' ? ' 2015 (sample day, same clock time as now)' : ''}.`; plan(t); }
+    if (nightly) { $('dayBox').hidden = true; nights().catch(e => { console.error(e); fail('The plans could not be worked out: ' + e.message); }); } else if (mode === 'best') scan(); else { $('dayBox').hidden = true; const own = S.at === null ? -1 : (S.at - src.start) / 36e5, now = nowH(), t = own > now - 0.1 && own < src.hours - 2 ? own : now; if (t === now) S.at = null; listWay(); startWord(); $('whenText').textContent = `Starts at ${hhmm(t)}, ${F.full.format(at(t))}${src.kind === 'archive' ? S.at === null ? ' 2015 (sample day, same clock time as now)' : ' 2015 (sample day)' : ''}.`; plan(t); }
   }
 
   /* ---------- time ---------- */
-  function strip() { if (S.routes.length) CHARTS.strip($('lines'), { log: S.routes[S.sel].log, power: S.routes[S.sel].power, sails: S.routes[S.sel].sails, stays: S.routes[S.sel].stays, dark, t0: S.t0, t1: S.t1, limit: val('limit'), tide: src.tide, hhmm, day, slim: document.body.classList.contains('wide') }, S.time); }
-  function setTime(t) {
-    if (!S.routes.length) return; S.time = t = Math.max(S.t0, Math.min(S.t1, t)); map.setTime(t); strip();
-    const r = S.routes[S.sel], b = map.at(r, t), p = b.p; $('time').textContent = hhmm(t); $('since').innerHTML = `${F.full.format(at(t))}<br>${dur(t - S.t0)} out`;
-    $('scrub').value = Math.round((t - S.t0) / (S.t1 - S.t0) * 1000); $('scrub').setAttribute('aria-valuetext', when(t));
-    const h = map.helm(r, t), push = p[9], beat = p[11] < 2 && p[6] < 60 && r.turns.some(q => q[1] === 'tack' && Math.abs(q[0] - t) < 1), c = Math.round(trueDir(h.x, h.y, h.heading)) % 360, next = r.next.find(q => q[0] > t), wait = next ? next[0] - t : 0, stay = p[11] === 4 ? r.stays.find(z => t < z.to) : null; boat.live(b.done ? null : stay ? { ...h, until: `${html(stay.name)} until ${when(stay.to)}` } : h, p[4], beat);
-    const up = p[11] < 2 && boat.up(h) ? `<dt>Sails</dt><dd>${h.half && h.reef < 2 ? boat.up(h).replace('foresail half in', '½ foresail').replace(/^all sail up, /, '') : `${boat.up(h)}, ${Math.round(E.felt(p))} kn felt`}</dd>` : p[11] === 3 ? '<dt>Sails</dt><dd>down</dd>' : '';
-    $('now').innerHTML = b.done ? `<dt>${r.legs ? 'Plan' : 'Route'} ${S.sel + 1}</dt><dd>Arrived ${when(r.arrive)}</dd>` : stay ? `<dt>Harbour</dt><dd>${html(stay.name)}</dd><dt>Came in</dt><dd>${when(stay.from)}</dd><dt>Leaves</dt><dd>${when(stay.to)}</dd>` : `<dt>Heading</dt><dd>${String(c).padStart(3, '0')}°, ${Math.round(h.twa)}° off the wind</dd><dt>Boat speed</dt><dd>${h.stw.toFixed(1)} kn${p[11] === 3 ? ', engine' : ''}</dd><dt>Over ground</dt><dd>${p[8].toFixed(1)} kn</dd><dt>Wind</dt><dd>${Math.round(p[4])} kn from ${point(trueDir(p[1], p[2], p[5]))}</dd><dt>Gusts</dt><dd>${Math.round(p[13])} kn, waves ${p[14].toFixed(1)} m</dd>${up}<dt>Current</dt><dd>${p[10].toFixed(1)} kn${p[10] < 0.05 ? '' : Math.abs(push) < 0.05 ? ', across' : push > 0 ? `, ${push.toFixed(1)} with you` : `, ${(-push).toFixed(1)} against`}</dd><dt>Next</dt><dd>${next ? wait < 1 / 60 ? next[1] + ' now' : `${next[1]} in ${dur(wait)}` : 'arrival in ' + dur(r.arrive - t)}</dd>`;
+  let board = null;                                                    // what the timeline shows: its first and last hour (a, b) and where each hour lies (X, back)
+  // the weather where the boat is at an hour: on the way along the chosen route, before and after it in harbour. Without a route: at the port where the trip starts
+  function weatherAt(t) {
+    const r = S.routes[S.sel]; if (r && t >= S.t0 - 1e-6 && t <= r.arrive + 1e-6) {
+      const { p, i, f } = map.at(r, t), q = r.log[Math.min(r.log.length - 1, i + 1)], mix = k => p[k] + (q[k] - p[k]) * f, moored = p[11] === 4;
+      if (!moored) { const near = Math.abs(((q[5] - p[5] + 540) % 360) - 180); return { wind: mix(4), from: trueDir(p[1], p[2], near < 60 ? p[5] + (((q[5] - p[5] + 540) % 360) - 180) * f : p[5]), gust: mix(13), wave: mix(14), current: mix(10), push: mix(9) }; } return skyAt([p[1], p[2]], t);
+    }
+    if (r) { const e = r.log[t < S.t0 ? 0 : r.log.length - 1]; return skyAt([e[1], e[2]], t); } const e = S.ends[0]; if (!e) return null; if (within(e)) return skyAt(here(e), t);
+    const W = world.wind, ms = src.start + t * 36e5, v = W && W.wind(e.lat, e.lon, ms), c = v && W.current(e.lat, e.lon, ms); return v ? { wind: Math.hypot(...v), from: (Math.atan2(-v[0], -v[1]) * 180 / Math.PI + 360) % 360, gust: W.gust(e.lat, e.lon, ms), wave: null, current: c && Math.hypot(...c), push: null } : null;
   }
-  let playing = 0; function play(on) { if (!!playing === on) return; $('playIcon').setAttribute('d', on ? 'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z' : 'M7 4l13 8-13 8z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); if (!on) { cancelAnimationFrame(playing); playing = 0; return; } if (S.time >= S.t1 - 0.02) S.time = S.t0; let last = performance.now(); const step = n => { const stay = S.routes[S.sel] && (S.routes[S.sel].stays || []).find(z => S.time >= z.from && S.time < z.to); setTime(Math.min(S.time + (n - last) / (stay ? 100 : 1500), stay ? stay.to : 1e9)); last = n; if (S.time >= S.t1) { playing = 1; play(false); } else playing = requestAnimationFrame(step); }; playing = requestAnimationFrame(step); }
+  function skyAt([x, y], t) { const [u, v] = E.read(src.wx.wind, x, y, t), [a, b] = E.read(src.wx.current, x, y, t); return { wind: Math.hypot(u, v), from: trueDir(x, y, Math.atan2(-u, -v) * 180 / Math.PI), gust: E.scalar(src.wx.gust, x, y, t), wave: E.scalar(src.wx.wave, x, y, t), current: Math.hypot(a, b), push: null }; }
+  const LONG = z => ({ wide: new Intl.DateTimeFormat('en-GB', { timeZone: z || undefined, weekday: 'long', day: 'numeric', month: 'long' }), mid: new Intl.DateTimeFormat('en-GB', { timeZone: z || undefined, weekday: 'long', day: 'numeric' }) }); let named = {}; const dates = () => { const z = R.zone || ''; if (named.z !== z) { try { named = { z, ...LONG(z) }; } catch { named = { z, ...LONG('') }; } } return named; };
+  function strip() {
+    const r = S.routes[S.sel], all = !r || S.span === 'all', now = src.kind === 'world' || src.kind === 'live' ? nowH() : null, t0 = nowH(), a = all ? Math.min(t0, r ? S.t0 : t0) : S.t0, b = all ? Math.max(src.hours - 1, r ? S.t1 : 0) : S.t1, slim = document.body.classList.contains('wide'), e = S.ends[0], blind = !r && !(e && within(e)), blank = !!e && blind && src.kind === 'archive', note = r ? '' : !e ? 'Choose where to start, and see the weather there hour by hour.' : blank ? `The weather in ${endName(0)} comes with the trip.` : blind && !world.wind ? 'Getting the wind for the whole world.' : '';
+    if (blind && e && !blank) world.closer(e.lat, e.lon, e.lat, e.lon, true);
+    const d = { a, b, all, note, blank, until: src.hours - 1, color: r ? r.color : '', at: weatherAt, has: blind && e ? ['gust', 'current'] : ['gust', 'wave', 'current'], start: r ? S.t0 : null, end: r ? r.arrive : null, power: r ? r.power : [], sails: r ? r.sails : [], stays: r ? r.stays : [], folds: r && !all && r.legs ? r.stays : [], stops: r && r.own ? r.own.stops : [], dark, tide: R.home && !blind ? src.tide : [], limit: { wind: val('limit'), gust: val('gust'), wave: val('wave') }, now, clock, hhmm, date: t => [dates().wide.format(at(t)), dates().mid.format(at(t)), F.d.format(at(t)), F.w.format(at(t))], slim, low: innerHeight < 740 && innerWidth > 860 };
+    $('tracks').style.height = TIMELINE.height(d) + 'px'; $('tracks').title = d.until < b - 0.5 ? 'Striped: after the end of the forecast. The app goes on with the last wind it knows.' : ''; const z = TIMELINE.draw($('lines'), d); $('clock').style.visibility = $('facts2').style.visibility = $('hand').style.visibility = blank ? 'hidden' : ''; $('scrub').disabled = blank; if (!z) return; board = { ...z, a, b }; for (const q of document.querySelectorAll('[data-span]')) q.setAttribute('aria-pressed', q.dataset.span === (all ? 'all' : 'trip')); $('span').hidden = !r; hand();
+  }
+  function hand() { const h = $('hand'); if (!board) { h.hidden = true; return; } h.hidden = false; const x = Math.max(board.left, Math.min(board.right, board.X(S.time))); h.style.transform = `translateX(${x.toFixed(1)}px)`; h.style.height = board.bottom - 17 + 'px'; h.style.setProperty('--c', S.routes[S.sel] ? S.routes[S.sel].color : '#C2007B'); h.firstChild.textContent = hhmm(S.time); h.firstChild.style.marginLeft = x - board.left < 14 ? '14px' : board.right - x < 14 ? '-14px' : '0'; }
+  function setTime(t) {
+    if (!board) return; S.time = t = Math.max(board.a, Math.min(board.b, t)); map.setTime(t); hand(); const r = S.routes[S.sel], facts = l => { $('now').innerHTML = [t > src.hours - 0.5 ? ['Forecast', 'ended ' + F.d.format(at(src.hours - 1))] : null, ...l].filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); }, before = r && t < S.t0 - 1e-3, after = r && t > r.arrive + 1e-3;
+    $('time').textContent = hhmm(t); $('since').innerHTML = `${F.full.format(at(t))}<br>${!r ? 'forecast' : before ? `${dur(S.t0 - t)} before` : after ? 'arrived' : `${dur(t - S.t0)} out`}`; $('scrub').value = Math.round((t - board.a) / (board.b - board.a) * 1000); $('scrub').setAttribute('aria-valuetext', when(t));
+    // another hour to start, chosen on the timeline
+    const s = Math.round(t * 12) / 12, free = (r ? !r.legs && S.span === 'all' && Math.abs(s - S.t0) > 0.2 : S.ends[0] && S.ends[1] && !S.mode && s > nowH() + 0.2) && s > nowH() - 0.02 && s < src.hours - 4; $('startAt').hidden = !free; if (free) { $('startAt').textContent = `Start at ${hhmm(s)} ${F.w.format(at(s))}`; $('startAt').dataset.t = s; }
+    const w = !r || before || after ? weatherAt(t) : null, sky = w ? [['Wind', `${Math.round(w.wind)} kn from ${point(w.from)}`], w.gust == null ? null : ['Gusts', `${Math.round(w.gust)} kn`], w.wave == null ? null : ['Waves', `${w.wave.toFixed(1)} m`]] : [];
+    if (!r) { facts([['Place', html(endName(0).replace(/^the /, 'The '))], ...sky]); return; }
+    if (before || after) { boat.live(null); facts([[before ? 'In harbour' : 'Arrived', `${html(big(endName(before ? 0 : 1)))}, ${before ? 'leaves' : ''} ${when(before ? S.t0 : r.arrive)}`.replace(',  ', ', ')], ...sky]); return; }
+    const b = map.at(r, t), p = b.p, h = map.helm(r, t), push = p[9], beat = p[11] < 2 && p[6] < 60 && r.turns.some(q => q[1] === 'tack' && Math.abs(q[0] - t) < 1), c = Math.round(trueDir(h.x, h.y, h.heading)) % 360, next = r.next.find(q => q[0] > t), wait = next ? next[0] - t : 0, stay = p[11] === 4 ? r.stays.find(z => t < z.to) : null; boat.live(b.done ? null : stay ? { ...h, until: `${html(stay.name)} until ${when(stay.to)}` } : h, p[4], beat);
+    if (b.done) { facts([['Arrived', `${html(big(endName(1)))}, ${when(r.arrive)}`]]); return; } if (stay) { const q = weatherAt(t); facts([['In harbour', html(stay.name)], ['Leaves', when(stay.to)], ['Wind', `${Math.round(q.wind)} kn from ${point(q.from)}`]]); return; }
+    const up = p[11] < 2 && boat.up(h) ? h.half && h.reef < 2 ? boat.up(h).replace('foresail half in', '½ foresail').replace(/^all sail up, /, '') : boat.up(h) : '';
+    facts([['Heading', `${String(c).padStart(3, '0')}°`], ['Off the wind', `${Math.round(h.twa)}°`], ['Boat speed', `${h.stw.toFixed(1)} kn${p[11] === 3 ? ', engine' : ''}`], ['Over ground', `${p[8].toFixed(1)} kn`], ['Wind', `${Math.round(p[4])} kn from ${point(trueDir(p[1], p[2], p[5]))}`], ['Current', `${p[10].toFixed(1)} kn${p[10] < 0.05 ? '' : Math.abs(push) < 0.05 ? ', across' : push > 0 ? `, ${push.toFixed(1)} with you` : `, ${(-push).toFixed(1)} against`}`], ['Next', next ? wait < 1 / 60 ? next[1] + ' now' : `${next[1]} in ${dur(wait)}` : 'arrival in ' + dur(r.arrive - t)], up ? ['Sails', up] : null]);
+  }
+  // from one end of the timeline to the other in half a minute at most; quicker through a stay in harbour
+  let playing = 0; function play(on) { if (!!playing === on) return; $('playIcon').setAttribute('d', on ? 'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z' : 'M7 4l13 8-13 8z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); if (!on) { cancelAnimationFrame(playing); playing = 0; return; } if (!board) return; if (S.time >= board.b - 0.02) S.time = board.a; let last = performance.now(); const step = n => { const r = S.routes[S.sel], stay = r && (r.stays || []).find(z => S.time >= z.from && S.time < z.to), hour = Math.max(90, Math.min(1500, 26000 / (board.b - board.a))); if (n - last > 30) { setTime(Math.min(S.time + (n - last) / (stay ? Math.min(100, hour) : hour), stay ? stay.to : 1e9)); last = n; } if (S.time >= board.b - 1e-6) { playing = 1; play(false); } else playing = requestAnimationFrame(step); }; playing = requestAnimationFrame(step); }
   $('play').onclick = () => play(!playing);
-  const slide = e => { const c = $('lines'); if (c.time) { play(false); setTime(c.time(e.clientX - c.getBoundingClientRect().left)); } }, scrub = $('scrub');
+  const slide = e => { if (board) { play(false); setTime(board.back(e.clientX - $('lines').getBoundingClientRect().left)); } }, scrub = $('scrub');
   scrub.addEventListener('pointerdown', e => { e.preventDefault(); scrub.focus({ focusVisible: false }); scrub.setPointerCapture(e.pointerId); slide(e); });
   scrub.addEventListener('pointermove', e => { if (scrub.hasPointerCapture(e.pointerId)) slide(e); });
   scrub.addEventListener('keydown', e => { const d = { ArrowLeft: -1 / 12, ArrowRight: 1 / 12, ArrowDown: -1 / 12, ArrowUp: 1 / 12, PageDown: -1, PageUp: 1, Home: -999, End: 999 }[e.key]; if (d) { e.preventDefault(); play(false); setTime(S.time + d); } });
+  for (const b of document.querySelectorAll('[data-span]')) b.onclick = () => { play(false); S.span = b.dataset.span; strip(); setTime(S.time); };
+  $('startAt').onclick = () => { S.at = src.start + $('startAt').dataset.t * 36e5; S.span = 'trip'; S.refit = true; begin('now'); };
 
   /* ---------- chart ---------- */
-  map = makeMap($('base'), $('over'), E, { PLANE, LAND: LANDS, world, home: { ...HOME, coast }, places: P, hhmm, covers: () => [...document.querySelectorAll('#tools .set, .view, #credit')].map(e => e.getBoundingClientRect()) });
-  const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').hidden = true; }, 6000); }, hush = () => { $('toast').hidden = true; };
+  const limitOf = k => ({ wind: val('limit'), gust: val('gust'), wave: val('wave') }[k] || 0);
+  map = makeMap($('base'), $('over'), E, { flow: $('flow'), ground: $('land'), limit: limitOf, busy: () => !$('bar').hidden || queue.length > 0, PLANE, LAND: LANDS, world, home: { ...HOME, coast }, places: P, hhmm, covers: () => [...document.querySelectorAll('#tools .set, .view, #credit, #key:not([hidden])')].map(e => e.getBoundingClientRect()) });
   const DEEP = ['Land', 'Under 5 m', '5 to 10 m', '10 to 20 m', '20 to 50 m', '50 to 100 m', '100 to 200 m', 'Over 200 m'];
   // what is known about a place: depth, wind, current. p: [lat, lon]
   function known([a, b]) {
     const [x, y] = R.plane.toXY(a, b), c = R.chart, k = x > 0 && y > 0 && x < c.w * c.cell && y < c.h * c.cell ? map.wet(x, y) : -1, t = S.time;
-    if (k < 0) { const w = world.wind && src.kind !== 'archive' && world.sea(a, b) ? world.wind.wind(a, b, src.start + t * 36e5) : null; return w ? `wind ${Math.round(Math.hypot(...w))} kn from ${point(Math.atan2(-w[0], -w[1]) * 180 / Math.PI)}` : ''; }
+    if (k < 0) { const W = src.kind !== 'archive' && world.sea(a, b) ? world.wind : null, ms = src.start + t * 36e5, w = W && W.wind(a, b, ms), g = w && W.gust(a, b, ms), h = w && world.open(a, b) > 0.4 ? W.wave(a, b, ms) : null, c = w && W.current(a, b, ms), q = c ? Math.hypot(...c) : 0; return w ? `wind ${Math.round(Math.hypot(...w))} kn from ${point(Math.atan2(-w[0], -w[1]) * 180 / Math.PI)}${g === null ? '' : `, gusts ${Math.round(g)}`}${h === null ? '' : `, waves ${h.toFixed(1)} m`}${q < 0.05 ? '' : `, current ${q.toFixed(1)} kn towards ${point(Math.atan2(c[0], c[1]) * 180 / Math.PI)}`}` : ''; }
     if (!k) return 'Land'; const [u, v] = E.read(src.wx.wind, x, y, t), [cu, cv] = E.read(src.wx.current, x, y, t), q = Math.hypot(cu, cv);
     return `${R.home ? DEEP[k] + ', ' : ''}wind ${Math.round(Math.hypot(u, v))} kn from ${point(trueDir(x, y, Math.atan2(-u, -v) * 180 / Math.PI))}, gusts ${Math.round(E.scalar(src.wx.gust, x, y, t))}, waves ${E.scalar(src.wx.wave, x, y, t).toFixed(1)} m, ${q < 0.05 ? 'no current' : `current ${q.toFixed(1)} kn towards ${point(trueDir(x, y, Math.atan2(cu, cv) * 180 / Math.PI))}`}`;
   }
-  map.on('point', p => { $('point').textContent = p ? `${GEO.text(...p)}  ${big(known(p) || ' ').trim()}` : ''; });
+  map.on('point', p => { $('point').firstChild.textContent = p ? `${GEO.text(...p)}  ${big(known(p) || ' ').trim()}` : ''; });
   map.on('hover', i => { for (const b of $('list').tBodies) b.classList.toggle('hot', +b.dataset.i === i); });
   map.on('pick', i => { if (S.routes[i]) pick(i); });
   map.on('end', (i, q) => { setEnd(i, pointAt(q)); S.refit = false; if (S.mode) begin(S.mode); });
   map.on('offline', kind => {
     if (kind === 'coast') { toast('The finer coast comes from the internet, and there is no connection just now.'); return; }
-    map.show[kind] = false; document.querySelector(`[data-show=${kind}]`).setAttribute('aria-pressed', false); map.refresh(); toast(`${kind === 'marks' ? 'The sea marks need' : 'The official sea chart needs'} an internet connection. Showing the app's own map.`);
+    map.show[kind] = false; document.querySelector(`[data-show=${kind}]`).setAttribute('aria-pressed', false); map.refresh(); keyed(); toast(`${kind === 'marks' ? 'The sea marks need' : 'The official sea chart needs'} an internet connection. Showing the app's own map.`);
   });
   // waits for a click on the map
   function aim(t, f) { shut(); toast(t); clearTimeout(toast.t); document.body.classList.add('aiming'); map.arm(q => { document.body.classList.remove('aiming'); hush(); f(q); }); $('chart').scrollIntoView({ block: 'nearest' }); }
@@ -510,13 +629,27 @@
   const shut = () => { $('menu').hidden = true; };
   function openAt(x, y) { const m = $('menu'), c = $('chart').getBoundingClientRect(); m.hidden = false; const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(c.width - w - 8, x + 14)) + 'px'; m.style.top = Math.max(8, Math.min(c.height - h - 8, y + 14 + h > c.height ? y - h - 14 : y + 14)) + 'px'; }
   map.on('tap', q => {
-    const m = $('menu'), e = q.port ? place(q.port) : pointAt(q), t = known([q.lat, q.lon]); m.innerHTML = `<h2>${html(q.port ? e.name : e.name === MINE ? GEO.text(q.lat, q.lon) : `Near ${e.name}`)}</h2><p>${html(q.port ? [q.port.also, KINDS[q.port.kind] ? big(KINDS[q.port.kind]) : '', world.land(q.port.cc)].filter(Boolean).join(', ') : t ? big(t) : ' ')}</p><div class="pair"><button type="button" data-do="0">Start here</button><button type="button" data-do="1">Finish here</button></div><div class="pair"><button type="button" data-do="engine"><i class="engine"></i>Engine off here</button><button type="button" data-do="out"><i class="out"></i>Keep out of here</button></div>`;
-    m.onclick = z => { const b = z.target.closest('[data-do]'); if (!b) return; shut(); const k = b.dataset.do; if (k === '0' || k === '1') { setEnd(+k, e); S.refit = !!S.mode; again(); } else addZone(k, q); }; openAt(q.x, q.y);
+    const m = $('menu'), e = q.port ? place(q.port) : pointAt(q), t = known([q.lat, q.lon]); m.innerHTML = `<h2>${html(q.port ? e.name : e.name === MINE ? GEO.text(q.lat, q.lon) : `Near ${e.name}`)}</h2><p>${html(q.port ? [q.port.also, KINDS[q.port.kind] ? big(KINDS[q.port.kind]) : '', world.land(q.port.cc)].filter(Boolean).join(', ') : t ? big(t) : ' ')}</p><div class="pair"><button type="button" data-do="0">Start here</button><button type="button" data-do="1">Finish here</button></div>${S.mode === 'nights' ? '' : '<div class="pair one"><button type="button" data-do="via"><i class="point"></i>Sail by here</button></div>'}<p class="what">Draw a circle here</p><div class="trio">${Object.entries(ZONE).map(([k, w]) => `<button type="button" data-do="${k}"><i class="${k}"></i>${w}</button>`).join('')}</div>`;
+    m.onclick = z => { const b = z.target.closest('[data-do]'); if (!b) return; shut(); const k = b.dataset.do; if (k === '0' || k === '1') { setEnd(+k, e); S.refit = !!S.mode; again(); } else if (k === 'via') addStop(q); else addZone(k, q); }; openAt(q.x, q.y);
   });
   map.on('down', shut); map.on('view', shut);
+  // the line of a route: pulled, or clicked for what can be done between two points
+  map.on('pull', (on, q) => addStop(q, on));
+  map.on('line', (on, q) => {
+    const r = S.routes[on.i], own = r.own, k = own ? on.leg : 0, leg = own ? own.legs[k] : r, m = $('menu'), now = own ? S.mine.rules[k] : 'auto'; if (r.legs || own && own.legs.length !== S.mine.rules.length) return;
+    m.innerHTML = `<h2>${html(big(own ? spotName(k - 1) : endName(0)))} to ${html(own ? spotName(k) : endName(1))}</h2><p>${dur(leg.hours)}, ${leg.nm.toFixed(leg.nm < 10 ? 1 : 0)} nautical miles${leg.engine > 0.02 ? `, engine on for ${dur(leg.engine)}` : ', no engine'}.</p><div class="trio" role="group" aria-label="Sail or engine on this stretch">${RULES.map(v => `<button type="button" data-do="${v}" aria-pressed="${v === now}">${RULE[v]}</button>`).join('')}</div><div class="pair one"><button type="button" data-do="add"><i class="point"></i>Add a point here</button></div>`;
+    m.onclick = z => { const b = z.target.closest('[data-do]'), v = b && b.dataset.do; if (!b) return; shut(); if (v === 'add') addStop(q, on); else if (v !== now) change(s => { if (!own) { s.stops = []; s.rules = [v]; s.way = lineOf(r); } else { s.rules[k] = v; if (!s.stops.length && v === 'auto') s.way = null; } }, ''); }; openAt(q.x, q.y);
+  });
+  map.on('stop', (k, how, q) => {
+    const z = S.mine.stops[k]; if (!z) return; if (how === 'done') { const e = pointAt(q); change(m => { const s = m.stops[k], auto = POINT.test(s.name) || s.port; Object.assign(s, { lat: e.lat, lon: e.lon }); if (e.name !== MINE) { s.name = e.name; s.port = true; } else if (auto) { s.name = ''; delete s.port; } }, 'Point moved.'); return; }
+    const m = $('menu'), r = S.routes.find(g => g.own), at = r && r.own.stops[k]; m.innerHTML = `<h2>${html(z.name)}</h2><p>${at ? `You pass it ${when(at.t)}. ` : ''}Drag it on the map to move it.</p><label class="entry">Name <input type="text" maxlength="40" value="${html(z.name)}"></label><label class="entry">Stay <span><input type="number" min="0" max="72" step="0.5" value="${z.stay || 0}"> hours</span></label><div class="pair one"><button type="button" data-do="drop">Remove the point</button></div>`;
+    m.onclick = e => { if (e.target.closest('[data-do=drop]')) { shut(); dropStop(k); } }; m.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.target.blur(); shut(); } };
+    const [name, stay] = m.querySelectorAll('input'); name.onchange = () => { rename(k, name.value); m.querySelector('h2').textContent = z.name; }; stay.onchange = () => { const v = Math.max(0, Math.min(72, parseFloat(stay.value) || 0)); stay.value = v; change(s => { s.stops[k].stay = v; }, ''); }; openAt(q.x, q.y);
+  });
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && S.past.length) { e.preventDefault(); undo(); } });
 
   /* ---------- the person's own circles ---------- */
-  const ZONE = { engine: 'Engine off', out: 'Keep out' }, NICE = [0.1, 0.2, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 30, 50, 100, 200], miles = z => { const n = z.r / 1852; return +(n < 1 ? n.toFixed(2) : n < 20 ? n.toFixed(1) : n.toFixed(0)); };
+  const ZONE = { motor: 'Engine on', engine: 'Engine off', out: 'Keep out' }, ZONED = { motor: 'The engine is on in this circle.', engine: 'The boat only sails in this circle.', out: 'No route goes into this circle.' }, NICE = [0.1, 0.2, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 30, 50, 100, 200], miles = z => { const n = z.r / 1852; return +(n < 1 ? n.toFixed(2) : n < 20 ? n.toFixed(1) : n.toFixed(0)); };
   const keepZones = () => store.set('zones', S.zones.map(({ kind, lat, lon, r }) => ({ kind, lat, lon, r })));
   function addZone(kind, q) { const want = 58 / map.metre(q.lat) / 1852, r = NICE.reduce((a, n) => Math.abs(Math.log(n / want)) < Math.abs(Math.log(a / want)) ? n : a) * 1852, z = { kind, lat: q.lat, lon: q.lon, r }; S.zones.push(z); map.setZones(S.zones, z); keepZones(); listZones(); again(); toast('Drag the handle on its edge to change the size, or the middle to move it.'); }
   function listZones() {
@@ -528,15 +661,22 @@
   map.on('zone', (z, how, p) => {
     if (how === 'drag') { const l = $('zones').children[S.zones.indexOf(z)]; if (l) l.querySelector('input').value = miles(z); return; } if (how === 'done') { keepZones(); listZones(); again(); return; }
     [...$('zones').children].forEach((l, i) => l.classList.toggle('on', S.zones[i] === z)); if (!z || !p) { shut(); return; }
-    const m = $('menu'); m.innerHTML = `<h2>${ZONE[z.kind]}</h2><p>${z.kind === 'engine' ? 'The boat only sails in this circle.' : 'No route goes into this circle.'} Radius ${miles(z)} nautical miles.</p><div class="pair"><button type="button" data-do="turn">Make it “${ZONE[z.kind === 'engine' ? 'out' : 'engine'].toLowerCase()}”</button><button type="button" data-do="drop">Remove</button></div>`;
-    m.onclick = e => { const b = e.target.closest('[data-do]'); if (!b) return; shut(); if (b.dataset.do === 'drop') { S.zones.splice(S.zones.indexOf(z), 1); map.setZones(S.zones); } else { z.kind = z.kind === 'engine' ? 'out' : 'engine'; map.setZones(S.zones, z); } keepZones(); listZones(); again(); }; openAt(...p);
+    const m = $('menu'); m.innerHTML = `<h2>${ZONE[z.kind]}</h2><p>${ZONED[z.kind]} Radius ${miles(z)} nautical miles.</p><div class="trio" role="group" aria-label="What the circle is for">${Object.entries(ZONE).map(([k, t]) => `<button type="button" data-do="${k}" aria-pressed="${k === z.kind}"><i class="${k}"></i>${t}</button>`).join('')}</div><div class="pair one"><button type="button" data-do="drop">Remove the circle</button></div>`;
+    m.onclick = e => { const b = e.target.closest('[data-do]'); if (!b) return; shut(); if (b.dataset.do === 'drop') { S.zones.splice(S.zones.indexOf(z), 1); map.setZones(S.zones); } else { if (z.kind === b.dataset.do) return; z.kind = b.dataset.do; map.setZones(S.zones, z); } keepZones(); listZones(); again(); }; openAt(...p);
   });
 
-  for (const b of document.querySelectorAll('[data-show]')) b.onclick = () => { const k = b.dataset.show; map.show[k] = !map.show[k]; b.setAttribute('aria-pressed', map.show[k]); map.refresh(); };
+  for (const b of document.querySelectorAll('[data-show]')) b.onclick = () => { const k = b.dataset.show; map.show[k] = !map.show[k]; b.setAttribute('aria-pressed', map.show[k]); map.refresh(); keyed(); };
+  // one kind of weather at a time. A second click takes the colours away
+  const layered = document.querySelectorAll('[data-layer]'), keyed = () => { const k = map.show.official ? null : map.show.layer; $('key').hidden = !k; if (k) $('key').innerHTML = SKY.key(k, limitOf(k)); };
+  function layer(k) { map.layer(k); store.set('layer', k); for (const b of layered) b.setAttribute('aria-pressed', b.dataset.layer === k); keyed(); }
+  for (const b of layered) b.onclick = () => layer(map.show.layer === b.dataset.layer ? null : b.dataset.layer); layer(store.get('layer', 'wind'));
   const phone = () => innerWidth <= 860, top = () => $('tools').offsetHeight + 16;
-  function trip() { const p = map.area; map.fit(p.length ? p : S.ends.map(e => [e.lat, e.lon]), phone() ? 26 : 54, [top(), 0, phone() ? 52 : 40, 0]); }
+  function trip() {
+    const p = map.area, all = S.ends.map(e => [e.lat, e.lon]), go = low => map.fit(p.length ? p : all, phone() ? 26 : 54, [top(), 0, low, 0]); go(phone() ? 88 : 40);
+    if (phone() || $('key').hidden) return; const k = $('key').getBoundingClientRect(), c = $('chart').getBoundingClientRect(); if (all.some(q => { const [x, y] = map.spot(...q); return x > k.left - c.left - 100 && y > k.top - c.top - 18; })) go(112);      // no port under the key to the colours
+  }
   $('in').onclick = () => map.zoom(1.5); $('out').onclick = () => map.zoom(1 / 1.5); $('fit').onclick = trip; $('all').onclick = map.whole;
-  const panels = () => { const w = document.body.classList.contains('wide'), b = document.body.classList.contains('noboat'); $('wide').setAttribute('aria-pressed', w); $('wide').textContent = w ? 'Show the panels' : 'Only the map'; $('boatOn').setAttribute('aria-pressed', !w && !b); $('boatOn').hidden = w; strip(); };
+  const panels = () => { const w = document.body.classList.contains('wide'), b = document.body.classList.contains('noboat'); $('wide').setAttribute('aria-pressed', w); $('wide').lastElementChild.textContent = w ? 'Show the panels' : 'Only the map'; $('boatOn').setAttribute('aria-pressed', !w && !b); $('boatOn').hidden = w; strip(); };
   $('wide').onclick = () => { document.body.classList.toggle('wide'); panels(); };
   $('boatOn').onclick = () => { document.body.classList.toggle('noboat'); store.set('noboat', document.body.classList.contains('noboat')); panels(); };
   document.body.classList.toggle('noboat', store.get('noboat', innerWidth < 1400)); panels(); addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (map.armed) noAim(); else if (!$('menu').hidden) shut(); else if (document.body.classList.contains('wide')) $('wide').click(); });
@@ -544,9 +684,9 @@
   $('list').addEventListener('click', e => { const r = row(e); if (r) pick(+r.dataset.i); }); $('list').addEventListener('keydown', e => { const r = row(e); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(+r.dataset.i); } }); $('list').addEventListener('pointerover', e => { const r = row(e); map.hover(r ? +r.dataset.i : -1); }); $('list').addEventListener('pointerleave', () => map.hover(-1));
 
   /* ---------- controls ---------- */
-  let wait; const again = () => { clearTimeout(wait); if (!S.mode) { S.refit = false; trip(); return; } wait = setTimeout(() => begin(S.mode), 350); };
-  for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => begin(b.dataset.mode);
-  $('swap').onclick = () => { const [a, b] = S.ends; setEnd(0, b); setEnd(1, a); again(); };
+  let wait; const again = () => { clearTimeout(wait); if (!S.mode) { S.refit = false; strip(); setTime(S.time); trip(); return; } wait = setTimeout(() => begin(S.mode), 350); };
+  for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { S.at = null; S.refit = true; startWord(); begin(b.dataset.mode); };
+  $('swap').onclick = () => { const [a, b] = S.ends, m = S.mine; S.ends = [b, a]; S.names = [b.name, a.name]; m.stops.reverse(); m.rules.reverse(); if (m.way) m.way.reverse(); const way = m.way; S.past = S.past.map(t => { const z = JSON.parse(t); z.stops.reverse(); z.rules.reverse(); if (z.way) z.way.reverse(); return JSON.stringify(z); }); setEnd(0, b); setEnd(1, a); m.way = way; settleQuietly(); again(); };
   for (const k of ['count', 'apart']) $(k).onchange = () => { $(k).value = val(k); store.set(k, val(k)); if (S.mode === 'nights') return again(); if (S.mode === 'best' && S.best < 0) return; clearTimeout(wait); wait = setTimeout(() => plan(S.t0), 200); };
   for (const k of ['limit', 'gust', 'wave', 'zigzag']) $(k).onchange = () => { $(k).value = val(k); store.set(k, val(k)); again(); };
   for (const k of ['longest', 'night']) $(k).onchange = () => { $(k).value = val(k); store.set(k, val(k)); again(); };
@@ -568,8 +708,8 @@
 
   await world.ready; if (window.PORTS) await world.readPorts(window.PORTS);
   { const old = store.get('trip', null), good = e => e && typeof e.name === 'string' && Number.isFinite(e.lat + e.lon), own = n => homes.find(h => h.name === n); setEnd(0, old && good(old[0]) ? old[0] : own(P.from)); setEnd(1, old && good(old[1]) ? old[1] : own(P.to)); }
-  hire(); map.setRegion(HOME); map.setEnds(S.ends, S.names); map.setZones(S.zones); listZones(); about(); S.time = nowH(); map.setTime(S.time); await document.fonts.load('700 14px "Schibsted Grotesk"').catch(() => {}); trip(); map.refresh();
+  hire(); map.setRegion(HOME); map.setEnds(S.ends, S.names); map.setZones(S.zones); map.setStops(S.mine.stops); listZones(); listWay(); about(); S.time = nowH(); strip(); setTime(S.time); await document.fonts.load('700 14px "Schibsted Grotesk"').catch(() => {}); trip(); map.refresh();
   $('loading').remove(); firstWords();
-  world.overview().then(() => map.refresh()); await ready;
+  { const fresh = () => { map.refresh(); if (!S.routes.length) { strip(); setTime(S.time); } }; let soon = 0; world.onWeather(() => { if (!soon) soon = setTimeout(() => { soon = 0; fresh(); }, 60); }); strip(); world.overview().then(fresh); } await ready;
   window.ROUTE_APP = { S, team, world, HOME, get R() { return R; }, get src() { return src; }, get many() { return many; }, map, setTime, setEnd, pointAt, begin, boat, trip };                  // for the tests
 })().catch(err => { const l = document.getElementById('loading'); if (l) l.innerHTML = '<p>The app could not start: ' + String(err.message).replace(/</g, '&lt;') + (location.protocol === 'file:' ? '<br>Use Microsoft Edge or Chrome, and unzip the whole folder first.</p>' : '<br>Reload the page. If that does not help, update your browser or try Chrome or Edge.</p>'); else console.error(err); });

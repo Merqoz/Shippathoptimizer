@@ -11,7 +11,10 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 ## What it does
 
 - **Any port:** type a name, or click anywhere on a map of the whole world.
-- **Your own circles:** areas where the engine stays off, or where no route may go.
+- **Your own points:** pull the route line to a place you want to sail by, and choose sail or engine for each stretch.
+- **Your own circles:** areas where the engine is on, where it stays off, or where no route may go.
+- **Weather on the map:** wind, gusts, waves and current in colours, with moving streaks and arrows.
+- **Timeline:** the whole forecast hour by hour. Drag it, and the boat and the weather on the map follow.
 - **Start now:** up to six different routes, with the best one highlighted.
 - **Best time:** compares every start hour in the next 24 hours.
 - **Night stops:** finds the best start time in the whole forecast, and a harbour to sleep in on the way.
@@ -55,7 +58,7 @@ It is made by [world.yml](.github/workflows/world.yml), which runs only when som
 
 | Folder or file | What is in it |
 |---|---|
-| `app/index.html`, `app/js` | The app. `engine.js` is the route calculation, `region.js` makes the chart and the weather for a trip out in the world. |
+| `app/index.html`, `app/js` | The app. `engine.js` is the route calculation, `region.js` makes the chart and the weather for a trip out in the world, `sky.js` paints the weather on the map and `timeline.js` the timeline. |
 | `app/data/places.js` | Main fairways, bridges and narrow sounds between Bergen and Haugesund |
 | `app/data/ports.js`, `app/data/world.js` | Ports, names, and the coarse coast of the whole world |
 | `app/data/chart.js` | Depths in squares of 25 m |

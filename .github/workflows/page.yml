@@ -92,8 +92,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: wind
-          key: wind-2-${{ steps.newest.outputs.run || 'none' }}
-          restore-keys: wind-2-
+          key: wind-3-${{ steps.newest.outputs.run || 'none' }}
+          restore-keys: |
+            wind-3-
+            wind-2-
       - id: cut
         if: steps.newest.outputs.run != '' && steps.kept.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -106,7 +108,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: wind
-          key: wind-2-${{ steps.newest.outputs.run }}
+          key: wind-3-${{ steps.newest.outputs.run }}
       - id: look
         run: |
           if [ -s wind/index.json ]; then echo "got=yes" >> "$GITHUB_OUTPUT"; echo "::notice title=Wind on the page::Run $(python3 -c "import json;print(json.load(open('wind/index.json'))['run'])"), newest run ${{ steps.newest.outputs.run }}, $(du -sh --apparent-size wind | cut -f1)"; else echo "::warning title=Wind for the whole world::There is none this time. Trips outside Bergen and Haugesund cannot be worked out until the next update."; fi

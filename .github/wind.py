@@ -6,7 +6,7 @@
 
 What comes out, in <folder>:
   index.json      run, hours of the forecast, sizes and units
-  all.bin         the whole world, a point every 3 degrees, every 6 hours, wind only: for the arrows on the map
+  all.bin         the whole world, a point every 3 degrees, every 6 hours, for the map when it is zoomed out: wind to the east and north, the currents once a day, gusts, waves
   f/{i}_{j}.bin   pieces of 10 x 10 degrees with a point every 0.25 degree, where there is coast: every 3 hours for 3 days, then every 6 hours
   s/{i}_{j}.bin   the same with a point every 0.5 degree, every 6 hours, wherever there is sea
 A piece: wind to the east, wind to the north, gusts, waves, where the waves come from (one byte each, 256 for the whole circle), for every hour; then the current to the east and to the north, once a day. Row by row from
@@ -124,7 +124,7 @@ def cut(run, out, coast):
         d, i, j, every = z; box = (..., slice(j * 40, j * 40 + 41, every), slice(i * 40, i * 40 + 41, every)); b = pack((F if d == 'f' else F[:, six])[box], C[box]); open('%s/%s/%d_%d.bin' % (out, d, i, j), 'wb').write(b); return d, len(b)
     with cf.ThreadPoolExecutor(os.cpu_count()) as pool:
         for d, n in pool.map(write, todo): size[d] += n; count[d] += 1
-    b = pack(np.stack([U[six][:, ::12, ::12], V[six][:, ::12, ::12]]), np.stack([A[:, ::12, ::12], B[:, ::12, ::12]])); open(out + '/all.bin', 'wb').write(b)
+    b = pack(np.stack([U[six][:, ::12, ::12], V[six][:, ::12, ::12]]), np.stack([A[:, ::12, ::12], B[:, ::12, ::12]]), np.stack([G[six][:, ::12, ::12], H[six][:, ::12, ::12]])); open(out + '/all.bin', 'wb').write(b)
     json.dump({'run': run, 'start': t0.isoformat().replace('+00:00', 'Z'), 'hours': {'f': steps, 's': [steps[k] for k in six]}, 'daily': daily, 'noGust': missing, 'wind': WIND, 'gust': GUST, 'wave': WAVE, 'stream': STREAM, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')}, open(out + '/index.json', 'w'))
     say = 'Run %s, hours %d to %d, %d fields, %.0f MB in %.0f s. Hours without gusts: %s. Currents for %d days, strongest %.1f m/s. Pieces with coast %d, %.1f MB, all with sea %d, %.1f MB, whole world %.0f kB, cut in %.0f s. Strongest wind %.0f m/s, gusts %.0f m/s, highest waves %.1f m' % (
         run, steps[0], steps[-1], len(jobs), loaded / 1e6, clock2 - clock, ' '.join(map(str, missing)) or 'none', len(daily), np.hypot(A.astype(np.float32), B).max() * STREAM if daily else 0, count['f'], size['f'] / 1e6, count['s'], size['s'] / 1e6, len(b) / 1e3, time.time() - clock2, max(np.hypot(U[k].astype(np.float32), V[k]).max() for k in range(len(steps))) * WIND, G.max() * GUST, H.max() * WAVE)

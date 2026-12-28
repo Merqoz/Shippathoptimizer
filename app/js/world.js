@@ -36,17 +36,56 @@ function makeWorld(use) {
     else if (z.done) { kept.delete(id); kept.set(id, z); return z.shape; } return null;
   }
 
-  /* ---------- wind for the whole map ---------- */
-  let wind = null; async function overview() {
+  /* ---------- the weather for the whole map ----------
+   * First a coarse one: a point every 3 degrees. Where the map is nearer, pieces of 10 x 10 degrees take its place, with a point every half or quarter of a degree. */
+  let wind = null, table = null, far = null, news = () => {}, loading = 0; const near = new Array(648).fill(null), asked = new Set(), line = [], KN = 1.943844, between = (v, a, b) => Math.max(a, Math.min(b, v));
+  // whole numbers out of the differences in the file, for fields of w x h points
+  function undo(b, w, h) { const one = w * h; for (let p = 0; p + one <= b.length; p += one) { for (let k = 1; k < w; k++) b[p + k] += b[p + k - 1]; for (let y = 1; y < h; y++) { const q = p + y * w; b[q] += b[q - w]; for (let k = 1; k < w; k++) b[q + k] += b[q + k - 1] + b[q + k - w] - b[q + k - w - 1]; } } return b; }
+  // where the fields begin: wind to the east and to the north, currents (once a day), gusts, waves
+  function source(b, w, h, hours, F) { undo(b, w, h); const have = n => (n + hours.length) * w * h <= b.length ? n : -1; return { b, v: new Int8Array(b.buffer, b.byteOffset, b.length), w, h, one: w * h, hours, n: hours.length, stream: F[0], gust: have(F[1]), wave: have(F[2]), ms: NaN, ok: false, k: 0, f: 0, kd: 0, fd: 0 }; }
+  // the two hours of the forecast around a moment, and how far between them
+  function when(P, ms) {
+    if (P.ms === ms) return P.ok; P.ms = ms; const t = (ms - table.from) / 36e5, find = l => { let k = 0; while (k < l.length - 2 && l[k + 1] <= t) k++; return [k, l.length > 1 ? between((t - l[k]) / (l[k + 1] - l[k]), 0, 1) : 0]; };
+    [P.k, P.f] = find(P.hours); if (table.daily.length) [P.kd, P.fd] = find(table.daily); return P.ok = t >= P.hours[0] - 6 && t <= P.hours[P.n - 1] + 3;
+  }
+  // the finest source for a place, and its four neighbours there with their weights
+  let o0 = 0, o1 = 0, o2 = 0, o3 = 0, w0 = 0, w1 = 0, w2 = 0, w3 = 0; function seat(lat, lon, ms) {
+    const x = ((lon + 180) % 360 + 360) % 360, y = between(lat + 90, 0, 179.999), i = x / 10 | 0, j = y / 10 | 0; let P = near[j * 36 + i], gx, gy, c, e;
+    if (P && when(P, ms)) { gx = (x - 10 * i) / 10 * (P.w - 1); gy = (y - 10 * j) / 10 * (P.h - 1); c = Math.min(P.w - 2, gx | 0); e = c + 1; } else if (far && when(far, ms)) { P = far; gx = x / 3; gy = Math.min(59.999, y / 3); c = Math.min(P.w - 1, gx | 0); e = (c + 1) % P.w; } else return null;
+    const r = Math.min(P.h - 2, gy | 0), a = gx - c, d = gy - r; o0 = r * P.w + c; o1 = r * P.w + e; o2 = o0 + P.w; o3 = o1 + P.w; w0 = (1 - a) * (1 - d); w1 = a * (1 - d); w2 = (1 - a) * d; w3 = a * d; return P;
+  }
+  const mix = (a, p, one, f) => { const s = a[p + o0] * w0 + a[p + o1] * w1 + a[p + o2] * w2 + a[p + o3] * w3; if (!f) return s; p += one; return s * (1 - f) + (a[p + o0] * w0 + a[p + o1] * w1 + a[p + o2] * w2 + a[p + o3] * w3) * f; };
+  // in knots, to the east and to the north; the waves in metres as they are out at sea. ms: the moment
+  const SKY = {
+    wind(lat, lon, ms) { const P = seat(lat, lon, ms), q = table.wind * KN; return P && [mix(P.v, P.k * P.one, P.one, P.f) * q, mix(P.v, (P.n + P.k) * P.one, P.one, P.f) * q]; },
+    current(lat, lon, ms) { const n = table.daily.length, P = n ? seat(lat, lon, ms) : null, q = table.stream * KN; return P && [mix(P.v, (P.stream + P.kd) * P.one, P.one, P.fd) * q, mix(P.v, (P.stream + n + P.kd) * P.one, P.one, P.fd) * q]; },
+    gust(lat, lon, ms) { const P = seat(lat, lon, ms); return !P || P.gust < 0 ? null : Math.max(mix(P.b, (P.gust + P.k) * P.one, P.one, P.f) * table.gust * KN, Math.hypot(mix(P.v, P.k * P.one, P.one, P.f), mix(P.v, (P.n + P.k) * P.one, P.one, P.f)) * table.wind * KN); },
+    wave(lat, lon, ms) { const P = seat(lat, lon, ms); return !P || P.wave < 0 ? null : mix(P.b, (P.wave + P.k) * P.one, P.one, P.f) * table.wave; }
+  };
+  async function overview() {
     try {
-      const r = await fetch(base + 'wind/index.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); const T = await r.json(), b = await fetch(`${base}wind/${T.run}/all.bin`).then(q => { if (!q.ok) throw new Error(q.status); return q.arrayBuffer(); }).then(unpack), w = 120, h = 61, one = w * h;
-      for (let p = 0; p + one <= b.length; p += one) { for (let k = 1; k < w; k++) b[p + k] += b[p + k - 1]; for (let y = 1; y < h; y++) { const q = p + y * w; b[q] += b[q - w]; for (let k = 1; k < w; k++) b[q + k] += b[q + k - 1] + b[q + k - w] - b[q + k - w - 1]; } }
-      const v = new Int8Array(b.buffer, b.byteOffset, b.length), H = T.hours.s, D = T.daily, nH = H.length, nD = D.length, start = Date.parse(T.start), read = (base0, n, hours, unit) => (lat, lon, ms) => {
-        const t = (ms - start) / 36e5; if (!n || t < hours[0] - 6 || t > hours[n - 1] + 3) return null; let k = 0; while (k < n - 2 && hours[k + 1] <= t) k++; const f = Math.max(0, Math.min(1, (t - hours[k]) / (hours[k + 1] - hours[k]))), gx = (((lon + 180) % 360) + 360) % 360 / 3, gy = Math.max(0, Math.min(59.999, (lat + 90) / 3)), i = gx | 0, j = gy | 0, a = gx - i, c = gy - j, i2 = (i + 1) % w, out = [0, 0];
-        for (let q = 0; q < 2; q++) for (let z = 0; z < 2; z++) { const p = base0 + (q * n + k + z) * one, s = z ? f : 1 - f; out[q] += s * unit * ((1 - c) * ((1 - a) * v[p + j * w + i] + a * v[p + j * w + i2]) + c * ((1 - a) * v[p + (j + 1) * w + i] + a * v[p + (j + 1) * w + i2])); } return out;
-      };
-      wind = { run: T.run, start, wind: read(0, nH, H, T.wind * 1.943844), current: read(2 * nH * one, nD, D, T.stream * 1.943844) }; heard(0);
+      const r = await fetch(base + 'wind/index.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); const T = await r.json(), b = await fetch(`${base}wind/${T.run}/all.bin`).then(q => { if (!q.ok) throw new Error(q.status); return q.arrayBuffer(); }).then(unpack), n = T.hours.s.length, d = T.daily.length;
+      T.from = Date.parse(T.start); table = T; far = source(b, 120, 61, T.hours.s, [2 * n, 2 * n + 2 * d, 3 * n + 2 * d]); wind = { run: T.run, start: T.from, ...SKY }; await ready; heard(0);
     } catch (e) { console.info('No wind for the whole world: ' + e.message); } return wind;
+  }
+  /* Gets the pieces for a part of the world, as far as they are not here yet. fine: the quarter degrees, where there is coast */
+  function closer(S, W, N, E, fine) {
+    if (!table || !index) return; const want = []; for (let j = Math.max(1, Math.floor((S + 90) / 10)); j <= Math.min(16, Math.floor((N + 90) / 10)); j++) for (let c = Math.floor((W + 180) / 10); c <= Math.floor((E + 180) / 10); c++) {
+      const i = (c % 36 + 36) % 36, land = LAND.kind(index, 1, i, j), at = j * 36 + i, kind = fine && land === 2 ? 'f' : 's', had = near[at]; if (land === 1 || had && (had.kind === 'f' || kind === 's') || asked.has(kind + at) || asked.has('f' + at)) continue; want.push([kind, i, j, at]);
+    }
+    if (want.length > 32) return; for (const z of want) { asked.add(z[0] + z[3]); line.push(z); } load();
+  }
+  function load() {
+    while (loading < 4 && line.length) {
+      const [kind, i, j, at] = line.shift(); loading++; fetch(`${base}wind/${table.run}/${kind}/${i}_${j}.bin`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(unpack).then(b => {
+        const n = kind === 'f' ? 41 : 21, h = table.hours[kind].length; if (near[at] && near[at].kind === 'f') return; near[at] = { ...source(b, n, n, table.hours[kind], [5 * h, 2 * h, 3 * h]), kind }; const all = near.map((P, k) => P && P.kind === 'f' ? k : -1).filter(k => k >= 0 && k !== at); if (all.length > 40) { const k = all[Math.random() * all.length | 0]; near[k] = null; asked.delete('f' + k); asked.delete('s' + k); } news();
+      }).catch(() => { setTimeout(() => asked.delete(kind + at), 20000); }).finally(() => { loading--; load(); });
+    }
+  }
+  // how open the water is around a place: 1 far out at sea, 0 among islands and in fjords
+  let wide = null; function open(lat, lon) {
+    if (!mask) return 1; if (!wide) { const w = 1440, h = 720, R = 2, a = new Float32Array(w * h); wide = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let d = -R; d <= R; d++) s += mask[y * w + (x + d + w) % w]; a[y * w + x] = s; } for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let d = -R; d <= R; d++) s += a[between(y + d, 0, h - 1) * w + x]; wide[y * w + x] = s / ((2 * R + 1) ** 2); } }
+    const x = (((lon + 180) % 360 + 360) % 360) * 4 - 0.5, y = between((90 - lat) * 4 - 0.5, 0, 718.999), i = Math.floor(x), j = y | 0, a = x - i, d = y - j, g = (u, v) => wide[v * 1440 + (u + 1440) % 1440]; return between((((1 - a) * g(i, j) + a * g(i + 1, j)) * (1 - d) + ((1 - a) * g(i, j + 1) + a * g(i + 1, j + 1)) * d - 0.5) / 0.35, 0, 1);
   }
 
   /* ---------- ports ---------- */
@@ -76,6 +115,6 @@ function makeWorld(use) {
     }
     return out.sort((a, b) => b[0] - a[0]).slice(0, most).map(z => z[1]);
   }
-  return { base, ready, piece, sea, overview, get wind() { return wind; }, get offline() { return offline; }, on: f => { heard = f; }, readPorts, get ports() { return ports; }, inBox, nearest, search, land: lands, plain, seas: D.seas, islands: D.islands, doors: D.doors };
+  return { base, ready, piece, sea, open, overview, closer, get wind() { return wind; }, get offline() { return offline; }, on: f => { heard = f; }, onWeather: f => { news = f; }, readPorts, get ports() { return ports; }, inBox, nearest, search, land: lands, plain, seas: D.seas, islands: D.islands, doors: D.doors };
 }
 if (typeof module !== 'undefined') module.exports = makeWorld;

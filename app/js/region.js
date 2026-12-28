@@ -1,7 +1,7 @@
 /* Makes what a trip outside the detailed chart needs: the water around it, in squares, and the wind, gusts, waves and sea currents over it.
  * Runs in a background worker, started from text like js/worker.js. The pieces of the world come from the web page of the app (base).
  *
- *  region    { ends: [[lat, lon], [lat, lon]], most: squares at most } gives the chart and the weather */
+ *  region    { ends: [[lat, lon], [lat, lon]], through: more places that the chart must hold, most: squares at most } gives the chart and the weather */
 function regionMain(PLANE, LAND, E) {
   'use strict';
   const RAD = Math.PI / 180, KN = 1.943844, G = 9.81, FAR = 60000, RAYS = 24;
@@ -111,7 +111,7 @@ function regionMain(PLANE, LAND, E) {
       if (m.cmd === 'region') {
         tell('Finding the way by water', 0.05); const r = await LAND.rough(m.ends, get, doors); if (!r) throw new Error('There is no way by sea between these two places. The app does not know canals and rivers.');
         if (r.metres > 9.3e6) throw new Error(`That is ${Math.round(r.metres / 185200) * 100} nautical miles by sea, more than the app can work out in one go. Try a port on the way first.`);
-        const f = LAND.frame(m.ends, r, m.most); tell('Fetching the coast along the way', 0.2); const list = await get(f.level, LAND.pieces(f.level, ...LAND.box(f))); tell('Drawing the water in squares', 0.4); const c = LAND.chart(f, list, home), lines = await narrows(f, c.depth, m.ends);
+        const f = LAND.frame([...m.ends, ...(m.through || [])], r, m.most); tell('Fetching the coast along the way', 0.2); const list = await get(f.level, LAND.pieces(f.level, ...LAND.box(f))); tell('Drawing the water in squares', 0.4); const c = LAND.chart(f, list, home), lines = await narrows(f, c.depth, m.ends);
         tell('Fetching the wind', 0.5); const w = await weather(f, c.depth, (a, b) => tell('Fetching the wind', 0.5 + 0.4 * a / b));
         const o = { id: m.id, done: true, spec: f.plane.spec, w: f.w, h: f.h, cell: f.cell, depth: c.depth, islands: c.islands, lines, metres: r.metres, way: r.way, weather: w }; postMessage(o, [c.depth.buffer, ...['wind', 'current'].flatMap(k => [w[k].u.buffer, w[k].v.buffer]), w.gust.s.buffer, w.wave.s.buffer]);
       }

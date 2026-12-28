@@ -18,7 +18,8 @@ WHERE TO?
   Type the name of a port in "From" and "To". The list has about 24,000 ports and marinas all over the
   world. You can also type a position, for example 59°25.4N 5°14.7E.
   Or click anywhere on the map and choose "Start here" or "Finish here".
-  Then choose when to start: now, at the best time, or with stops for the night.
+  Then choose when to start: now, at the best time, or with stops for the night. You can also drag the
+  timeline to an hour and choose "Start at ...".
 
 
 THE MAP
@@ -26,9 +27,17 @@ THE MAP
   Whole trip     shows all the routes.
   Whole world    zooms right out.
   Only the map   hides the panels. "Show the panels" or Esc brings them back.
-  Wind, Current, Ports     turn the arrows and the ports on and off.
-  Official chart           Kartverket's sea chart. It covers Norway, and needs the internet.
-  Sea marks                buoys, lights and beacons from OpenSeaMap, when you zoom in.
+  Wind, Gusts, Waves, Current
+                 choose what the colours on the water show. The key at the lower right tells what each
+                 colour means, with a mark for your own limit. The streaks move with the wind or the
+                 water. The arrows show the direction, with the strength in knots at the tail.
+                 Click the same button again to take the colours away and see the depths.
+                 Zoom in for a finer forecast: on the map of the whole world it is only a rough one.
+                 Before you have planned a trip there, the waves are those out at sea. Among islands
+                 and in fjords the map shows none.
+  Ports          turns the ports on and off.
+  Official chart Kartverket's sea chart. It covers Norway, and needs the internet.
+  Sea marks      buoys, lights and beacons from OpenSeaMap, when you zoom in.
 
   Drag to move and scroll to zoom. Drag the start or the finish to put it somewhere else.
   The large boat sails the chosen route. Every tack and gybe is drawn where it is planned, with the
@@ -40,16 +49,52 @@ THE MAP
     First reef, Second reef   make the sails smaller there. "Full sail": take the reef out again
     ½ foresail                roll the foresail half in, to see well and turn easily in narrow water
     A moon or an anchor       a night or a stop in harbour, with the times you come in and leave
-  Where there is no room for a sign you only see its mark. Zoom in to read it.
-  The time scale at the bottom shows the same: green for the sails (the paler, the less sail), pink for
-  the engine and a shade where it is dark. A night in harbour is folded into a narrow strip.
+  Where there is no room for a sign you only see its mark. Point at it or zoom in to read it.
+
+
+THE TIMELINE
+  Along the bottom: days and hours, and under them the weather where the boat is at that time.
+  Drag anywhere on it, press play, or use the arrow keys. The boat and the weather on the map follow.
+    Wind, Gusts, Waves   in the same colours as on the map. Figures above your limits are yellow.
+    Current              a plus helps you on your way (blue), a minus is against you (red).
+    Sails                dark green is full sail, light green is reefed, striped is half the foresail,
+                         and brown is the engine.
+  Shaded hours are dark. The small triangles are high and low water in Bergen. A black diamond is one of
+  your own points. A night in harbour is folded into a narrow strip.
+  This trip   goes from the start to the last arrival.
+  All days    shows the whole forecast with a frame around your trip. Before the trip it is the weather
+              where you start, and after it the weather where you arrive. Drag to another hour and choose
+              "Start at ..." to leave then. Stripes: after the end of the forecast.
+  Before you plan a trip, the timeline shows the weather in the port where you start.
+
+
+YOUR OWN POINTS
+  Pull the line of a route to a place that you want to sail by. "Your route" then goes through it. It
+  stands at the top of the list, and the routes of the app stay below, so that you can compare.
+  On a phone: tap the line, choose "Add a point here", and then drag the point.
+  You can also click anywhere on the map and choose "Sail by here".
+
+  For each stretch between two points you choose:
+    App decides   sail or engine, as on the other routes
+    Sail only     the engine stays off
+    Engine        the engine is on all the way
+  Choose it in the list between "From" and "To", or click on the line. Without any points the choice is
+  for the whole trip.
+
+  Click on a point, or use the list, to give it a name, to tell how many hours you stay there, or to
+  remove it. Drag it to move it. "Undo" or Ctrl+Z takes back the last change.
+  Between the points the route stays near the line that you pulled. When a point lies on land or in
+  shallow water, the route passes as near as it can, and the list tells how far away that is.
+  Plans with night stops do not use your points. Give a point some hours to stay instead.
 
 
 YOUR OWN CIRCLES
   Click on the map and choose what the circle is for:
-    Engine off here       The boat only sails inside it. Use it for quiet areas, or where you do not
-                          want to motor. The engine sign and the dashed line stop at its edge.
-    Keep out of here      No route goes into it. Use it for a fish farm, an exercise area or rough water.
+    Engine on    The engine is on inside it. Use it for narrow or busy water, or to charge the battery.
+    Engine off   The boat only sails inside it. Use it for quiet areas, or where you do not want to motor.
+    Keep out     No route goes into it. Use it for a fish farm, an exercise area or rough water.
+  When two rules meet, the one without the engine wins: an "Engine off" circle goes before "Engine on"
+  and before "Engine" between two points, and "Sail only" goes before an "Engine on" circle.
   Drag the handle on the edge to change the size, and the middle to move it. The list "Your circles" in
   the left panel shows them all. There you can type the radius in nautical miles, change what a circle is
   for, or remove it. The circles stay in the browser on this computer.
@@ -206,6 +251,8 @@ CHANGE IT YOURSELF
   app\data\places.js    harbours, main fairways, bridges, narrow sounds, names on the chart
   app\js\engine.js      the route calculation
   app\js\region.js      makes the chart and the weather for a trip outside the frame
+  app\js\sky.js         the colours and streaks for wind, waves and current on the map
+  app\js\timeline.js    the timeline at the bottom
   app\js\nights.js      how plans with night stops are compared
   app\js\sun.js         when it is dark
   app\js\graph.js       reading a polar from a picture
