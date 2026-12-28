@@ -1,4 +1,4 @@
-# One real world forecast, on a branch of its own, "test-wind", for the tests. Runs only by hand or when this file changes.
+# One real world forecast on a branch of its own, "test-wind", for the tests. Runs only by hand or when this file changes.
 name: Wind for the tests
 
 on:

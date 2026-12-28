@@ -7,8 +7,8 @@
 What comes out, in <folder>:
   index.json      run, hours of the forecast, sizes and units
   all.bin         the whole world, a point every 3 degrees, every 6 hours, wind only: for the arrows on the map
-  f/{i}_{j}.bin   pieces of 10 x 10 degrees with a point every 0.25 degree, where there is coast
-  s/{i}_{j}.bin   the same with a point every 0.5 degree, wherever there is sea
+  f/{i}_{j}.bin   pieces of 10 x 10 degrees with a point every 0.25 degree, where there is coast: every 3 hours for 3 days, then every 6 hours
+  s/{i}_{j}.bin   the same with a point every 0.5 degree, every 6 hours, wherever there is sea
 A piece: wind to the east, wind to the north, gusts, waves, where the waves come from (one byte each, 256 for the whole circle), for every hour; then the current to the east and to the north, once a day. Row by row from
 the south-west, edges included. Each number is the difference from what the neighbours to the west and south lead one to expect. Then gzip. i counts from 180 degrees
 west, j from the south pole. The currents are those of the ocean, without the tide."""
@@ -16,7 +16,7 @@ import concurrent.futures as cf, datetime as dt, gzip, json, os, sys, time, urll
 import numpy as np
 
 SERVERS = os.environ.get('ECMWF', 'https://storage.googleapis.com/ecmwf-open-data https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com https://data.ecmwf.int/forecasts').split()
-LAST, WIND, WAVE, STREAM = 240, 0.3, 0.1, 0.02                      # hours; metres per second, metres, metres per second for each step of a byte
+LAST, WIND, GUST, WAVE, STREAM = 240, 0.5, 0.6, 0.1, 0.02           # hours; metres per second twice, metres, metres per second for each step of a byte
 AGENT = {'User-Agent': 'SailRoutePlanner/1.2 (https://github.com/%s)' % os.environ.get('GITHUB_REPOSITORY', '')}
 
 def get(path, span=None):
@@ -87,7 +87,7 @@ pack = lambda *parts: gzip.compress(b''.join(steps_of(a) for a in parts), 9, mti
 
 def cut(run, out, coast):
     t0 = dt.datetime.strptime(run, '%Y%m%d%H').replace(tzinfo=dt.timezone.utc); age = (dt.datetime.now(dt.timezone.utc) - t0).total_seconds() / 3600
-    first = 0 if os.environ.get('ALL') else max(0, int(age // 3 * 3) - 3); steps = [s for s in list(range(0, 145, 3)) + list(range(150, LAST + 1, 6)) if s >= first]; got = {}
+    first = 0 if os.environ.get('ALL') else max(0, int(age // 3 * 3) - 3); steps = [s for s in list(range(0, first + 72, 3)) + list(range((first + 72) // 6 * 6, LAST + 1, 6)) if s >= first]; got = {}
     def index(job):
         step, stream = job; rows = [json.loads(l) for l in get(name(run, step, stream, 'index')).decode().splitlines() if l.strip()]
         return job, {r['param']: (int(r['_offset']), int(r['_length'])) for r in rows if r.get('levtype', 'sfc') == 'sfc' and r.get('type') in (None, 'fc', 'an')}
@@ -106,13 +106,13 @@ def cut(run, out, coast):
             elif p == 'swh': H[k] = np.clip(np.rint(spread(v) / WAVE), 0, 255); got['swh'] = got.get('swh', 0) + 1
             elif p == 'mwd': r = np.radians(v); bad = v < -9000; M[k] = np.rint(np.degrees(np.arctan2(spread(np.where(bad, -9999, np.sin(r))), spread(np.where(bad, -9999, np.cos(r))))) / 360 * 256).astype(np.int16) & 255
             elif p in ('sve', 'svn'): (A if p == 'sve' else B)[daily.index(s)] = np.clip(np.rint(np.where(v < -9000, 0, v) / STREAM), -127, 127)
-            else: G[k] = np.clip(np.rint(np.maximum(v, 0) / WIND), 0, 255); got[s] = 1
+            else: G[k] = np.clip(np.rint(np.maximum(v, 0) / GUST), 0, 255); got[s] = 1
     for k, s in enumerate(steps):                                                          # hours without gusts in the data: a usual share above the wind
-        if s not in got: G[k] = np.clip(np.hypot(U[k].astype(np.float32), V[k]) * 1.35, 0, 255)
+        if s not in got: G[k] = np.clip(np.hypot(U[k].astype(np.float32), V[k]) * 1.35 * WIND / GUST, 0, 255)
     if got.get('swh', 0) < len(steps): raise SystemExit('Waves are missing for some hours.')
     clock2 = time.time(); kind = gzip.decompress(open(coast, 'rb').read()); piece = lambda i, j: kind[(j * 36 + i) >> 2] >> ((j * 36 + i) & 3) * 2 & 3; F = np.stack([U.view(np.uint8), V.view(np.uint8), G, H, M]); size = {'f': 0, 's': 0}; count = {'f': 0, 's': 0}
     C = np.stack([A, B]); F, C = (np.concatenate([f, f[..., :1]], axis=3) for f in (F, C))                            # 180 degrees east again, to close the circle
-    os.makedirs(out + '/f', exist_ok=True); os.makedirs(out + '/s', exist_ok=True); todo = []
+    six = [k for k, s in enumerate(steps) if s % 6 == 0 or k == 0]; os.makedirs(out + '/f', exist_ok=True); os.makedirs(out + '/s', exist_ok=True); todo = []
     for j in range(1, 17):
         for i in range(36):
             k = piece(i, j)
@@ -120,13 +120,13 @@ def cut(run, out, coast):
             if k == 2: todo.append(('f', i, j, 1))
             todo.append(('s', i, j, 2))
     def write(z):
-        d, i, j, every = z; box = (..., slice(j * 40, j * 40 + 41, every), slice(i * 40, i * 40 + 41, every)); b = pack(F[box], C[box]); open('%s/%s/%d_%d.bin' % (out, d, i, j), 'wb').write(b); return d, len(b)
+        d, i, j, every = z; box = (..., slice(j * 40, j * 40 + 41, every), slice(i * 40, i * 40 + 41, every)); b = pack((F if d == 'f' else F[:, six])[box], C[box]); open('%s/%s/%d_%d.bin' % (out, d, i, j), 'wb').write(b); return d, len(b)
     with cf.ThreadPoolExecutor(os.cpu_count()) as pool:
         for d, n in pool.map(write, todo): size[d] += n; count[d] += 1
-    six = [k for k, s in enumerate(steps) if s % 6 == 0]; b = pack(np.stack([U[six][:, ::12, ::12], V[six][:, ::12, ::12]]), np.stack([A[:, ::12, ::12], B[:, ::12, ::12]])); open(out + '/all.bin', 'wb').write(b)
-    json.dump({'run': run, 'start': t0.isoformat().replace('+00:00', 'Z'), 'hours': steps, 'six': [steps[k] for k in six], 'daily': daily, 'noGust': missing, 'wind': WIND, 'wave': WAVE, 'stream': STREAM, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')}, open(out + '/index.json', 'w'))
+    b = pack(np.stack([U[six][:, ::12, ::12], V[six][:, ::12, ::12]]), np.stack([A[:, ::12, ::12], B[:, ::12, ::12]])); open(out + '/all.bin', 'wb').write(b)
+    json.dump({'run': run, 'start': t0.isoformat().replace('+00:00', 'Z'), 'hours': {'f': steps, 's': [steps[k] for k in six]}, 'daily': daily, 'noGust': missing, 'wind': WIND, 'gust': GUST, 'wave': WAVE, 'stream': STREAM, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')}, open(out + '/index.json', 'w'))
     say = 'Run %s, hours %d to %d, %d fields, %.0f MB in %.0f s. Hours without gusts: %s. Currents for %d days, strongest %.1f m/s. Pieces with coast %d, %.1f MB, all with sea %d, %.1f MB, whole world %.0f kB, cut in %.0f s. Strongest wind %.0f m/s, gusts %.0f m/s, highest waves %.1f m' % (
-        run, steps[0], steps[-1], len(jobs), loaded / 1e6, clock2 - clock, ' '.join(map(str, missing)) or 'none', len(daily), np.hypot(A.astype(np.float32), B).max() * STREAM if daily else 0, count['f'], size['f'] / 1e6, count['s'], size['s'] / 1e6, len(b) / 1e3, time.time() - clock2, max(np.hypot(U[k].astype(np.float32), V[k]).max() for k in range(len(steps))) * WIND, G.max() * WIND, H.max() * WAVE)
+        run, steps[0], steps[-1], len(jobs), loaded / 1e6, clock2 - clock, ' '.join(map(str, missing)) or 'none', len(daily), np.hypot(A.astype(np.float32), B).max() * STREAM if daily else 0, count['f'], size['f'] / 1e6, count['s'], size['s'] / 1e6, len(b) / 1e3, time.time() - clock2, max(np.hypot(U[k].astype(np.float32), V[k]).max() for k in range(len(steps))) * WIND, G.max() * GUST, H.max() * WAVE)
     print(('::notice title=Wind for the world::' if os.environ.get('GITHUB_ACTIONS') else '') + say)
 
 if __name__ == '__main__':
