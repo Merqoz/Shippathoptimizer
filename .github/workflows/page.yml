@@ -31,9 +31,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           kind=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || true)
-          if [ "$kind" = workflow ]; then echo "switched=yes" >> "$GITHUB_OUTPUT"; exit; fi
+          if [ "$kind" = workflow ]; then echo "switched=yes" >> "$GITHUB_OUTPUT"; echo "::notice title=The web page is switched on::Source is GitHub Actions."; exit; fi
           echo "switched=no" >> "$GITHUB_OUTPUT"
-          echo "::warning title=The web page is not switched on::Open Settings > Pages in this repository and set Source to GitHub Actions. The page then comes online at the next run."
+          if [ "$kind" = legacy ]; then now='Source is "Deploy from a branch" now.'; else now='No source is chosen yet.'; fi
+          echo "::warning title=The web page is not switched on::$now Open Settings > Pages in this repository and set Source to GitHub Actions. The page then comes online at the next run."
 
   weather:
     name: Get the weather
