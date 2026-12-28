@@ -1,11 +1,11 @@
-# Builds the world map: the coast in small pieces, and lists of harbours. Runs only when something in the folder "world" changes, or by hand.
+# Builds the world map: the coast in small pieces, and lists of harbours. Runs only when one of its programs in the folder "world" changes, or by hand.
 # The result is a branch of its own, "world-map", so that the code stays small. page.yml puts it on the web page.
 name: World map
 
 on:
   push:
     branches: [main]
-    paths: ['world/**']
+    paths: ['world/coast.c', 'world/lakes.py', 'world/harbours.sh']
   workflow_dispatch:
 
 permissions:

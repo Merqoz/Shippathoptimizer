@@ -99,7 +99,9 @@ jobs:
         continue-on-error: true
         run: |
           git fetch -q --depth 1 origin world-map && git show FETCH_HEAD:coast/index.bin > coast.bin
-          python3 .github/wind.py cut ${{ steps.newest.outputs.run }} new coast.bin && mv wind old 2>/dev/null; mv new wind
+          python3 .github/wind.py cut ${{ steps.newest.outputs.run }} new coast.bin
+          if [ -d wind ]; then mv wind old; fi
+          mv new wind
       - if: steps.cut.outcome == 'success'
         uses: actions/cache/save@v6
         with:
