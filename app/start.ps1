@@ -69,6 +69,8 @@ if (Test-Fresh $live 2) {
     $parts = @('fetched: "' + (Get-Date).ToUniversalTime().ToString('s') + 'Z"')
     try {
       Use-Reader
+      # five minutes at most, then the simpler forecast
+      [SailForecast]::Patience(300)
       Say 'Getting the wind from MET Norway, 1 km between the points...'
       $wind = [SailForecast]::Wind()
       Say 'Getting the current and tide, 800 m between the points...'
@@ -123,6 +125,7 @@ if ($more) {
   if (-not $NoWindow) { Say 'You can use the app meanwhile. This window closes by itself.' }
   try {
     Use-Reader
+    [SailForecast]::Patience(300)
     $text = [SailForecast]::Versions()
     Save $many ('window.MANY = ' + $text + ';')
   } catch {

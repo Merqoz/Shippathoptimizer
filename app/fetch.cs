@@ -49,6 +49,12 @@ public static class SailForecast
 
     // ---------- talking to the server ----------
 
+    // All questions together get so many seconds from now on. A slow server must not keep the app waiting
+    static readonly System.Diagnostics.Stopwatch Watch = System.Diagnostics.Stopwatch.StartNew();
+    static double until = double.MaxValue;
+    public static void Patience(double seconds) { until = Watch.Elapsed.TotalSeconds + seconds; }
+    static int Left(int seconds) { double left = until - Watch.Elapsed.TotalSeconds; if (left < 0.5) throw new Exception("The weather server is too slow just now."); return (int)Math.Min(seconds, Math.Ceiling(left)); }
+
     static byte[] Get(string url, int seconds)
     {
         for (int attempt = 0; ; attempt++)
@@ -57,7 +63,7 @@ public static class SailForecast
             try
             {
                 var ask = (HttpWebRequest)WebRequest.Create(url);
-                ask.UserAgent = Agent; ask.Timeout = ask.ReadWriteTimeout = seconds * 1000;
+                ask.UserAgent = Agent; ask.Timeout = ask.ReadWriteTimeout = Left(seconds) * 1000;
                 ask.Headers[HttpRequestHeader.AcceptEncoding] = "deflate, gzip";
                 using (var answer = (HttpWebResponse)ask.GetResponse())
                 using (var s = answer.GetResponseStream()) return Plain(s, answer.ContentEncoding ?? "");
@@ -77,7 +83,8 @@ public static class SailForecast
 
     static byte[] Plain(Stream s, string coding)
     {
-        var raw = new MemoryStream(); s.CopyTo(raw); byte[] b = raw.ToArray(); coding = coding.ToLowerInvariant();
+        var raw = new MemoryStream(); var part = new byte[32768]; for (int n; (n = s.Read(part, 0, part.Length)) > 0;) { raw.Write(part, 0, n); Left(1); }
+        byte[] b = raw.ToArray(); coding = coding.ToLowerInvariant();
         if (coding.Contains("gzip"))
             using (var z = new GZipStream(new MemoryStream(b), CompressionMode.Decompress)) { var o = new MemoryStream(); z.CopyTo(o); return o.ToArray(); }
         if (coding.Contains("deflate"))
