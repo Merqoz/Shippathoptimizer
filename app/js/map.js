@@ -189,7 +189,7 @@ function makeMap(base, over, E, info) {
       ox.setLineDash([]); ox.lineCap = 'round';
     }
     ox.globalAlpha = 1; for (const i of order) if (i !== sel && i !== hot) own(routes[i]);
-    if (!show.official) drawNames(ox, z); degrees();
+    if (!show.official) drawNames(ox, z); degrees(); plates();
     for (const i of order) badge(routes[i], i);
     if (ends) ends.forEach((p, i) => pin(p, i));
     for (const q of signs) sign(q, routes[sel].color);
@@ -243,10 +243,18 @@ function makeMap(base, over, E, info) {
       const { x, y, r } = ring(z), k = KIND[z.kind], on = z === zone; if (x + r < -20 || y + r < -20 || x - r > w + 20 || y - r > h + 20) continue; ox.beginPath(); ox.arc(x, y, Math.max(2, r), 0, 7); ox.fillStyle = k.wash; ox.fill();
       if (z.kind === 'out' && r > 6) { ox.save(); ox.clip(); ox.beginPath(); const d = 9; for (let q = Math.floor((x - r - y - r) / d) * d; q < x + r - (y - r); q += d) { ox.moveTo(q + y - r, y - r); ox.lineTo(q + y + r, y + r); } ox.strokeStyle = 'rgba(163,32,29,.28)'; ox.lineWidth = 1.2; ox.stroke(); ox.restore(); ox.beginPath(); ox.arc(x, y, Math.max(2, r), 0, 7); }
       ox.strokeStyle = '#fff'; ox.lineWidth = on ? 5.5 : 4; ox.stroke(); ox.strokeStyle = k.color; ox.lineWidth = on ? 3 : 2; ox.setLineDash(on ? [] : [7, 4]); ox.stroke(); ox.setLineDash([]);
-      if (r > 20 || on) { const t = z.name || k.text; ox.font = `700 12.5px ${FONT}`; const tw = ox.measureText(t).width; z.tag = [x - tw / 2 - 5, y - r - 20, x + tw / 2 + 5, y - r - 3]; if (z.tag[1] < 2) z.tag = [x - tw / 2 - 5, y + r + 3, x + tw / 2 + 5, y + r + 20]; boxes.push(z.tag); ox.fillStyle = k.color; ox.fillRect(z.tag[0], z.tag[1], z.tag[2] - z.tag[0], 17); ox.fillStyle = '#fff'; ox.textAlign = 'center'; ox.textBaseline = 'middle'; ox.fillText(t, x, (z.tag[1] + z.tag[3]) / 2 + 0.5); } else z.tag = null;
+      // its name stands above, below or beside it, where the fewest routes pass
+      if (r > 20 || on) { ox.font = `700 12.5px ${FONT}`; const tw = ox.measureText(k.text).width + 10, q = r * 0.71, seat = ([a, b]) => [a, b, a + tw, b + 17], seats = [[x - tw / 2, y - r - 20], [x - tw / 2, y + r + 3], [x - q - tw - 2, y - q - 17], [x + q + 2, y - q - 17], [x - q - tw - 2, y + q], [x + q + 2, y + q]].map(seat).filter(b => b[0] > 2 && b[1] > 2 && b[2] < w - 2 && b[3] < h - 2); z.tag = seats.length ? seats.map((b, i) => [passing(b) + i * 0.01, b]).reduce((a, b) => b[0] < a[0] ? b : a)[1] : seat([x - tw / 2, y - r - 20]); boxes.push(z.tag); } else z.tag = null;
       if (on) for (const [a, b, big] of [[x, y, false], [x + r, y, true]]) { ox.beginPath(); ox.arc(a, b, big ? 7 : 6, 0, 7); ox.fillStyle = '#fff'; ox.fill(); ox.strokeStyle = k.color; ox.lineWidth = 2.5; ox.stroke(); if (big) { ox.beginPath(); ox.moveTo(a - 3.4, b); ox.lineTo(a + 3.4, b); ox.lineWidth = 1.6; ox.stroke(); } }
     }
   }
+  // how many routes run through a box on the screen
+  function passing(b) {
+    const n = lift(); let sum = 0; for (const r of routes) { let last = null; for (const [X, Y] of r.path) {
+      const p = put(X + n, Y); if (last) { let u = 0, v = 1; const dx = p[0] - last[0], dy = p[1] - last[1]; for (const [d, f] of [[-dx, last[0] - b[0] + 4], [dx, b[2] + 4 - last[0]], [-dy, last[1] - b[1] + 4], [dy, b[3] + 4 - last[1]]]) { if (!d) { if (f < 0) u = 2; } else if (d < 0) u = Math.max(u, f / d); else v = Math.min(v, f / d); } if (u <= v) { sum++; break; } } last = p;
+    } } return sum;
+  }
+  function plates() { for (const z of zones) if (z.tag) { const [a, b, c, d] = z.tag, k = KIND[z.kind]; if (c < 0 || d < 0 || a > w || b > h) continue; ox.fillStyle = '#fff'; ox.fillRect(a - 1.5, b - 1.5, c - a + 3, d - b + 3); ox.fillStyle = k.color; ox.fillRect(a, b, c - a, d - b); ox.font = `700 12.5px ${FONT}`; ox.fillStyle = '#fff'; ox.textAlign = 'center'; ox.textBaseline = 'middle'; ox.fillText(k.text, (a + c) / 2, (b + d) / 2 + 0.5); } }
   // what of a circle lies under the pointer: 'size' at its handle, 'move' in the middle or on its name, 'edge' on the line
   function onCircle(px, py, finger) {
     const near = finger ? 22 : 11; if (zone) { const { x, y, r } = ring(zone); if (Math.hypot(px - x - r, py - y) < near) return [zone, 'size']; if (Math.hypot(px - x, py - y) < near + 2) return [zone, 'move']; }

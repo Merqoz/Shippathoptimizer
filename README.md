@@ -22,9 +22,11 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 - **Your boat:** photo, draft, mast height and polar. It reads a polar from a CSV file or from a picture of the graph.
 - **How sure:** checks each trip against 30 versions of the forecast.
 
-![Two circles on the map: one keeps the engine off, one keeps the routes out](docs/circles.png)
+![A route by two own points: a stop of an hour in Mosterhamn, and the engine on to the next point. The timeline below shows the wind, the waves, the current and the sails hour by hour](docs/own-points.png)
 
-![A trip from Bergen to Haugesund with two nights in Klokkarvik](docs/night-stops.png)
+![Three circles on the map: one where the engine is on, one where it stays off, and one that keeps the routes out](docs/circles.png)
+
+![A trip from Bergen to Haugesund with a night in Klokkarvik](docs/night-stops.png)
 
 Outside the frame between Bergen and Haugesund the app knows only the coast. It keeps away from land, but not from shallows, rocks and bridges, and it leaves out the tide.
 
