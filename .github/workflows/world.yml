@@ -32,23 +32,20 @@ jobs:
 
       - name: Cut it
         run: |
-          gcc -O3 -o work/coast world/coast.c -lz -lm
-          work/coast out/coast "land:$(find work -name 'land_polygons.shp' | head -1)" water:work/lakes.shp | tee work/log.txt
+          set -o pipefail; mkdir -p out; gcc -O3 -o work/coast world/coast.c -lz -lm
+          work/coast out/coast "land:$(find work -name 'land_polygons.shp' | head -1)" water:work/lakes.shp 2>&1 | tee work/log.txt
           echo "::notice title=The coast::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' work/log.txt)"
 
       - name: Get the harbours (OpenStreetMap)
-        run: |
-          mkdir -p out/raw
-          cat > work/q.txt <<'Q'
-          [out:csv(::type,::id,::lat,::lon,name,"name:en",leisure,"seamark:type",harbour,landuse,industrial,"seamark:harbour:category";true;"|")][timeout:900][maxsize:1500000000];
-          (nwr["leisure"="marina"]["name"];nwr["seamark:type"="harbour"]["name"];nwr["harbour"]["name"];nwr["landuse"="harbour"]["name"];nwr["industrial"="port"]["name"];nwr["landuse"="port"]["name"];);
-          out center;
-          Q
-          for server in https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems; do
-            if curl -fsS --max-time 1000 -A "SailRoutePlanner/1.2 (https://github.com/$GITHUB_REPOSITORY)" --data-urlencode "data@work/q.txt" "$server/api/interpreter" -o work/harbours.txt && [ "$(wc -l < work/harbours.txt)" -gt 5000 ]; then break; fi; sleep 20
-          done
-          wc work/harbours.txt; gzip -9c work/harbours.txt > out/raw/harbours.txt.gz
-          echo "::notice title=Harbours::$(wc -l < work/harbours.txt) lines"
+        id: harbours
+        continue-on-error: true
+        run: mkdir -p out/raw && world/harbours.sh out/raw/harbours.txt.gz
+
+      # busy servers: then the harbours of the last time stay
+      - name: Keep the old list of harbours
+        if: steps.harbours.outcome != 'success'
+        continue-on-error: true
+        run: git fetch -q --depth 1 origin world-map && git show FETCH_HEAD:raw/harbours.txt.gz > out/raw/harbours.txt.gz && echo "::warning title=Harbours::The list of the last time was kept"
 
       - name: Put the pieces on their own branch
         run: |
