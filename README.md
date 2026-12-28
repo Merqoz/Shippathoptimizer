@@ -27,12 +27,17 @@ The full guide is in [README.txt](README.txt).
 
 ## How the web page gets its weather
 
-GitHub runs [page.yml](.github/workflows/page.yml) every hour. When the forecast on the page is more than two and a half hours old, it gets a new one with the same script as on a PC, checks that the app can read it, and puts the page online. If there is no new forecast, the page keeps the one it has. GitHub sometimes starts late or leaves out an hour, so the time between two forecasts varies.
+Everything runs at GitHub, so your PC can be off. [page.yml](.github/workflows/page.yml) gets the forecast with the same script as on a PC, checks that the app can read it, and puts the page online. If there is no new forecast, the page keeps the one it has. Then [next.yml](.github/workflows/next.yml) waits three hours and starts it again.
 
-- The web page must be switched on once: **Settings**, **Pages**, **Source**: GitHub Actions. Until then nothing is published.
+Two things must be switched on once, under **Settings**:
+
+1. **Pages**: set **Source** to GitHub Actions.
+2. **Environments**, **three-hours**: choose **Wait timer**, write 180, and save.
+
 - What happened the last time: [log.txt](https://merqoz.github.io/Shippathoptimizer/data/log.txt)
 - To get new weather at once: **Actions**, **Web page**, **Run workflow**
-- GitHub pauses the job when nothing in the repository has changed for 60 days. You can turn it on again under **Actions**.
+- The updates stop when nothing in the repository has changed for 60 days. Start them again in the same way.
+- GitHub's own clock is only the reserve, because it often starts hours late.
 
 ## The files
 

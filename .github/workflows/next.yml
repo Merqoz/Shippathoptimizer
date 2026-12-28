@@ -1,0 +1,43 @@
+# Waits three hours, then starts "Web page" (page.yml) again. This way GitHub keeps the weather new without its own clock, which often starts hours late.
+# The waiting is a timer on the environment "three-hours": Settings > Environments > three-hours > Wait timer, 180 minutes. No computer runs while it waits.
+name: Next forecast
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  wait:
+    name: Wait three hours, then get new weather
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: three-hours
+      deployment: false
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          stop() { echo "::$1 title=$2::$3"; exit 0; }
+          minutes() { echo $(( ($(date +%s) - $(date -d "${1:-2020-01-01}" +%s)) / 60 )); }
+
+          # 1. has it really waited? Without this check it would start again and again without a pause
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          waited=$(minutes "$created")
+          if [ "$waited" -lt 150 ]; then stop warning "The timer is not set" "Open Settings > Environments > three-hours, choose Wait timer, write 180 and save. Then start Web page once under Actions."; fi
+
+          # 2. is there already newer weather, from a change in the repository or from GitHub's clock? Then that one has its own wait
+          fetched=$(curl -fsS --max-time 30 "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/data/log.txt?$(date +%s)" | tr -d '\r' | sed -n 's/^ *Fetched *//p' | tail -n 1 || true)
+          age=$(minutes "$fetched")
+          if [ "$age" -lt 150 ]; then stop notice "Not needed" "The forecast on the page is only $age minutes old."; fi
+
+          # 3. GitHub pauses its own clock when nothing has changed for 60 days. This follows the same rule
+          pushed=$(gh api "repos/$GITHUB_REPOSITORY" --jq .pushed_at)
+          quiet=$(minutes "$pushed")
+          if [ "$quiet" -gt 86400 ]; then stop warning "Paused" "Nothing in the repository has changed for 60 days. Start Web page under Actions to go on."; fi
+
+          gh workflow run page.yml --repo "$GITHUB_REPOSITORY"
+          echo "::notice title=New weather started::Waited $waited minutes. The forecast on the page was $age minutes old."

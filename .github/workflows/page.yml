@@ -5,7 +5,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # GitHub often starts late or leaves out a turn, so this asks every hour. New weather comes only when the page needs it, see "due" below
+    # Only the reserve. GitHub starts these turns hours late or leaves them out, so each update starts the wait for the next one: see next.yml.
+    # A turn that does start gets new weather only when the page needs it, see "due" below
     - cron: '23 * * * *'
   workflow_dispatch:
 
@@ -49,7 +50,7 @@ jobs:
   weather:
     name: Get the weather
     needs: ready
-    # after a change in the repository: always. By the clock: only when there is a page, and its forecast is getting old
+    # by GitHub's clock: only when there is a page, and its forecast is getting old. Started in another way: always
     if: github.event_name != 'schedule' || (needs.ready.outputs.switched == 'yes' && needs.ready.outputs.due == 'yes')
     # Windows, because this is the same script that gets the weather on a PC
     runs-on: windows-latest
@@ -72,7 +73,7 @@ jobs:
   try:
     name: Try it the way a PC does
     # only after a change in the repository, and it never stops the page from being published
-    if: github.event_name != 'schedule'
+    if: github.event_name == 'push'
     continue-on-error: true
     runs-on: windows-latest
     timeout-minutes: 15
@@ -96,3 +97,17 @@ jobs:
     steps:
       - id: publish
         uses: actions/deploy-pages@v5
+
+  next:
+    name: Start the wait for the next forecast
+    needs: [ready, weather, publish]
+    # also when something above went wrong: the next time it may work
+    if: ${{ !cancelled() && needs.ready.outputs.switched == 'yes' && needs.weather.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run next.yml --repo "$GITHUB_REPOSITORY"

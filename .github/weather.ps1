@@ -43,7 +43,7 @@ Test-Forecast
 if ($LASTEXITCODE -eq 1) { Restore 'live.js' 'LIVE' 'The newest forecast could not be read.'; Test-Forecast }
 if ($LASTEXITCODE -eq 2) { Restore 'many.js' 'MANY' 'The versions could not be read.' }
 # after a change in the repository: does the simpler forecast tell the same weather? Not each time, it is one more download
-if ($env:GITHUB_EVENT_NAME -and $env:GITHUB_EVENT_NAME -ne 'schedule') {
+if ($env:GITHUB_EVENT_NAME -eq 'push') {
   try {
     $agent = "SailRoutePlanner/1.1 (https://github.com/$env:GITHUB_REPOSITORY)"
     $pair = foreach ($what in 'weather', 'current') {

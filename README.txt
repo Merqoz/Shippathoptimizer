@@ -58,7 +58,7 @@ THE FORECAST
     waves      every 4 km at sea                                                 MET Norway
     tide       high and low water in Bergen                                      Kartverket
   On a normal line the app opens within a minute. On a slow one it can take some minutes, because
-  it is about 15 MB. If the detailed forecast cannot be reached, the simpler one of 5 MB is used, and
+  it is about 15 MB. If the detailed forecast cannot be reached, the simpler one of 12 MB is used, and
   the lower left corner says so. Then 30 versions of the wind forecast follow, about 12 MB, while the
   app is open. The black window closes by itself when they are there.
 
