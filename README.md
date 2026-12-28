@@ -21,13 +21,13 @@ The full guide is in [README.txt](README.txt).
 
 ## Two ways to use it
 
-**In the browser.** Open the link above. The page gets new weather every three hours. Your boat and your polars are only saved in your own browser.
+**In the browser.** Open the link above. The page gets new weather about every three hours. Your boat and your polars are only saved in your own browser.
 
 **On a Windows PC.** Click the green **Code** button, then **Download ZIP**. Right-click the zip file, choose **Extract all**, and double-click `Start.bat`. It gets the newest weather each time you start it. Nothing is installed.
 
 ## How the web page gets its weather
 
-GitHub runs [page.yml](.github/workflows/page.yml) every three hours. It gets the forecast with the same script as on a PC, checks that the app can read it, and puts the page online. If there is no new forecast, the page keeps the one it has.
+GitHub runs [page.yml](.github/workflows/page.yml) every hour. When the forecast on the page is more than two and a half hours old, it gets a new one with the same script as on a PC, checks that the app can read it, and puts the page online. If there is no new forecast, the page keeps the one it has. GitHub sometimes starts late or leaves out an hour, so the time between two forecasts varies.
 
 - The web page must be switched on once: **Settings**, **Pages**, **Source**: GitHub Actions. Until then nothing is published.
 - What happened the last time: [log.txt](https://merqoz.github.io/Shippathoptimizer/data/log.txt)

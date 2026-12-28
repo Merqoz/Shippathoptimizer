@@ -39,7 +39,7 @@
       const age = (Date.now() - f.start) / 36e5; if (age < -1 || f.hours - age < 30) throw new Error('The downloaded forecast is out of date.');
       let waves = null; if (L.waves) try { waves = GRIB.waves(bytes(L.waves), C, f.start, f.hours, GRID); } catch (err) { console.info(err.message); }
       src = weather('live', f, TIDE.parse(L.tide, f.start), waves, { fetched: L.fetched, fine });
-    } catch (err) { trouble = /^The |^Wind /.test(err.message) ? err.message : web ? 'The forecast on this page is damaged. A new one comes within three hours.' : 'The downloaded file is damaged. Delete app\\data\\live.js and run Start.bat again.'; }
+    } catch (err) { trouble = /^The |^Wind /.test(err.message) ? err.message : web ? 'The forecast on this page is damaged. A new one comes in some hours.' : 'The downloaded file is damaged. Delete app\\data\\live.js and run Start.bat again.'; }
   } else if (L && L.error) trouble = L.error;
   if (!src) {                                                          // the sample day is only fetched when it is needed
     if (!window.ARCHIVE) await new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'data/forecast-archive.js'; t.onload = ok; t.onerror = () => no(new Error('The sample forecast is missing.')); document.head.append(t); });
@@ -413,8 +413,9 @@
 
   /* ---------- where the data comes from ---------- */
   const est = [src.gustKind === 'met' ? '' : 'gusts', src.waveKind === 'met' ? '' : 'waves'].filter(Boolean).join(' and ');
+  const old = src.kind === 'live' ? Math.round((Date.now() - Date.parse(src.fetched)) / 36e5) : 0, stale = old > 9;
   $('source').innerHTML = (src.kind === 'live'
-    ? `<p>${src.fine ? 'Wind every kilometre, current with tide every 800 m' : 'Wind and current with tide, the simpler forecast'}: MET Norway, from ${when(0)} to ${when(src.hours - 1)}. ${Date.parse(src.fetched) ? `Downloaded ${F.t.format(new Date(src.fetched))}, ${F.full.format(new Date(src.fetched))}. ` : ''}${est ? `The ${est} are estimated. ` : ''}${web ? 'This page gets a new forecast every three hours. Reload it to see the newest.' : 'Close the app and run Start.bat again for a newer forecast.'}</p>`
+    ? `<p${stale ? ' class="old"' : ''}>${stale ? `<b>This forecast is ${old} hours old.</b> ` : ''}${src.fine ? 'Wind every kilometre, current with tide every 800 m' : 'Wind and current with tide, the simpler forecast'}: MET Norway, from ${when(0)} to ${when(src.hours - 1)}. ${Date.parse(src.fetched) ? `Downloaded ${F.t.format(new Date(src.fetched))}, ${F.full.format(new Date(src.fetched))}. ` : ''}${est ? `The ${est} are estimated. ` : ''}${web ? stale ? 'This page should get a new one about every three hours. Something may have stopped it.' : 'This page gets a new forecast about every three hours. Reload it to see the newest.' : 'Close the app and run Start.bat again for a newer forecast.'}</p>`
     : `<p class="old"><b>Sample forecast.</b> This is MET Norway's real wind and current for 16 to 18 November 2015. The gusts and waves are estimated. ${trouble ? 'Today\'s forecast could not be used: ' + html(trouble) : web ? 'Today\'s forecast has not reached this page yet. Reload it in a while.' : 'Run Start.bat while online to get today\'s forecast.'}</p>`)
     + (src.tide.length ? '<p>High and low water in Bergen: Kartverket. The stream in the narrow sounds follows the pilot book, Den norske los.</p>' : '<p class="old">No tide table was found, so the stream in the narrow sounds is only as good as the forecast.</p>') + '<p id="margin"></p>';
   margin();

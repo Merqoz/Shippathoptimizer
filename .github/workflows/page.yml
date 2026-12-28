@@ -1,11 +1,12 @@
-# Puts the app on its web page, with new weather every three hours.
+# Puts the app on its web page, with new weather about every three hours.
 name: Web page
 
 on:
   push:
     branches: [main]
   schedule:
-    - cron: '23 */3 * * *'
+    # GitHub often starts late or leaves out a turn, so this asks every hour. New weather comes only when the page needs it, see "due" below
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   ready:
-    name: Is the web page switched on?
+    name: Does the page need new weather?
     # Settings > Pages > Source must be "GitHub Actions". Without that nothing can be published
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -25,6 +26,7 @@ jobs:
       pages: read
     outputs:
       switched: ${{ steps.setting.outputs.switched }}
+      due: ${{ steps.age.outputs.due }}
     steps:
       - id: setting
         env:
@@ -36,11 +38,19 @@ jobs:
           if [ "$kind" = legacy ]; then now='Source is "Deploy from a branch" now.'; else now='No source is chosen yet.'; fi
           echo "::warning title=The web page is not switched on::$now Open Settings > Pages in this repository and set Source to GitHub Actions. The page then comes online at the next run."
 
+      - id: age
+        if: github.event_name == 'schedule' && steps.setting.outputs.switched == 'yes'
+        run: |
+          fetched=$(curl -fsS --max-time 30 "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/data/log.txt?$(date +%s)" | tr -d '\r' | sed -n 's/^ *Fetched *//p' | tail -n 1 || true)
+          minutes=$(( ($(date +%s) - $(date -d "${fetched:-2020-01-01}" +%s)) / 60 ))
+          if [ "$minutes" -gt 150 ]; then echo "due=yes" >> "$GITHUB_OUTPUT"; else echo "due=no" >> "$GITHUB_OUTPUT"; fi
+          echo "::notice title=The forecast on the page::Fetched ${fetched:-never}, $minutes minutes ago. New weather is due after 150 minutes."
+
   weather:
     name: Get the weather
     needs: ready
-    # no need to ask for new weather every three hours when there is no page to put it on
-    if: needs.ready.outputs.switched == 'yes' || github.event_name != 'schedule'
+    # after a change in the repository: always. By the clock: only when there is a page, and its forecast is getting old
+    if: github.event_name != 'schedule' || (needs.ready.outputs.switched == 'yes' && needs.ready.outputs.due == 'yes')
     # Windows, because this is the same script that gets the weather on a PC
     runs-on: windows-latest
     timeout-minutes: 20
@@ -52,7 +62,7 @@ jobs:
 
       - name: Get the weather
         shell: powershell
-        run: .\.github\weather.ps1 -Page 'https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}'
+        run: .\.github\weather.ps1 -Page "https://$($env:GITHUB_REPOSITORY_OWNER).github.io/$($env:GITHUB_REPOSITORY.Split('/')[1])"
 
       - name: Pack the page
         uses: actions/upload-pages-artifact@v5

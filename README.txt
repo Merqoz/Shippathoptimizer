@@ -9,7 +9,7 @@ START
   Windows may say that it protected your PC, because the file came from the internet.
   Choose "More info" and then "Run anyway".
   The app is a web page that opens in its own Microsoft Edge or Chrome window. Nothing is installed.
-  The same app is on the web, also for a phone, with new weather every three hours:
+  The same app is on the web, also for a phone, with new weather about every three hours:
   https://merqoz.github.io/Shippathoptimizer/
   If you have an earlier version, use this folder instead of the old one.
 
