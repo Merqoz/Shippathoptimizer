@@ -96,7 +96,7 @@
   }
   // from here on everything is about this region
   function enter(N) {
-    if (N === R && team.length) return; R = N; src = N.src; many = N.many; dark = N.dark; F = words(N.zone); for (const m of team) m.w.terminate(); team.length = 0; queue = []; turnsLeft = []; asked.clear(); S.routes = []; S.results = []; S.best = -1; hire(); map.setRegion(N); about(); S.time = nowH(); strip(); setTime(S.time);
+    if (N === R && team.length) return; R = N; src = N.src; many = N.many; dark = N.dark; F = words(N.zone); for (const m of team) m.w.terminate(); team.length = 0; queue = []; turnsLeft = []; asked.clear(); S.routes = []; S.first = null; S.results = []; S.best = -1; hire(); map.setRegion(N); about(); S.time = nowH(); strip(); setTime(S.time);
   }
 
   /* ---------- clock and words ---------- */
@@ -117,7 +117,7 @@
 
   /* ---------- state and settings ---------- */
   const RULES = ['auto', 'sail', 'engine'], good = e => !!e && Number.isFinite(e.lat + e.lon), mineFrom = m => m && Array.isArray(m.stops) && m.stops.every(good) && Array.isArray(m.rules) && m.rules.length === m.stops.length + 1 && m.rules.every(r => RULES.includes(r)) ? { stops: m.stops.map(z => ({ lat: z.lat, lon: z.lon, name: String(z.name || '').slice(0, 40), stay: Math.max(0, Math.min(72, +z.stay || 0)) })), rules: m.rules.slice(), way: Array.isArray(m.way) && m.way.length > 1 ? m.way : null, base: +m.base || 0 } : { stops: [], rules: ['auto'], way: null };
-  const S = { span: 'trip', at: null, mine: mineFrom(store.get('mine', null)), own: null, ownJob: 0, ownFault: null, past: [], mode: null, t0: 0, starts: [], results: [], best: -1, worst: -1, safe: -1, routes: [], sel: 0, time: 0, t1: 1, tick: 0, job: 0, scanJob: 0, planJob: 0, sureJob: 0, regionJob: 0, later: 0, refit: true, ends: [null, null], names: ['', ''], zones: store.get('zones', []).filter(z => z && z.r > 0 && Number.isFinite(z.lat + z.lon)) };
+  const S = { span: 'trip', at: null, first: null, hour: 0, mine: mineFrom(store.get('mine', null)), own: null, ownJob: 0, ownFault: null, past: [], mode: null, t0: 0, starts: [], results: [], best: -1, worst: -1, safe: -1, routes: [], sel: 0, time: 0, t1: 1, tick: 0, job: 0, scanJob: 0, planJob: 0, sureJob: 0, regionJob: 0, later: 0, refit: true, ends: [null, null], names: ['', ''], zones: store.get('zones', []).filter(z => z && z.r > 0 && Number.isFinite(z.lat + z.lon)) };
   for (const k of ['count', 'apart', 'limit', 'gust', 'wave', 'zigzag', 'longest', 'night']) $(k).value = store.get(k, $(k).value);
   $('tide').checked = store.get('tide', true);
   const boat = makeBoat({ E, store, changed: () => { margin(); again(); } });
@@ -230,10 +230,14 @@
     r.next = [...r.turns, ...r.power.flatMap(q => [[q.on, 'engine on'], [q.off, 'engine off']]), ...r.trims.map(z => [z.t, z.next]), ...(r.stays || []).map(z => [z.from, 'harbour'])].sort((a, b) => a[0] - b[0]);
   }
   const amount = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, count = r => [r.tacks ? amount(r.tacks, 'tack') : '', r.gybes ? amount(r.gybes, 'gybe') : ''].filter(Boolean).join(' and ');
-  function empty(ends) { S.routes = []; map.setRoutes([], ends); for (const b of [...$('list').tBodies]) b.remove(); $('detail').innerHTML = ''; boat.live(null); $('few').hidden = true; strip(); setTime(S.time); }
-  // the best route alone, on the map only, while the others are still being worked out
+  function empty(ends) { S.routes = []; S.first = null; map.setRoutes([], ends); for (const b of [...$('list').tBodies]) b.remove(); $('detail').innerHTML = ''; boat.live(null); $('few').hidden = true; strip(); setTime(S.time); }
+  // the route that the timeline and the boat belong to. S.first: the best one, while the others are still being worked out
+  const shown = () => S.routes[S.sel] || S.first;
+  // the hour that is shown first: almost half way, and on a trip into the wind the boat while it tacks
+  function firstHour(r) { const t = S.t0 + r.hours * 0.45, beat = r.log.filter(p => p[11] < 2 && p[6] < 60); return beat.length > 8 ? beat.reduce((a, p) => Math.abs(p[0] - t) < Math.abs(a[0] - t) ? p : a)[0] + 0.02 : t; }
+  // the best route alone, on the map and the timeline, while the others are still being worked out
   function glimpse(d) {
-    const r = d.route; empty(d.ends); r.color = COLORS[0]; r.tags = []; turns(r); map.setTime(S.time = S.t0 + r.hours * 0.45); map.setRoutes([r], d.ends); if (S.refit || !map.fine(map.area)) trip(); $('few').hidden = false; $('few').textContent = `The best route is on the map: ${dur(r.hours)}. Looking for others.`;
+    const r = d.route; empty(d.ends); r.color = COLORS[0]; r.tags = []; turns(r); map.setRoutes([r], d.ends); S.first = r; S.t1 = r.arrive; S.time = S.hour = firstHour(r); strip(); setTime(S.time); if (S.refit || !map.fine(map.area)) trip(); $('few').hidden = false; $('few').textContent = `The best route is on the map: ${dur(r.hours)}. Looking for others.`;
   }
   function gotRoutes(d) {
     $('bar').hidden = true; $('list').style.opacity = 1; const rs = d.routes;
@@ -243,7 +247,7 @@
     if (!rs.length) { empty(d.ends); fail(S.zones.length && circles().length ? 'No way through was found. One of your circles may be in the way: make it smaller, move it, or try another hour.' : boat.params().engine ? 'No way through was found. Move the start or finish to open water, or lower the mast height if a bridge is in the way.' : 'No way through was found under sail at this hour. The stream in a narrow sound may be too strong: try another hour, or give the boat an engine speed.'); return; }
     const common = rs.length > 1 ? rs[0].via.filter(v => rs.every(r => r.via.includes(v))) : [], used = new Map();
     rs.forEach((r, i) => { r.color = COLORS[i]; const n = r.via.filter(v => !common.includes(v)); r.name = n.length ? join(n) : r.via.length ? join(r.via) : 'Direct'; const k = used.get(r.name) || 0; used.set(r.name, k + 1); if (k) r.name += k > 1 ? ', third variant' : ', further out'; });
-    S.routes = rs; S.sel = 0; S.t0 = rs[0].log[0][0]; S.t1 = Math.max(...rs.map(r => r.arrive)); S.time = Math.min(S.t1, S.t0 + rs[0].hours * 0.45); for (const r of rs) turns(r); { const beat = rs[0].log.filter(p => p[11] < 2 && p[6] < 60); if (beat.length > 8) S.time = beat.reduce((a, p) => Math.abs(p[0] - S.time) < Math.abs(a[0] - S.time) ? p : a)[0] + 0.02; }      // into the wind: show the boat while it tacks
+    S.routes = rs; S.sel = 0; S.t0 = rs[0].log[0][0]; S.t1 = Math.max(...rs.map(r => r.arrive)); for (const r of rs) turns(r); if (!S.first || S.time === S.hour) S.time = firstHour(rs[0]); S.first = null;      // an hour that the person chose meanwhile stays
     rs.forEach((r, i) => { r.tags = rs.length > 1 ? spots(r, rs.filter((_, k) => k !== i)) : []; });
     if (!R.home) sideNames(rs); map.setRoutes(rs, d.ends); if (S.refit || !map.fine(map.area)) { S.refit = false; trip(); }
     R.moved = d.ends.map((q, k) => PLANE.apart(...R.plane.toLL(...q), S.ends[k].lat, S.ends[k].lon) / 1852); const n = Math.round(val('count')); $('few').hidden = rs.length >= n; $('few').textContent = `${rs.length > 1 ? `Only ${rs.length} routes are` : 'No other route is'} at least ${val('apart')} % different without being much slower or windier. Lower the percentage to see more.`;
@@ -394,7 +398,7 @@
   }
   // on: { i: the route that was pulled, leg }. Without it the point comes from a click on the map
   function addStop(q, on) {
-    const e = pointAt(q), z = { lat: e.lat, lon: e.lon, name: e.name === MINE ? '' : e.name, stay: 0, port: e.name !== MINE }, r = on ? S.routes[on.i] : null, again = r && !r.own && S.mine.stops.length > 0;
+    const e = pointAt(q), z = { lat: e.lat, lon: e.lon, name: e.name === MINE ? '' : e.name, stay: 0, port: e.name !== MINE }, r = on ? S.routes[on.i] || S.first : null, again = r && !r.own && S.mine.stops.length > 0;
     change(m => {
       if (r && !r.own || !mine()) { m.stops = [z]; m.rules = ['auto', 'auto']; m.way = r && !r.legs ? lineOf(r) : null; m.base = r ? r.hours : 0; }
       else { const k = r ? on.leg : stretch(z); m.stops.splice(k, 0, z); m.rules.splice(k, 0, m.rules[k]); }
@@ -564,7 +568,7 @@
   let board = null;                                                    // what the timeline shows: its first and last hour (a, b) and where each hour lies (X, back)
   // the weather where the boat is at an hour: on the way along the chosen route, before and after it in harbour. Without a route: at the port where the trip starts
   function weatherAt(t) {
-    const r = S.routes[S.sel]; if (r && t >= S.t0 - 1e-6 && t <= r.arrive + 1e-6) {
+    const r = shown(); if (r && t >= S.t0 - 1e-6 && t <= r.arrive + 1e-6) {
       const { p, i, f } = map.at(r, t), q = r.log[Math.min(r.log.length - 1, i + 1)], mix = k => p[k] + (q[k] - p[k]) * f, moored = p[11] === 4;
       if (!moored) { const near = Math.abs(((q[5] - p[5] + 540) % 360) - 180); return { wind: mix(4), from: trueDir(p[1], p[2], near < 60 ? p[5] + (((q[5] - p[5] + 540) % 360) - 180) * f : p[5]), gust: mix(13), wave: mix(14), current: mix(10), push: mix(9) }; } return skyAt([p[1], p[2]], t);
     }
@@ -574,14 +578,14 @@
   function skyAt([x, y], t) { const [u, v] = E.read(src.wx.wind, x, y, t), [a, b] = E.read(src.wx.current, x, y, t); return { wind: Math.hypot(u, v), from: trueDir(x, y, Math.atan2(-u, -v) * 180 / Math.PI), gust: E.scalar(src.wx.gust, x, y, t), wave: E.scalar(src.wx.wave, x, y, t), current: Math.hypot(a, b), push: null }; }
   const LONG = z => ({ wide: new Intl.DateTimeFormat('en-GB', { timeZone: z || undefined, weekday: 'long', day: 'numeric', month: 'long' }), mid: new Intl.DateTimeFormat('en-GB', { timeZone: z || undefined, weekday: 'long', day: 'numeric' }) }); let named = {}; const dates = () => { const z = R.zone || ''; if (named.z !== z) { try { named = { z, ...LONG(z) }; } catch { named = { z, ...LONG('') }; } } return named; };
   function strip() {
-    const r = S.routes[S.sel], all = !r || S.span === 'all', now = src.kind === 'world' || src.kind === 'live' ? nowH() : null, t0 = nowH(), a = all ? Math.min(t0, r ? S.t0 : t0) : S.t0, b = all ? Math.max(src.hours - 1, r ? S.t1 : 0) : S.t1, slim = document.body.classList.contains('wide'), e = S.ends[0], blind = !r && !(e && within(e)), blank = !!e && blind && src.kind === 'archive', note = r ? '' : !e ? 'Choose where to start, and see the weather there hour by hour.' : blank ? `The weather in ${endName(0)} comes with the trip.` : blind && !world.wind ? 'Getting the wind for the whole world.' : '';
+    const r = shown(), all = !r || S.span === 'all', now = src.kind === 'world' || src.kind === 'live' ? nowH() : null, t0 = nowH(), a = all ? Math.min(t0, r ? S.t0 : t0) : S.t0, b = all ? Math.max(src.hours - 1, r ? S.t1 : 0) : S.t1, slim = document.body.classList.contains('wide'), e = S.ends[0], blind = !r && !(e && within(e)), blank = !!e && blind && src.kind === 'archive', note = r ? '' : !e ? 'Choose where to start, and see the weather there hour by hour.' : blank ? `The weather in ${endName(0)} comes with the trip.` : blind && !world.wind ? 'Getting the wind for the whole world.' : '';
     if (blind && e && !blank) world.closer(e.lat, e.lon, e.lat, e.lon, true);
     const d = { a, b, all, note, blank, until: src.hours - 1, color: r ? r.color : '', at: weatherAt, has: blind && e ? ['gust', 'current'] : ['gust', 'wave', 'current'], start: r ? S.t0 : null, end: r ? r.arrive : null, power: r ? r.power : [], sails: r ? r.sails : [], stays: r ? r.stays : [], folds: r && !all && r.legs ? r.stays : [], stops: r && r.own ? r.own.stops : [], dark, tide: R.home && !blind ? src.tide : [], limit: { wind: val('limit'), gust: val('gust'), wave: val('wave') }, now, clock, hhmm, date: t => [dates().wide.format(at(t)), dates().mid.format(at(t)), F.d.format(at(t)), F.w.format(at(t))], slim, low: innerHeight < 740 && innerWidth > 860 };
     $('tracks').style.height = TIMELINE.height(d) + 'px'; $('tracks').title = d.until < b - 0.5 ? 'Striped: after the end of the forecast. The app goes on with the last wind it knows.' : ''; const z = TIMELINE.draw($('lines'), d); $('clock').style.visibility = $('facts2').style.visibility = $('hand').style.visibility = blank ? 'hidden' : ''; $('scrub').disabled = blank; if (!z) return; board = { ...z, a, b }; for (const q of document.querySelectorAll('[data-span]')) q.setAttribute('aria-pressed', q.dataset.span === (all ? 'all' : 'trip')); $('span').hidden = !r; hand();
   }
-  function hand() { const h = $('hand'); if (!board) { h.hidden = true; return; } h.hidden = false; const x = Math.max(board.left, Math.min(board.right, board.X(S.time))); h.style.transform = `translateX(${x.toFixed(1)}px)`; h.style.height = board.bottom - 17 + 'px'; h.style.setProperty('--c', S.routes[S.sel] ? S.routes[S.sel].color : '#C2007B'); h.firstChild.textContent = hhmm(S.time); h.firstChild.style.marginLeft = x - board.left < 14 ? '14px' : board.right - x < 14 ? '-14px' : '0'; }
+  function hand() { const h = $('hand'); if (!board) { h.hidden = true; return; } h.hidden = false; const x = Math.max(board.left, Math.min(board.right, board.X(S.time))); h.style.transform = `translateX(${x.toFixed(1)}px)`; h.style.height = board.bottom - 17 + 'px'; h.style.setProperty('--c', shown() ? shown().color : '#C2007B'); h.firstChild.textContent = hhmm(S.time); h.firstChild.style.marginLeft = x - board.left < 14 ? '14px' : board.right - x < 14 ? '-14px' : '0'; }
   function setTime(t) {
-    if (!board) return; S.time = t = Math.max(board.a, Math.min(board.b, t)); map.setTime(t); hand(); const r = S.routes[S.sel], facts = l => { $('now').innerHTML = [t > src.hours - 0.5 ? ['Forecast', 'ended ' + F.d.format(at(src.hours - 1))] : null, ...l].filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); }, before = r && t < S.t0 - 1e-3, after = r && t > r.arrive + 1e-3;
+    if (!board) return; S.time = t = Math.max(board.a, Math.min(board.b, t)); map.setTime(t); hand(); const r = shown(), facts = l => { $('now').innerHTML = [t > src.hours - 0.5 ? ['Forecast', 'ended ' + F.d.format(at(src.hours - 1))] : null, ...l].filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); }, before = r && t < S.t0 - 1e-3, after = r && t > r.arrive + 1e-3;
     $('time').textContent = hhmm(t); $('since').innerHTML = `${F.full.format(at(t))}<br>${!r ? 'forecast' : before ? `${dur(S.t0 - t)} before` : after ? 'arrived' : `${dur(t - S.t0)} out`}`; $('scrub').value = Math.round((t - board.a) / (board.b - board.a) * 1000); $('scrub').setAttribute('aria-valuetext', when(t));
     // another hour to start, chosen on the timeline
     const s = Math.round(t * 12) / 12, free = (r ? !r.legs && S.span === 'all' && Math.abs(s - S.t0) > 0.2 : S.ends[0] && S.ends[1] && !S.mode && s > nowH() + 0.2) && s > nowH() - 0.02 && s < src.hours - 4; $('startAt').hidden = !free; if (free) { $('startAt').textContent = `Start at ${hhmm(s)} ${F.w.format(at(s))}`; $('startAt').dataset.t = s; }
@@ -594,7 +598,7 @@
     facts([['Heading', `${String(c).padStart(3, '0')}°`], ['Off the wind', `${Math.round(h.twa)}°`], ['Boat speed', `${h.stw.toFixed(1)} kn${p[11] === 3 ? ', engine' : ''}`], ['Over ground', `${p[8].toFixed(1)} kn`], ['Wind', `${Math.round(p[4])} kn from ${point(trueDir(p[1], p[2], p[5]))}`], ['Current', `${p[10].toFixed(1)} kn${p[10] < 0.05 ? '' : Math.abs(push) < 0.05 ? ', across' : push > 0 ? `, ${push.toFixed(1)} with you` : `, ${(-push).toFixed(1)} against`}`], ['Next', next ? wait < 1 / 60 ? next[1] + ' now' : `${next[1]} in ${dur(wait)}` : 'arrival in ' + dur(r.arrive - t)], up ? ['Sails', up] : null]);
   }
   // from one end of the timeline to the other in half a minute at most; quicker through a stay in harbour
-  let playing = 0; function play(on) { if (!!playing === on) return; $('playIcon').setAttribute('d', on ? 'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z' : 'M7 4l13 8-13 8z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); if (!on) { cancelAnimationFrame(playing); playing = 0; return; } if (!board) return; if (S.time >= board.b - 0.02) S.time = board.a; let last = performance.now(); const step = n => { const r = S.routes[S.sel], stay = r && (r.stays || []).find(z => S.time >= z.from && S.time < z.to), hour = Math.max(90, Math.min(1500, 26000 / (board.b - board.a))); if (n - last > 30) { setTime(Math.min(S.time + (n - last) / (stay ? Math.min(100, hour) : hour), stay ? stay.to : 1e9)); last = n; } if (S.time >= board.b - 1e-6) { playing = 1; play(false); } else playing = requestAnimationFrame(step); }; playing = requestAnimationFrame(step); }
+  let playing = 0; function play(on) { if (!!playing === on) return; $('playIcon').setAttribute('d', on ? 'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z' : 'M7 4l13 8-13 8z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); if (!on) { cancelAnimationFrame(playing); playing = 0; return; } if (!board) return; if (S.time >= board.b - 0.02) S.time = board.a; let last = performance.now(); const step = n => { const r = shown(), stay = r && (r.stays || []).find(z => S.time >= z.from && S.time < z.to), hour = Math.max(90, Math.min(1500, 26000 / (board.b - board.a))); if (n - last > 30) { setTime(Math.min(S.time + (n - last) / (stay ? Math.min(100, hour) : hour), stay ? stay.to : 1e9)); last = n; } if (S.time >= board.b - 1e-6) { playing = 1; play(false); } else playing = requestAnimationFrame(step); }; playing = requestAnimationFrame(step); }
   $('play').onclick = () => play(!playing);
   const slide = e => { if (board) { play(false); setTime(board.back(e.clientX - $('lines').getBoundingClientRect().left)); } }, scrub = $('scrub');
   scrub.addEventListener('pointerdown', e => { e.preventDefault(); scrub.focus({ focusVisible: false }); scrub.setPointerCapture(e.pointerId); slide(e); });
@@ -637,7 +641,7 @@
   // the line of a route: pulled, or clicked for what can be done between two points
   map.on('pull', (on, q) => addStop(q, on));
   map.on('line', (on, q) => {
-    const r = S.routes[on.i], own = r.own, k = own ? on.leg : 0, leg = own ? own.legs[k] : r, m = $('menu'), now = own ? S.mine.rules[k] : 'auto'; if (r.legs || own && own.legs.length !== S.mine.rules.length) return;
+    const r = S.routes[on.i] || S.first; if (!r) return; const own = r.own, k = own ? on.leg : 0, leg = own ? own.legs[k] : r, m = $('menu'), now = own ? S.mine.rules[k] : 'auto'; if (r.legs || own && own.legs.length !== S.mine.rules.length) return;
     m.innerHTML = `<h2>${html(big(own ? spotName(k - 1) : endName(0)))} to ${html(own ? spotName(k) : endName(1))}</h2><p>${dur(leg.hours)}, ${leg.nm.toFixed(leg.nm < 10 ? 1 : 0)} nautical miles${leg.engine > 0.02 ? `, engine on for ${dur(leg.engine)}` : ', no engine'}.</p><div class="trio" role="group" aria-label="Sail or engine on this stretch">${RULES.map(v => `<button type="button" data-do="${v}" aria-pressed="${v === now}">${RULE[v]}</button>`).join('')}</div><div class="pair one"><button type="button" data-do="add"><i class="point"></i>Add a point here</button></div>`;
     m.onclick = z => { const b = z.target.closest('[data-do]'), v = b && b.dataset.do; if (!b) return; shut(); if (v === 'add') addStop(q, on); else if (v !== now) change(s => { if (!own) { s.stops = []; s.rules = [v]; s.way = lineOf(r); s.base = r.hours; } else { s.rules[k] = v; if (!s.stops.length && v === 'auto') s.way = null; } }, ''); }; openAt(q.x, q.y);
   });
