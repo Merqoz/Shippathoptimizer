@@ -1,8 +1,8 @@
 :root { --ink: #000; --soft: #4A5057; --rule: #D3D8DC; --pick: #C2007B; --pick-wash: #FDF0F8; --safe: #0B6B35; --tide: #00688A; --land: #FFF4B8; --warn: #6B4600; --warn-wash: #FFF1D2; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; grid-template: "plan chart boat" minmax(0, 1fr) "plan strip strip" auto / 404px minmax(0, 1fr) 336px; font: 500 14px/1.45 "Schibsted Grotesk", "Segoe UI", sans-serif; color: var(--ink); background: #fff; overflow: hidden; }
-body.noboat { grid-template-columns: 404px minmax(0, 1fr) 0; }
+body { display: grid; grid-template: "plan chart boat" minmax(0, 1fr) "plan strip strip" auto / 416px minmax(0, 1fr) 336px; font: 500 14px/1.45 "Schibsted Grotesk", "Segoe UI", sans-serif; color: var(--ink); background: #fff; overflow: hidden; }
+body.noboat { grid-template-columns: 416px minmax(0, 1fr) 0; }
 body.wide { grid-template: "chart" minmax(0, 1fr) "strip" auto / minmax(0, 1fr); }
 body.wide #plan, body.wide #boat, body.noboat #boat { display: none; }
 button, select, input, textarea { font: inherit; color: inherit; }
@@ -20,7 +20,7 @@ input.check { background: #FFE39A; border-color: #8A5A00; }
 .row button:disabled { opacity: .4; cursor: default; }
 
 /* trip and routes */
-#plan { grid-area: plan; overflow-y: auto; border-right: 1px solid var(--ink); scrollbar-width: thin; }
+#plan { grid-area: plan; overflow-y: auto; border-right: 1px solid var(--ink); scrollbar-width: thin; scrollbar-gutter: stable; }      /* the gutter: nothing moves when the scroll bar comes */
 #plan > section, #plan > details, #plan > footer { padding: 14px 18px; border-bottom: 1px solid var(--ink); }
 #trip { display: grid; grid-template-columns: 1fr 34px 1fr; gap: 6px 10px; align-items: end; }
 #trip p { grid-column: 1 / -1; color: var(--soft); font-size: 13px; }
@@ -40,6 +40,7 @@ input.check { background: #FFE39A; border-color: #8A5A00; }
 #compare { width: 100%; margin-top: 6px; border-collapse: collapse; }
 #compare thead th { padding: 2px 0; color: var(--soft); font-size: 12.5px; font-weight: 500; text-align: left; }
 #compare tbody th, #compare tbody td { padding: 4px 0; border-top: 1px solid var(--rule); text-align: left; font-weight: 500; }
+#compare tbody td { padding-right: 8px; white-space: nowrap; } #compare tbody td:last-child { padding-right: 0; }
 #compare tbody th { padding-right: 8px; font-weight: 700; line-height: 1.25; } #compare tbody tr { cursor: pointer; } #compare tbody tr:hover { background: #F1F5F8; } #compare button { padding: 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: nowrap; }
 #compare b { font-weight: 700; }
 #compare .quick th, #compare .quick button { color: var(--pick); } #compare .safe th, #compare .safe button { color: var(--safe); }
@@ -178,7 +179,7 @@ dialog h1 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing
 }
 @media (max-height: 800px) and (min-width: 861px) { #facts { padding: 4px 16px; } .three { gap: 2px 10px; margin: 3px 0 2px; } }
 @media (max-width: 1240px) {
-  body:not(.wide) { grid-template: "plan chart" minmax(0, 1fr) "plan strip" auto / 404px minmax(0, 1fr); }
+  body:not(.wide) { grid-template: "plan chart" minmax(0, 1fr) "plan strip" auto / 416px minmax(0, 1fr); }
   #boat { grid-area: chart; justify-self: end; width: 336px; max-width: 100%; z-index: 3; }
   body:not(.wide):not(.noboat) #tools .set:last-child { position: relative; z-index: 4; margin-right: 336px; }
   body:not(.wide) #strip { grid-template-columns: 172px minmax(0, 1fr); } #now { display: none; }
