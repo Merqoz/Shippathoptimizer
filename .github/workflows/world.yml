@@ -1,0 +1,58 @@
+# Builds the world map: the coast in small pieces, and lists of harbours. Runs only when something in the folder "world" changes, or by hand.
+# The result is a branch of its own, "world-map", so that the code stays small. page.yml puts it on the web page.
+name: World map
+
+on:
+  push:
+    branches: [main]
+    paths: ['world/**', '.github/workflows/world.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: world-map
+
+jobs:
+  build:
+    name: Cut the coast of the world into pieces
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the land (OpenStreetMap)
+        run: |
+          mkdir -p work && cd work
+          curl -fsSL --retry 3 -o land.zip https://osmdata.openstreetmap.de/download/land-polygons-complete-4326.zip
+          ls -la land.zip; unzip -oq land.zip; rm land.zip; find . -name '*.shp' -exec ls -la {} \;
+          npm pack --silent @geo-maps/earth-lands-10m@0.6.0 && tar xzf geo-maps-*.tgz && rm geo-maps-*.tgz
+          pip install --quiet numpy; python3 ../world/lakes.py package/map.geo.json lakes.shp
+
+      - name: Cut it
+        run: |
+          gcc -O3 -o work/coast world/coast.c -lz -lm
+          work/coast out/coast "land:$(find work -name 'land_polygons.shp' | head -1)" water:work/lakes.shp | tee work/log.txt
+          echo "::notice title=The coast::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' work/log.txt)"
+
+      - name: Get the harbours (OpenStreetMap)
+        run: |
+          mkdir -p out/raw
+          cat > work/q.txt <<'Q'
+          [out:csv(::type,::id,::lat,::lon,name,"name:en",leisure,"seamark:type",harbour,landuse,industrial,"seamark:harbour:category";true;"|")][timeout:900][maxsize:1500000000];
+          (nwr["leisure"="marina"]["name"];nwr["seamark:type"="harbour"]["name"];nwr["harbour"]["name"];nwr["landuse"="harbour"]["name"];nwr["industrial"="port"]["name"];nwr["landuse"="port"]["name"];);
+          out center;
+          Q
+          for server in https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems; do
+            if curl -fsS --max-time 1000 -A "SailRoutePlanner/1.2 (https://github.com/$GITHUB_REPOSITORY)" --data-urlencode "data@work/q.txt" "$server/api/interpreter" -o work/harbours.txt && [ "$(wc -l < work/harbours.txt)" -gt 5000 ]; then break; fi; sleep 20
+          done
+          wc work/harbours.txt; gzip -9c work/harbours.txt > out/raw/harbours.txt.gz
+          echo "::notice title=Harbours::$(wc -l < work/harbours.txt) lines"
+
+      - name: Put the pieces on their own branch
+        run: |
+          cd out && date -u +'Built %Y-%m-%d. Coast and harbours: © OpenStreetMap contributors, ODbL.' > README.md
+          git init -q -b world-map && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "World map"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" world-map
+          echo "::notice title=Saved::$(du -sh --exclude=.git . | cut -f1) in $(find . -type f -not -path './.git/*' | wc -l) files"
