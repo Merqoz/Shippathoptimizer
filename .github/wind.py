@@ -104,7 +104,7 @@ def cut(run, out, coast):
             if p == '10u': U[k] = np.clip(np.rint(v / WIND), -127, 127)
             elif p == '10v': V[k] = np.clip(np.rint(v / WIND), -127, 127)
             elif p == 'swh': H[k] = np.clip(np.rint(spread(v) / WAVE), 0, 255); got['swh'] = got.get('swh', 0) + 1
-            elif p == 'mwd': r = np.radians(v); bad = v < -9000; M[k] = np.rint(np.degrees(np.arctan2(spread(np.where(bad, -9999, np.sin(r))), spread(np.where(bad, -9999, np.cos(r))))) / 360 * 256).astype(np.int16) & 255
+            elif p == 'mwd': r = np.radians(v); bad = v < -9000; M[k] = np.rint(np.degrees(np.arctan2(spread(np.where(bad, -9999, np.sin(r))), spread(np.where(bad, -9999, np.cos(r))))) / 11.25) * 8).astype(np.int16) & 255          # in steps of 11 degrees
             elif p in ('sve', 'svn'): (A if p == 'sve' else B)[daily.index(s)] = np.clip(np.rint(np.where(v < -9000, 0, v) / STREAM), -127, 127)
             else: G[k] = np.clip(np.rint(np.maximum(v, 0) / GUST), 0, 255); got[s] = 1
     for k, s in enumerate(steps):                                                          # hours without gusts in the data: a usual share above the wind

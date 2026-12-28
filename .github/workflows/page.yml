@@ -1,4 +1,4 @@
-# Puts the app on its web page, with new weather about every three hours.
+# Puts the app on its web page, with new weather about every three hours. The map of the world comes from the branch world-map, see world.yml.
 name: Web page
 
 on:
@@ -65,10 +65,84 @@ jobs:
         shell: powershell
         run: .\.github\weather.ps1 -Page "https://$($env:GITHUB_REPOSITORY_OWNER).github.io/$($env:GITHUB_REPOSITORY.Split('/')[1])"
 
-      - name: Pack the page
-        uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
+          name: app
           path: app
+          retention-days: 1
+
+  world:
+    name: Get the wind for the whole world
+    needs: ready
+    if: github.event_name != 'schedule' || (needs.ready.outputs.switched == 'yes' && needs.ready.outputs.due == 'yes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      got: ${{ steps.look.outputs.got }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # there are two runs of this forecast a day, so most of the time the pieces from the last time will do
+      - id: newest
+        continue-on-error: true
+        run: |
+          pip install --quiet --break-system-packages numpy eccodes
+          run=$(python3 .github/wind.py find); echo "run=$run" >> "$GITHUB_OUTPUT"
+      - id: kept
+        uses: actions/cache/restore@v6
+        with:
+          path: wind
+          key: wind-2-${{ steps.newest.outputs.run || 'none' }}
+          restore-keys: wind-2-
+      - id: cut
+        if: steps.newest.outputs.run != '' && steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          git fetch -q --depth 1 origin world-map && git show FETCH_HEAD:coast/index.bin > coast.bin
+          python3 .github/wind.py cut ${{ steps.newest.outputs.run }} new coast.bin && mv wind old 2>/dev/null; mv new wind
+      - if: steps.cut.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: wind
+          key: wind-2-${{ steps.newest.outputs.run }}
+      - id: look
+        run: |
+          if [ -s wind/index.json ]; then echo "got=yes" >> "$GITHUB_OUTPUT"; echo "::notice title=Wind on the page::Run $(python3 -c "import json;print(json.load(open('wind/index.json'))['run'])"), newest run ${{ steps.newest.outputs.run }}, $(du -sh --apparent-size wind | cut -f1)"; else echo "::warning title=Wind for the whole world::There is none this time. Trips outside Bergen and Haugesund cannot be worked out until the next update."; fi
+      - if: steps.look.outputs.got == 'yes'
+        uses: actions/upload-artifact@v7
+        with:
+          name: wind
+          path: wind
+          compression-level: 0
+          retention-days: 1
+
+  pack:
+    name: Put the page together
+    needs: [ready, weather, world]
+    if: ${{ !cancelled() && needs.weather.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+          path: page
+      - if: needs.world.outputs.got == 'yes'
+        uses: actions/download-artifact@v8
+        with:
+          name: wind
+          path: wind
+      - name: Add the world
+        run: |
+          mkdir -p page/world/wind && git fetch -q --depth 1 origin world-map && git archive FETCH_HEAD coast | tar x -C page/world
+          if [ -s wind/index.json ]; then run=$(python3 -c "import json;print(json.load(open('wind/index.json'))['run'])"); cp wind/index.json page/world/wind/; mv wind "page/world/wind/$run"; fi
+          said=$(node tests/world.js page "Oslo>Göteborg;Palma de Mallorca>Ibiza") && kind=notice || kind=warning
+          echo "::$kind title=Trips out in the world::$(echo "$said" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+          echo "::notice title=The page::$(du -sh --apparent-size page | cut -f1) in $(find page -type f | wc -l) files, of which the coast $(du -sh --apparent-size page/world/coast | cut -f1)"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: page
 
   try:
     name: Try it the way a PC does
@@ -84,8 +158,8 @@ jobs:
 
   publish:
     name: Publish the page
-    needs: [ready, weather]
-    if: needs.ready.outputs.switched == 'yes'
+    needs: [ready, pack]
+    if: ${{ !cancelled() && needs.ready.outputs.switched == 'yes' && needs.pack.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -100,7 +174,7 @@ jobs:
 
   next:
     name: Start the wait for the next forecast
-    needs: [ready, weather, publish]
+    needs: [ready, weather, pack, publish]
     # also when something above went wrong: the next time it may work
     if: ${{ !cancelled() && needs.ready.outputs.switched == 'yes' && needs.weather.result != 'skipped' }}
     runs-on: ubuntu-latest

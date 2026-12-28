@@ -137,9 +137,16 @@ for (i, j), ps in sorted(cells.items(), key=lambda z: (z[0][1], z[0][0])):
         if p.off > (0.35 if p.src == 'osm' else 0.12): p.lat = (v[q] + ya + 0.5 - m) / S + j - 90; p.lon = (u[q] + xa + 0.5 - m) / S + i - 180
 keep = [p for p in allp if p.off is not None and p.off < (2.0 if p.src == 'osm' else 5.0 if p.src == 'un' else 6.5)]; print('near water: %d of %d' % (len(keep), len(allp)))
 # towns with a port up a river, which the coast does not show: they stay in the list, as kind 3, if the sea is not too far away
-kt = cKDTree(xyz(np.array([p.lat for p in keep]), np.array([p.lon for p in keep]))); inside = set(map(id, keep)); up = []
+def ocean():
+    """Points of the sea near its coasts, from the coarse piece of the whole world (lakes are not in it)."""
+    b = np.frombuffer(gzip.decompress(open(COAST + '/0.bin', 'rb').read()), np.uint8); end = np.flatnonzero(b < 128); start = np.concatenate([[0], end[:-1] + 1]); v = np.zeros(len(end), np.int64); n = end - start + 1
+    for q in range(5): m = n > q; v[m] += (b[start[m] + q].astype(np.int64) & 127) << (7 * q)
+    s = (v >> 1) ^ -(v & 1); p = 1; g = np.ones((1800, 3600), np.uint8); l = []
+    for _ in range(int(v[0])): m = int(v[p]); p += 1; l.append(np.cumsum(s[p:p + 2 * m].reshape(m, 2), axis=0) / 65536 * [3600, 1800]); p += 2 * m
+    cv2.fillPoly(g, [np.rint(r * 16 - 8).astype(np.int32) for r in l], 0, shift=4); n, lab, st, _ = cv2.connectedComponentsWithStats(g, connectivity=4); big = st[:, 4] > 40; big[0] = False; sea = big[lab].astype(np.uint8); edge = sea & (1 - cv2.erode(sea, np.ones((3, 3), np.uint8))); y, x = np.nonzero(edge); return cKDTree(xyz((y + 0.5) / 10 - 90, (x + 0.5) / 10 - 180))
+kt = ocean(); inside = set(map(id, keep)); up = []
 for p in un:
-    if id(p) not in inside and (p.pop > 30000 or p.ne is not None) and kt.query(xyz(p.lat, p.lon))[0] * R < 130: p.kind = 3; p.off = 99; up.append(p)
+    if id(p) not in inside and (p.pop > 30000 or p.ne is not None) and kt.query(xyz(p.lat, p.lon))[0] * R < 95: p.kind = 3; p.off = 99; up.append(p)
 keep += up; print('up a river: %d' % len(up))
 
 # ---- countries: the borders of Natural Earth, as long as a town near by is in the same country in the list of GeoNames. If not, the nearest town decides
