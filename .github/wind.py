@@ -9,7 +9,7 @@ What comes out, in <folder>:
   all.bin         the whole world, a point every 3 degrees, every 6 hours, wind only: for the arrows on the map
   f/{i}_{j}.bin   pieces of 10 x 10 degrees with a point every 0.25 degree, where there is coast
   s/{i}_{j}.bin   the same with a point every 0.5 degree, wherever there is sea
-A piece: wind to the east, wind to the north, gusts, waves (one byte each), for every hour; then the current to the east and to the north, once a day. Row by row from
+A piece: wind to the east, wind to the north, gusts, waves, where the waves come from (one byte each, 256 for the whole circle), for every hour; then the current to the east and to the north, once a day. Row by row from
 the south-west, edges included. Each number is the difference from what the neighbours to the west and south lead one to expect. Then gzip. i counts from 180 degrees
 west, j from the south pole. The currents are those of the ocean, without the tide."""
 import concurrent.futures as cf, datetime as dt, gzip, json, os, sys, time, urllib.request
@@ -94,22 +94,23 @@ def cut(run, out, coast):
     clock = time.time(); loaded = 0
     with cf.ThreadPoolExecutor(8) as pool: tables = dict(pool.map(index, [(s, k) for s in steps for k in ('oper', 'wave')]))
     daily = [s for s in steps if s % 24 == 0 or s == steps[0]]; daily = [s for s in daily if all(p in tables[s, 'oper'] for p in ('sve', 'svn'))]; missing = [s for s in steps if s and '10fg' not in tables[s, 'oper']]
-    jobs = [(s, 'oper', p) for s in steps for p in ('10u', '10v', '10fg') if p in tables[s, 'oper']] + [(s, 'oper', p) for s in daily for p in ('sve', 'svn')] + [(s, 'wave', 'swh') for s in steps if 'swh' in tables[s, 'wave']]
+    jobs = [(s, 'oper', p) for s in steps for p in ('10u', '10v', '10fg') if p in tables[s, 'oper']] + [(s, 'oper', p) for s in daily for p in ('sve', 'svn')] + [(s, 'wave', p) for s in steps for p in ('swh', 'mwd') if p in tables[s, 'wave']]
     def load(job):
         s, stream, p = job; b = get(name(run, s, stream, 'grib2'), tables[s, stream][p]); return s, p, len(b), decode(b)
-    U = np.zeros((len(steps), 721, 1440), np.int8); V = U.copy(); G = np.zeros(U.shape, np.uint8); H = G.copy(); A = np.zeros((len(daily), 721, 1440), np.int8); B = A.copy()
+    U = np.zeros((len(steps), 721, 1440), np.int8); V = U.copy(); G = np.zeros(U.shape, np.uint8); H = G.copy(); M = G.copy(); A = np.zeros((len(daily), 721, 1440), np.int8); B = A.copy()
     with cf.ThreadPoolExecutor(8) as pool:
         for s, p, n, v in pool.map(load, jobs):
             loaded += n; k = steps.index(s)
             if p == '10u': U[k] = np.clip(np.rint(v / WIND), -127, 127)
             elif p == '10v': V[k] = np.clip(np.rint(v / WIND), -127, 127)
             elif p == 'swh': H[k] = np.clip(np.rint(spread(v) / WAVE), 0, 255); got['swh'] = got.get('swh', 0) + 1
+            elif p == 'mwd': r = np.radians(v); bad = v < -9000; M[k] = np.rint(np.degrees(np.arctan2(spread(np.where(bad, -9999, np.sin(r))), spread(np.where(bad, -9999, np.cos(r))))) / 360 * 256).astype(np.int16) & 255
             elif p in ('sve', 'svn'): (A if p == 'sve' else B)[daily.index(s)] = np.clip(np.rint(np.where(v < -9000, 0, v) / STREAM), -127, 127)
             else: G[k] = np.clip(np.rint(np.maximum(v, 0) / WIND), 0, 255); got[s] = 1
     for k, s in enumerate(steps):                                                          # hours without gusts in the data: a usual share above the wind
         if s not in got: G[k] = np.clip(np.hypot(U[k].astype(np.float32), V[k]) * 1.35, 0, 255)
     if got.get('swh', 0) < len(steps): raise SystemExit('Waves are missing for some hours.')
-    clock2 = time.time(); kind = gzip.decompress(open(coast, 'rb').read()); piece = lambda i, j: kind[(j * 36 + i) >> 2] >> ((j * 36 + i) & 3) * 2 & 3; F = np.stack([U.view(np.uint8), V.view(np.uint8), G, H]); size = {'f': 0, 's': 0}; count = {'f': 0, 's': 0}
+    clock2 = time.time(); kind = gzip.decompress(open(coast, 'rb').read()); piece = lambda i, j: kind[(j * 36 + i) >> 2] >> ((j * 36 + i) & 3) * 2 & 3; F = np.stack([U.view(np.uint8), V.view(np.uint8), G, H, M]); size = {'f': 0, 's': 0}; count = {'f': 0, 's': 0}
     C = np.stack([A, B]); F, C = (np.concatenate([f, f[..., :1]], axis=3) for f in (F, C))                            # 180 degrees east again, to close the circle
     os.makedirs(out + '/f', exist_ok=True); os.makedirs(out + '/s', exist_ok=True); todo = []
     for j in range(1, 17):
