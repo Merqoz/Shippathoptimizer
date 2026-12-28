@@ -99,7 +99,7 @@ jobs:
         continue-on-error: true
         run: |
           git fetch -q --depth 1 origin world-map && git show FETCH_HEAD:coast/index.bin > coast.bin
-          python3 .github/wind.py cut ${{ steps.newest.outputs.run }} new coast.bin
+          python3 .github/wind.py cut ${{ steps.newest.outputs.run }} new coast.bin 2>&1 | tee cut.log; if [ "${PIPESTATUS[0]}" != 0 ]; then echo "::warning title=The wind of the whole world could not be cut::$(tail -c 900 cut.log | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"; exit 1; fi
           if [ -d wind ]; then mv wind old; fi
           mv new wind
       - if: steps.cut.outcome == 'success'
