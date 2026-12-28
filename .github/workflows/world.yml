@@ -5,7 +5,7 @@ name: World map
 on:
   push:
     branches: [main]
-    paths: ['world/**', '.github/workflows/world.yml']
+    paths: ['world/**']
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,29 @@
+# One real world forecast on a branch of its own, "test-wind", for the tests. Runs only by hand or when this file changes.
+name: Wind for the tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sample.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sample:
+    name: Cut one world forecast for the tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          pip install --quiet --break-system-packages numpy eccodes
+          git fetch -q --depth 1 origin world-map && git show FETCH_HEAD:coast/index.bin > coast.bin || printf '' | gzip > coast.bin
+          python3 - <<'P'
+          import gzip; b = gzip.decompress(open('coast.bin', 'rb').read())
+          if len(b) < 160: open('coast.bin', 'wb').write(gzip.compress(bytes([170]) * 200))      # no map yet: every piece
+          P
+          run=$(python3 .github/wind.py find); python3 .github/wind.py cut "$run" out coast.bin
+          cd out && git init -q -b test-wind && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Wind for the tests"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" test-wind
