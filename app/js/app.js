@@ -138,7 +138,13 @@
     else { m = /^\s*(\d{1,2})\s*°\s*(\d{1,2}(?:[.,]\d+)?)\s*['′]?\s*([NS])[\s,;]*(\d{1,3})\s*°\s*(\d{1,2}(?:[.,]\d+)?)\s*['′]?\s*([EWØV])\s*$/i.exec(s); if (!m) return null; a = (+m[1] + f(m[2]) / 60) * (/s/i.test(m[3]) ? -1 : 1); b = (+m[4] + f(m[5]) / 60) * (/[wv]/i.test(m[6]) ? -1 : 1); }
     return Math.abs(a) <= 85 && Math.abs(b) <= 180 ? { lat: a, lon: b } : null;
   }
-  function setEnd(i, q) { S.ends[i] = q; S.names[i] = q.name; fields[i].show(); S.refit = true; store.set('trip', S.ends); if (q.name !== MINE) store.set('recent', [q, ...store.get('recent', []).filter(r => r.name !== q.name || Math.abs(r.lat - q.lat) > 0.05)].slice(0, 8)); if (map && S.ends[0] && S.ends[1]) map.setEnds(S.ends, S.names); }
+  function setEnd(i, q) { S.ends[i] = q; S.names[i] = q.name; fields[i].show(); S.refit = true; store.set('trip', S.ends); if (q.name !== MINE) store.set('recent', [q, ...store.get('recent', []).filter(r => r.name !== q.name || Math.abs(r.lat - q.lat) > 0.05)].slice(0, 8)); if (S.ends[0] && S.ends[1]) { firstWords(); if (map) map.setEnds(S.ends, S.names); } }
+  // the start screen: the time of a start now, by the clock of the place where the trip starts
+  function firstWords() {
+    const [a, b] = S.ends, sample = HOME.src.kind !== 'live' && inside(a) && inside(b), f = words(a.zone || HOME.zone), now = new Date(), t = f.t.format(now);
+    $('firstNow').textContent = sample ? `${t}, on a sample day from 2015 as long as today's forecast is missing` : `${t}, ${f.full.format(now)}${t !== hhmmHere(now) ? `, the time in ${zoneName(a.zone)}` : ''}`;
+  }
+  const hhmmHere = d => new Intl.DateTimeFormat('en-GB', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(d), zoneName = z => String(z || '').replace(/_/g, ' ').replace(/^.*\//, '');
 
   /* A field where one types the name of a port, with the best matches under it. */
   function field(i) {
@@ -174,6 +180,7 @@
     if (!team.includes(m)) return;                                       // from a region that has been left
     if (d.cmd === 'ready') { m.ready = true; begun(); next(m); return; }
     if (d.cmd === 'progress') { if (d.job === S.job) $('bar').firstChild.style.width = Math.round(d.f * 100) + '%'; return; }
+    if (d.cmd === 'first') { if (d.job === S.job) glimpse(d); return; }
     if (d.cmd === 'routes') { if (d.job === S.job) gotRoutes(d); next(m); return; }
     if (d.id) { m.busy = false; const f = asked.get(d.id); asked.delete(d.id); if (f) f(d); next(m); return; }
     if (d.cmd === 'scan') { m.busy = false; if (d.job === S.scanJob) gotStart(d.i, d.r); next(m); return; }
@@ -215,6 +222,10 @@
   }
   const amount = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, count = r => [r.tacks ? amount(r.tacks, 'tack') : '', r.gybes ? amount(r.gybes, 'gybe') : ''].filter(Boolean).join(' and ');
   function empty(ends) { S.routes = []; $('strip').classList.add('idle'); map.setRoutes([], ends); for (const b of [...$('list').tBodies]) b.remove(); $('detail').innerHTML = ''; boat.live(null); $('few').hidden = true; }
+  // the best route alone, on the map only, while the others are still being worked out
+  function glimpse(d) {
+    const r = d.route; empty(d.ends); r.color = COLORS[0]; r.tags = []; turns(r); map.setTime(S.time = S.t0 + r.hours * 0.45); map.setRoutes([r], d.ends); if (S.refit || !map.fine(map.area)) trip(); $('few').hidden = false; $('few').textContent = `The best route is on the map: ${dur(r.hours)}. Looking for others.`;
+  }
   function gotRoutes(d) {
     $('bar').hidden = true; $('list').style.opacity = 1; const rs = d.routes;
     // without the engine the stream in a narrow sound can be too strong: then the first hour that works
@@ -482,7 +493,7 @@
   }
   map.on('point', p => { $('point').textContent = p ? `${GEO.text(...p)}  ${big(known(p) || ' ').trim()}` : ''; });
   map.on('hover', i => { for (const b of $('list').tBodies) b.classList.toggle('hot', +b.dataset.i === i); });
-  map.on('pick', i => pick(i));
+  map.on('pick', i => { if (S.routes[i]) pick(i); });
   map.on('end', (i, q) => { setEnd(i, pointAt(q)); S.refit = false; if (S.mode) begin(S.mode); });
   map.on('offline', kind => {
     if (kind === 'coast') { toast('The finer coast comes from the internet, and there is no connection just now.'); return; }
@@ -541,7 +552,7 @@
 
   /* ---------- where the data comes from ---------- */
   function about() {
-    const est = [src.gustKind === 'met' ? '' : 'gusts', src.waveKind === 'met' ? '' : 'waves'].filter(Boolean).join(' and '), old = src.kind !== 'archive' ? Math.round((Date.now() - Date.parse(src.fetched)) / 36e5) : 0, stale = old > (src.kind === 'world' ? 30 : 9), got = Date.parse(src.fetched) ? `${F.t.format(new Date(src.fetched))}, ${F.full.format(new Date(src.fetched))}` : '', zone = (R.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || '').replace(/_/g, ' ').replace(/^.*\//, '');
+    const est = [src.gustKind === 'met' ? '' : 'gusts', src.waveKind === 'met' ? '' : 'waves'].filter(Boolean).join(' and '), old = src.kind !== 'archive' ? Math.round((Date.now() - Date.parse(src.fetched)) / 36e5) : 0, stale = old > (src.kind === 'world' ? 30 : 9), got = Date.parse(src.fetched) ? `${F.t.format(new Date(src.fetched))}, ${F.full.format(new Date(src.fetched))}` : '', zone = zoneName(R.zone || Intl.DateTimeFormat().resolvedOptions().timeZone);
     $('source').innerHTML = (src.kind === 'world'
       ? `<p${stale ? ' class="old"' : ''}>${stale ? `<b>This forecast is ${old} hours old.</b> ` : ''}Wind, gusts, waves${src.streamsToo ? ' and sea currents (without the tide)' : ''}: © ECMWF, the forecast for the whole world, a point every 28 km and every 3 hours, from ${when(0)} to ${F.full.format(at(src.hours))}. ${got ? `Fetched ${got}. ` : ''}Near land and in fjords the real wind can be quite different.</p><p>Times on this trip are the local time in ${html(zone)}.</p>`
       : src.kind === 'live'
@@ -554,7 +565,7 @@
   await world.ready; if (window.PORTS) await world.readPorts(window.PORTS);
   { const old = store.get('trip', null), good = e => e && typeof e.name === 'string' && Number.isFinite(e.lat + e.lon), own = n => homes.find(h => h.name === n); setEnd(0, old && good(old[0]) ? old[0] : own(P.from)); setEnd(1, old && good(old[1]) ? old[1] : own(P.to)); }
   hire(); map.setRegion(HOME); map.setEnds(S.ends, S.names); map.setZones(S.zones); listZones(); about(); S.time = nowH(); map.setTime(S.time); await document.fonts.load('700 14px "Schibsted Grotesk"').catch(() => {}); trip(); map.refresh();
-  $('loading').remove(); { const t = nowH(); $('firstNow').textContent = src.kind === 'live' ? `${hhmm(t)}, ${F.full.format(at(t))}` : `${hhmm(t)}, on a sample day from 2015 as long as today's forecast is missing`; }
+  $('loading').remove(); firstWords();
   world.overview().then(() => map.refresh()); await ready;
   window.ROUTE_APP = { S, team, world, HOME, get R() { return R; }, get src() { return src; }, get many() { return many; }, map, setTime, setEnd, pointAt, begin, boat, trip };                  // for the tests
 })().catch(err => { const l = document.getElementById('loading'); if (l) l.innerHTML = '<p>The app could not start: ' + String(err.message).replace(/</g, '&lt;') + (location.protocol === 'file:' ? '<br>Use Microsoft Edge or Chrome, and unzip the whole folder first.</p>' : '<br>Reload the page. If that does not help, update your browser or try Chrome or Edge.</p>'); else console.error(err); });

@@ -60,8 +60,8 @@ function workerMain(E) {
         chart = m.chart; places = m.places; wx = m.wx; lines = chart.lines || []; graph(m.mast, m.draft);
         postMessage({ cmd: 'ready' });
       } else if (m.cmd === 'routes') {
-        const [g, pol, o] = plan(m.p), rs = E.alternatives(g, wx, pol, o, f => postMessage({ cmd: 'progress', job: m.job, f }));
-        rs.forEach(name); postMessage({ cmd: 'routes', job: m.job, routes: rs, ends: [[g.X[o.from], g.Y[o.from]], [g.X[o.to], g.Y[o.to]]] });
+        const [g, pol, o] = plan(m.p), ends = [[g.X[o.from], g.Y[o.from]], [g.X[o.to], g.Y[o.to]]]; o.first = r => postMessage({ cmd: 'first', job: m.job, route: name(r), ends });      // the best one is drawn while the others are looked for
+        const rs = E.alternatives(g, wx, pol, o, f => postMessage({ cmd: 'progress', job: m.job, f })); rs.forEach(name); postMessage({ cmd: 'routes', job: m.job, routes: rs, ends });
       } else if (m.cmd === 'scan') {
         const [g, pol, o] = plan(m.p), r = E.scanStart(g, wx, pol, o);
         postMessage({ cmd: 'scan', job: m.job, i: m.i, r });

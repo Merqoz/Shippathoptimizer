@@ -777,6 +777,7 @@ function makeEngine() {
   }
 
   /* o: from, to, t0, limit, still, tack, room, engine, dock, count, minApart (0-1), islands, minIsland (km2), slowest (times the best),
+   *    first: is given the best route as soon as it is known, before the search for others,
    *    leadOnly: stop when the best route is known. That part never depends on count or minApart, so every start hour is judged alike. */
   function alternatives(g, wx, pol, o, tell) {
     const say = tell || (() => {}), n = g.n, tack = o.tack === undefined ? TACK_H : o.tack; say(0.05); o = { ...o, extra: crowd(o.room, g.cell), engine: o.engine || 0, least: o.engine ? o.least || 0 : 0 }; if (o.quiet && o.quiet.length && !o.hush) o.hush = hush(g, o.quiet); const placed = q => { q.where = motorWater(g, q, q.still ? wx.still : wx.current); return q; }; placed(o);
@@ -856,7 +857,7 @@ function makeEngine() {
       const m = new Uint8Array(n); for (const [x, y] of resample(lead.points, 250 * g.scale)) { const i = x / g.cell / g.S | 0, j = y / g.cell / g.S | 0; for (let v = Math.max(0, j - 2); v <= Math.min(g.ny - 1, j + 2); v++) for (let u = Math.max(0, i - 2); u <= Math.min(g.nx - 1, i + 2); u++) { const b = g.at[v * g.nx + u]; if (b >= 0) m[b] = 1; } }
       const d = search(g, wx, pol, { ...o, mask: m }); if (d.end >= 0) { lead.nodes = trace(d, d.end).reverse(); lead.rough = d.cost; lead.roughHours = d.hours; } else Object.assign(lead, { nodes: top[0].nodes, rough: top[0].rough, roughHours: top[0].roughHours }); lead.way = line(lead.nodes);
     }
-    const routes = [lead]; say(0.3);
+    const routes = [lead]; say(0.3); if (o.first && o.count > 1) o.first({ ...lead, ...sail(g, wx, pol, lead.points, lead.modes, o), noCurrent: lead.hours });
     if (o.count > 1) {
       const all = scout(o.slowest), solved = new Map(), solve = (a, lane) => { if (!solved.has(a)) solved.set(a, again(all.way(a), lane)); return solved.get(a); }; say(0.45);
       const far = (pts, more = 0) => routes.every(z => apart(pts, z.way, g.scale) >= o.minApart + more && apart(z.way, pts, g.scale) >= o.minApart + more);

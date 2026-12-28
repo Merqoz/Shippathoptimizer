@@ -77,6 +77,7 @@ for r in csv.DictReader(open(LOCODE, encoding='utf-8')):
     if near:
         q = city[near[0]]; p.pop = q['population']; p.lat, p.lon = q['latitude'], q['longitude']
         if key(q['name']) not in key(name) and key(name) not in key(q['name']): p.also = q['name']            # the name most people outside the country use
+        if p.cc == 'AX' and p.also: p.name, p.also = p.also, p.name                                             # Åland speaks Swedish: Mariehamn, not Maarianhamina
 print('UN list: %d with a position, %d without' % (len(un), lost))
 
 # ---- large ports of Natural Earth: good positions, and how important they are
@@ -122,6 +123,10 @@ for n, p in enumerate(ne):
     if n not in used: un.append(p)
 print('towns moved to their harbour: %d, Natural Earth ports without a UN name: %d' % (moved, len(ne) - len(used)))
 
+# ---- towns between a lake and the sea: the harbour on the side of the sea
+HAND = {('SE', 'Stockholm'): (59.3245, 18.0785)}
+for p in un:
+    if (p.cc, p.name) in HAND: p.lat, p.lon = HAND[(p.cc, p.name)]
 # ---- is there water? move everything into it
 allp = un + osm; cells = collections.defaultdict(list)
 for p in allp: cells[(int(math.floor(p.lon + 180)) % 360, min(179, int(math.floor(p.lat + 90))))].append(p)

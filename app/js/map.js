@@ -111,12 +111,18 @@ function makeMap(base, over, E, info) {
   world.on((level, i, j) => {
     if (level === 0) { dirtyOver(); return; } if (level === -2) { emit('offline', 'coast'); return; } const L = level > 0 && PIECES.LEVELS[level]; for (const s of sheets) for (const [id, t] of s.tiles) { if (t.whole) continue; if (L) { const [a, b] = id.split('/').map(Number), S = SIZE / s.k, x = a * S - Math.floor(a * S), x0 = i * L.w / 360, y1 = mercY(-90 + j * L.h), y0 = mercY(Math.min(85.05, -90 + (j + 1) * L.h)); if ((x > x0 + L.w / 360 || x + S < x0) && (x - 1 > x0 + L.w / 360 || x - 1 + S < x0) || b * S > y1 || (b + 1) * S < y0) continue; } t.stale = true; } dirty = true;
   });
-  const SOURCES = { official: (z, x, y) => `https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/${z}/${y}/${x}.png`, marks: (z, x, y) => `https://tiles.openseamap.org/seamark/${z}/${x}/${y}.png` }, RANGE = { official: [4, 18], marks: [9, 18] }, tiles = new Map(), fails = { official: 0, marks: 0 };
+  const SOURCES = { official: (z, x, y) => `https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/${z}/${y}/${x}.png`, marks: (z, x, y) => `https://tiles.openseamap.org/seamark/${z}/${x}/${y}.png` }, RANGE = { official: [4, 18], marks: [9, 18] }, tiles = new Map(), fails = { official: 0, marks: 0 }, tried = new Map(), good = t => t && t.complete && !t.bad && t.naturalWidth;
   function raster(kind) {
     const z = Math.min(RANGE[kind][1], Math.round(Math.log2(V.k * (dpr > 1 ? 1.6 : 1) / 256))); if (z < RANGE[kind][0]) return; const n = 2 ** z, size = V.k / n, ax = w / 2 - V.x * V.k, ay = h / 2 - V.y * V.k;
-    for (let j = Math.max(0, Math.floor(-ay / size)); j < n && j * size + ay < h; j++) for (let i = Math.floor(-ax / size); i * size + ax < w; i++) {
-      const id = kind + z + '/' + ((i % n) + n) % n + '/' + j; let t = tiles.get(id); if (!t) { t = new Image(); t.onload = () => { fails[kind] = 0; dirty = true; }; t.onerror = () => { t.bad = true; if (++fails[kind] === 8) emit('offline', kind); }; t.src = SOURCES[kind](z, ((i % n) + n) % n, j); tiles.set(id, t); if (tiles.size > 700) tiles.delete(tiles.keys().next().value); }
-      if (t.complete && !t.bad && t.naturalWidth) bx.drawImage(t, i * size + ax, j * size + ay, size + 0.5, size + 0.5);
+    for (let j = Math.max(0, Math.floor(-ay / size)); j < n && j * size + ay < h; j++) for (let q = Math.floor(-ax / size); q * size + ax < w; q++) {
+      const i = ((q % n) + n) % n, id = kind + z + '/' + i + '/' + j, x = q * size + ax, y = j * size + ay; let t = tiles.get(id);
+      if (!t) {
+        t = new Image(); t.onload = () => { fails[kind] = 0; tried.delete(id); dirty = true; };
+        t.onerror = () => { t.bad = true; if (++fails[kind] === 8) emit('offline', kind); const k = (tried.get(id) || 0) + 1; tried.set(id, k); if (k < 4) setTimeout(() => { if (tiles.get(id) === t) { tiles.delete(id); dirty = true; } }, 2500 * k); };      // one that did not come is asked for again, three times
+        t.src = SOURCES[kind](z, i, j); tiles.set(id, t); if (tiles.size > 700) tiles.delete(tiles.keys().next().value);
+      }
+      if (good(t)) { bx.drawImage(t, x, y, size + 0.5, size + 0.5); continue; }
+      for (let s = 1; s < 6 && z - s >= RANGE[kind][0]; s++) { const c = tiles.get(kind + (z - s) + '/' + (i >> s) + '/' + (j >> s)), m = 1 << s; if (good(c)) { const b = c.naturalWidth / m; bx.drawImage(c, (i & m - 1) * b, (j & m - 1) * b, b, b, x, y, size + 0.5, size + 0.5); break; } }      // until it comes: a part of a coarser one
     }
   }
 
@@ -152,7 +158,7 @@ function makeMap(base, over, E, info) {
       for (const [lo, hi, a] of [[0.12, 0.4, 0.45], [0.4, 0.8, 0.7], [0.8, 99, 1]]) { ox.globalAlpha = a; ox.lineWidth = 1.4; ox.beginPath(); for (const [x, y, u, v, s] of list) if (s >= lo && s < hi) arrow(x, y, u, v, 8 + Math.min(1.6, s) * 13, 6, 0.42); ox.stroke(); ox.fill(); } ox.globalAlpha = 1;
     }
     if (show.wind) { ox.strokeStyle = ox.fillStyle = '#5A6068'; ox.lineWidth = 1.6; ox.beginPath(); for (const [x, y, u, v, s] of field('wind', z < 5 ? 84 : 120, 0)) if (s > 1) arrow(x, y, u, v, 12 + Math.min(40, s) * 0.95, 9, 0.36); ox.stroke(); ox.fill(); }
-    boxes = ends ? ends.map((p, i) => { const [x, y] = pinAt(p); const tw = 14 + 8.5 * label(i).length; return x + 18 + tw > w && x > w / 2 ? [x - 16 - tw, y - 14, x + 16, y + 14] : [x - 16, y - 14, x + 16 + tw, y + 14]; }) : [];
+    nameSpots(); boxes = ends ? ends.flatMap((p, i) => { const [x, y] = pinAt(p), [u, v, tw] = nameAt[i]; return v === y ? [[Math.min(x - 16, u - 6), y - 14, Math.max(x + 16, u + tw + 6), y + 14]] : [[x - 12, y - 12, x + 12, y + 12], [u - 6, v - 12, u + tw + 6, v + 12]]; }) : [];
     if (respot && routes[sel]) {                                       // numbers and signs keep off the big boat, its wind arrow and the marks for engine and sails, and then stay where they are while it sails on
       const b = helm(routes[sel], time), [x, y] = scr(b.x, b.y), a = (at(routes[sel], time).p[5] + turn(b.x, b.y)) * RAD, size = boatSize(); const block = (...q) => { q.off = true; boxes.push(q); }; block(x - size / 2, y - size / 2, x + size / 2, y + size / 2); for (const [u, v] of [...(routes[sel].trims || []).map(q => [q.x, q.y]), ...routes[sel].power.flatMap(q => [q.from, q.to])]) { const [p, q] = scr(u, v); block(p - 7, q - 7, p + 7, q + 7); }
       for (let d = size * 0.62; d < size * 0.62 + 62; d += 12) block(x + Math.sin(a) * d - 9, y - Math.cos(a) * d - 9, x + Math.sin(a) * d + 9, y - Math.cos(a) * d + 9);
@@ -178,7 +184,7 @@ function makeMap(base, over, E, info) {
 
   /* ----- ports and names ----- */
   // from which zoom a port is shown, by its importance (0 to 15)
-  const FROM = [10.6, 9.9, 8.7, 8.3, 7.7, 7.1, 6.6, 6.1, 5.6, 5.1, 4.6, 4.2, 3.8, 3.4, 3.0, 2.6];
+  const FROM = [10.6, 9.9, 8.7, 8.3, 7.7, 7.1, 6.6, 6.1, 5.6, 5.1, 4.6, 4.2, 3.8, 3.4, 2.6, 0];
   function harbours(z) {
     dots = []; const [N, W] = under(0, 0), S = under(0, h)[0], span = w / V.k * 360, least = FROM.findIndex(f => z >= f); if (least < 0) { if (port) port = null; return; }
     const list = world.inBox(S, W, N, W + span, least).filter(p => p.kind < 3 || p.rank > 6), taken = names; let tell = 0; ox.textBaseline = 'middle'; ox.lineJoin = 'round';
@@ -186,6 +192,7 @@ function makeMap(base, over, E, info) {
       if (dots.length > 420) break; const [x, y] = spot(p.lat, p.lon); if (x < -5 || y < -5 || x > w + 5 || y > h + 5 || ends && ends.some(e => { const [a, b] = pinAt(e); return Math.hypot(a - x, b - y) < 13; })) continue; if (dots.some(d => Math.abs(d.x - x) < 7 && Math.abs(d.y - y) < 7)) continue; const d = { x, y, p }; dots.push(d);
       const town = p.kind === 0 || p.kind === 3, r = town ? 2.4 + Math.min(1.6, p.rank * 0.14) : 2.6; ox.beginPath(); ox.arc(x, y, r + 1.4, 0, 7); ox.fillStyle = 'rgba(255,255,255,.9)'; ox.fill(); ox.beginPath(); ox.arc(x, y, r, 0, 7); if (town) { ox.fillStyle = INK; ox.fill(); } else { ox.strokeStyle = '#0B5570'; ox.lineWidth = 1.6; ox.stroke(); }
     }
+    for (const d of dots) boxes.push([d.x - 4, d.y - 4, d.x + 4, d.y + 4]);                    // names do not cover other ports
     for (const d of dots) {
       const p = d.p, town = p.kind === 0 || p.kind === 3; if (p !== port && (tell > 90 || show.official || taken.includes(p.name) || !town && z < FROM[p.rank] + 0.9)) continue; const text = p.name.length > 34 ? p.name.slice(0, 32) + '…' : p.name; ox.font = `${town ? p.rank > 7 ? 700 : 600 : 500} ${town ? p.rank > 9 ? 13.5 : 12.5 : 12}px ${FONT}`; const tw = ox.measureText(text).width;
       const free = [[7, 0], [-7 - tw, 0], [-tw / 2, -13], [-tw / 2, 13]].map(([a, b]) => [d.x + a, d.y + b]).find(([a, b]) => a > 2 && a + tw < w - 2 && !boxes.some(u => u[0] < a + tw + 2 && u[2] > a - 2 && u[1] < b + 7 && u[3] > b - 7) && !covered.some(u => u[0] < a + tw && u[2] > a && u[1] < b + 7 && u[3] > b - 7)) || (p === port ? [d.x + 7, d.y] : null); if (!free) continue;
@@ -301,15 +308,26 @@ function makeMap(base, over, E, info) {
   const boatSize = () => Math.min(80, 56 + metre() * 700);
   function boat(r, i) {
     const b = helm(r, time), [x, y] = scr(b.x, b.y), main = i === sel, north = turn(b.x, b.y); if (!main && (time < r.log[0][0] - 1e-6 || time >= r.arrive || b.side === 4)) return; if (!main) { BOATS.above(ox, x, y, { heading: b.heading + north, twa: b.twa, side: b.side, size: 30, color: r.color, deck: r.color }); return; }
-    const p = at(r, time).p, size = boatSize(); if (show.wind && b.side !== 4) { const [tx, ty] = BOATS.wind(ox, x, y, p[5] + north, size * 0.62, size * 0.62 + 46, '#1F2933'); label2(Math.round(p[4]) + ' kn', tx, ty); }
+    const p = at(r, time).p, size = boatSize(); if (show.wind && b.side !== 4) { const [tx, ty] = BOATS.wind(ox, x, y, p[5] + north, size * 0.62, size * 0.62 + 46, '#1F2933'), l = Math.hypot(tx - x, ty - y) || 1, mx = x + (tx - x) * 0.74, my = y + (ty - y) * 0.74, ax = (ty - y) / l * 24, ay = (x - tx) / l * 24, free = ([u, v]) => !boxes.some(z => !z.off && u > z[0] - 18 && u < z[2] + 18 && v > z[1] - 8 && v < z[3] + 8), spots = [[tx, ty], [mx + ax, my + ay], [mx - ax, my - ay]]; label2(Math.round(p[4]) + ' kn', ...(spots.find(free) || spots[0])); }      // beside the arrow where a name is in the way
     BOATS.above(ox, x, y, { heading: b.heading + north, twa: b.twa, side: b.side, reef: b.reef, half: b.half, size, color: r.color, deck: '#fff' });
   }
   function label2(t, x, y) { ox.font = '700 13px "Schibsted Grotesk", sans-serif'; ox.textAlign = 'center'; ox.textBaseline = 'middle'; ox.lineJoin = 'round'; ox.strokeStyle = '#fff'; ox.lineWidth = 4; ox.strokeText(t, x, y); ox.fillStyle = '#1F2933'; ox.fillText(t, x, y); }
+  // where the names of the start and the finish go: right of the mark, or where the edge of the map, the other mark and the other name leave room
+  let nameAt = []; function nameSpots() {
+    nameAt = []; if (!ends) return; ox.font = '700 13px "Schibsted Grotesk", sans-serif'; const marks = ends.map(pinAt);
+    ends.forEach((p, i) => {
+      const [x, y] = marks[i], tw = ox.measureText(label(i)).width, R = x + 14, L = x - 14 - tw, spots = [[R, y], [L, y], [R, y - 22], [R, y + 22], [L, y - 22], [L, y + 22]], [a, b] = marks[1 - i], o = nameAt[0];
+      const free = ([u, v]) => u > 6 && u + tw < w - 6 && !(a > u - 14 && a < u + tw + 14 && Math.abs(b - v) < 19) && !(i && o && u - 6 < o[0] + o[2] + 6 && u + tw + 6 > o[0] - 6 && Math.abs(v - o[1]) < 21), ways = [];
+      // the chosen route near this end, every few pixels: a name beside it reads better than one under it
+      if (routes[sel]) { const n = lift(); let last = null; for (const [X, Y] of routes[sel].path) { const q = put(X + n, Y); if (last && Math.min(Math.hypot(q[0] - x, q[1] - y), Math.hypot(last[0] - x, last[1] - y)) < tw + 60) { const m = Math.min(60, Math.ceil(Math.hypot(q[0] - last[0], q[1] - last[1]) / 6)); for (let k = 0; k <= m; k++) ways.push([last[0] + (q[0] - last[0]) * k / m, last[1] + (q[1] - last[1]) * k / m]); } last = q; } }
+      const cost = ([u, v], k) => k * 0.6 + ways.filter(q => q[0] > u - 7 && q[0] < u + tw + 7 && Math.abs(q[1] - v) < 13).length, s = spots.map((q, k) => [q, free(q) ? cost(q, k) : 1e9]).reduce((a, b) => b[1] < a[1] ? b : a); nameAt.push([...(s[1] < 1e9 ? s[0] : spots[R + tw > w - 6 && x > w / 2 ? 1 : 0]), tw]);
+    });
+  }
   function pin(p, i) {
     const [x, y] = pinAt(p); ox.beginPath(); ox.arc(x, y, 8, 0, 7); ox.fillStyle = '#fff'; ox.fill(); ox.lineWidth = 2.5; ox.strokeStyle = INK; ox.stroke();
     ox.beginPath(); ox.arc(x, y, 3, 0, 7); ox.fillStyle = INK; ox.fill();
     const t = label(i); ox.font = '700 13px "Schibsted Grotesk", sans-serif'; ox.textAlign = 'left'; ox.textBaseline = 'middle';
-    const tw = ox.measureText(t).width, tx = x + 18 + tw > w - 4 && x > w / 2 ? x - 14 - tw : x + 14; ox.fillStyle = '#fff'; ox.fillRect(tx - 4, y - 10, tw + 8, 20); ox.strokeStyle = INK; ox.lineWidth = 1; ox.strokeRect(tx - 4, y - 10, tw + 8, 20); ox.fillStyle = INK; ox.fillText(t, tx, y + 0.5);
+    const [tx, ty, tw] = nameAt[i]; ox.fillStyle = '#fff'; ox.fillRect(tx - 4, ty - 10, tw + 8, 20); ox.strokeStyle = INK; ox.lineWidth = 1; ox.strokeRect(tx - 4, ty - 10, tw + 8, 20); ox.fillStyle = INK; ox.fillText(t, tx, ty + 0.5);
   }
 
   /* ----- view ----- */
