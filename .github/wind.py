@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wind, gusts and waves for the whole world, from the open data of ECMWF (CC BY 4.0), cut into pieces for the web page.
+"""Wind, gusts, waves and sea currents for the whole world, from the open data of ECMWF (CC BY 4.0), cut into pieces for the web page.
 
   wind.py find                       prints the newest complete run, for example 2026122800
   wind.py cut <run> <folder> <index.bin of the coast>
@@ -9,13 +9,14 @@ What comes out, in <folder>:
   all.bin         the whole world, a point every 3 degrees, every 6 hours, wind only: for the arrows on the map
   f/{i}_{j}.bin   pieces of 10 x 10 degrees with a point every 0.25 degree, where there is coast
   s/{i}_{j}.bin   the same with a point every 0.5 degree, wherever there is sea
-A piece: wind to the east, wind to the north, gusts, waves (one byte each), for every hour, row by row from the south-west, edges included. Each number is the
-difference from what the neighbours to the west and south lead one to expect. Then gzip. i counts from 180 degrees west, j from the south pole."""
+A piece: wind to the east, wind to the north, gusts, waves (one byte each), for every hour; then the current to the east and to the north, once a day. Row by row from
+the south-west, edges included. Each number is the difference from what the neighbours to the west and south lead one to expect. Then gzip. i counts from 180 degrees
+west, j from the south pole. The currents are those of the ocean, without the tide."""
 import concurrent.futures as cf, datetime as dt, gzip, json, os, sys, time, urllib.request
 import numpy as np
 
 SERVERS = os.environ.get('ECMWF', 'https://storage.googleapis.com/ecmwf-open-data https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com https://data.ecmwf.int/forecasts').split()
-LAST, WIND, WAVE = 240, 0.3, 0.1                                    # hours; metres per second and metres for each step of a byte
+LAST, WIND, WAVE, STREAM = 240, 0.3, 0.1, 0.02                      # hours; metres per second, metres, metres per second for each step of a byte
 AGENT = {'User-Agent': 'SailRoutePlanner/1.2 (https://github.com/%s)' % os.environ.get('GITHUB_REPOSITORY', '')}
 
 def get(path, span=None):
@@ -78,10 +79,11 @@ def spread(v):
         new = bad & (n > 0); v = np.where(new, s / np.maximum(n, 1), v); bad = bad & ~new
     return v
 
-def pack(a):
-    """a: [..., rows, columns] of whole numbers. The difference from west + south - south-west, then gzip."""
+def steps_of(a):
+    """a: [..., rows, columns] of whole numbers. The difference from west + south - south-west."""
     a = a.astype(np.int16); d = a.copy(); d[..., 1:, 1:] = a[..., 1:, 1:] - a[..., 1:, :-1] - a[..., :-1, 1:] + a[..., :-1, :-1]; d[..., 0, 1:] = a[..., 0, 1:] - a[..., 0, :-1]; d[..., 1:, 0] = a[..., 1:, 0] - a[..., :-1, 0]
-    return gzip.compress((d & 255).astype(np.uint8).tobytes(), 9, mtime=0)
+    return (d & 255).astype(np.uint8).tobytes()
+pack = lambda *parts: gzip.compress(b''.join(steps_of(a) for a in parts), 9, mtime=0)
 
 def cut(run, out, coast):
     t0 = dt.datetime.strptime(run, '%Y%m%d%H').replace(tzinfo=dt.timezone.utc); age = (dt.datetime.now(dt.timezone.utc) - t0).total_seconds() / 3600
@@ -91,22 +93,24 @@ def cut(run, out, coast):
         return job, {r['param']: (int(r['_offset']), int(r['_length'])) for r in rows if r.get('levtype', 'sfc') == 'sfc' and r.get('type') in (None, 'fc', 'an')}
     clock = time.time(); loaded = 0
     with cf.ThreadPoolExecutor(8) as pool: tables = dict(pool.map(index, [(s, k) for s in steps for k in ('oper', 'wave')]))
-    gusts = next((p for p in ('10fg', '10fg3', 'max_10fg3', 'i10fg', 'fg10', 'gust') if all(p in tables[s, 'oper'] for s in steps if s)), None)
-    jobs = [(s, 'oper', p) for s in steps for p in ('10u', '10v') + ((gusts,) if gusts else ()) if p in tables[s, 'oper']] + [(s, 'wave', 'swh') for s in steps if 'swh' in tables[s, 'wave']]
+    daily = [s for s in steps if s % 24 == 0 or s == steps[0]]; daily = [s for s in daily if all(p in tables[s, 'oper'] for p in ('sve', 'svn'))]; missing = [s for s in steps if s and '10fg' not in tables[s, 'oper']]
+    jobs = [(s, 'oper', p) for s in steps for p in ('10u', '10v', '10fg') if p in tables[s, 'oper']] + [(s, 'oper', p) for s in daily for p in ('sve', 'svn')] + [(s, 'wave', 'swh') for s in steps if 'swh' in tables[s, 'wave']]
     def load(job):
         s, stream, p = job; b = get(name(run, s, stream, 'grib2'), tables[s, stream][p]); return s, p, len(b), decode(b)
-    U = np.zeros((len(steps), 721, 1440), np.int8); V = U.copy(); G = np.zeros(U.shape, np.uint8); H = G.copy()
+    U = np.zeros((len(steps), 721, 1440), np.int8); V = U.copy(); G = np.zeros(U.shape, np.uint8); H = G.copy(); A = np.zeros((len(daily), 721, 1440), np.int8); B = A.copy()
     with cf.ThreadPoolExecutor(8) as pool:
         for s, p, n, v in pool.map(load, jobs):
             loaded += n; k = steps.index(s)
             if p == '10u': U[k] = np.clip(np.rint(v / WIND), -127, 127)
             elif p == '10v': V[k] = np.clip(np.rint(v / WIND), -127, 127)
             elif p == 'swh': H[k] = np.clip(np.rint(spread(v) / WAVE), 0, 255); got['swh'] = got.get('swh', 0) + 1
-            else: G[k] = np.clip(np.rint(v / WIND), 0, 255); got['gust'] = got.get('gust', 0) + 1
-    if gusts and steps[0] == 0 and '10fg' not in str(tables[0, 'oper'].get(gusts)) and not G[0].any(): G[0] = G[1]      # no gusts at the hour the run begins
+            elif p in ('sve', 'svn'): (A if p == 'sve' else B)[daily.index(s)] = np.clip(np.rint(np.where(v < -9000, 0, v) / STREAM), -127, 127)
+            else: G[k] = np.clip(np.rint(np.maximum(v, 0) / WIND), 0, 255); got[s] = 1
+    for k, s in enumerate(steps):                                                          # hours without gusts in the data: a usual share above the wind
+        if s not in got: G[k] = np.clip(np.hypot(U[k].astype(np.float32), V[k]) * 1.35, 0, 255)
     if got.get('swh', 0) < len(steps): raise SystemExit('Waves are missing for some hours.')
-    clock2 = time.time(); kind = gzip.decompress(open(coast, 'rb').read()); piece = lambda i, j: kind[(j * 36 + i) >> 2] >> ((j * 36 + i) & 3) * 2 & 3; fields = [U, V] + ([G] if gusts else []) + [H]; F = np.stack([f.view(np.uint8) if f.dtype == np.int8 else f for f in fields]); size = {'f': 0, 's': 0}; count = {'f': 0, 's': 0}
-    signed = [True, True] + [False] * (len(fields) - 2); F = np.concatenate([F, F[..., :1]], axis=3)                          # 180 degrees east again, to close the circle
+    clock2 = time.time(); kind = gzip.decompress(open(coast, 'rb').read()); piece = lambda i, j: kind[(j * 36 + i) >> 2] >> ((j * 36 + i) & 3) * 2 & 3; F = np.stack([U.view(np.uint8), V.view(np.uint8), G, H]); size = {'f': 0, 's': 0}; count = {'f': 0, 's': 0}
+    C = np.stack([A, B]); F, C = (np.concatenate([f, f[..., :1]], axis=3) for f in (F, C))                            # 180 degrees east again, to close the circle
     os.makedirs(out + '/f', exist_ok=True); os.makedirs(out + '/s', exist_ok=True); todo = []
     for j in range(1, 17):
         for i in range(36):
@@ -115,15 +119,13 @@ def cut(run, out, coast):
             if k == 2: todo.append(('f', i, j, 1))
             todo.append(('s', i, j, 2))
     def write(z):
-        d, i, j, every = z; a = F[:, :, j * 40:j * 40 + 41:every, i * 40:i * 40 + 41:every].astype(np.int16)
-        for q, s in enumerate(signed):
-            if s: a[q][a[q] > 127] -= 256
-        b = pack(a); open('%s/%s/%d_%d.bin' % (out, d, i, j), 'wb').write(b); return d, len(b)
+        d, i, j, every = z; box = (..., slice(j * 40, j * 40 + 41, every), slice(i * 40, i * 40 + 41, every)); b = pack(F[box], C[box]); open('%s/%s/%d_%d.bin' % (out, d, i, j), 'wb').write(b); return d, len(b)
     with cf.ThreadPoolExecutor(os.cpu_count()) as pool:
         for d, n in pool.map(write, todo): size[d] += n; count[d] += 1
-    six = [k for k, s in enumerate(steps) if s % 6 == 0]; b = pack(np.stack([U[six][:, ::12, ::12], V[six][:, ::12, ::12]])); open(out + '/all.bin', 'wb').write(b)
-    json.dump({'run': run, 'start': t0.isoformat().replace('+00:00', 'Z'), 'hours': steps, 'six': [steps[k] for k in six], 'gust': bool(gusts), 'wind': WIND, 'wave': WAVE, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')}, open(out + '/index.json', 'w'))
-    say = 'Run %s, hours %d to %d, %d fields, %.0f MB in %.0f s. Gusts: %s. Pieces with coast %d, %.1f MB, all with sea %d, %.1f MB, whole world %.0f kB, cut in %.0f s. Strongest wind %.0f m/s, highest waves %.1f m' % (run, steps[0], steps[-1], len(jobs), loaded / 1e6, clock2 - clock, gusts or 'not in the data, only ' + ' '.join(sorted(tables[steps[3], 'oper'])) + ' and ' + ' '.join(sorted(tables[steps[3], 'wave'])), count['f'], size['f'] / 1e6, count['s'], size['s'] / 1e6, len(b) / 1e3, time.time() - clock2, np.hypot(U.astype(float).max(), V.astype(float).max()) * WIND, H.max() * WAVE)
+    six = [k for k, s in enumerate(steps) if s % 6 == 0]; b = pack(np.stack([U[six][:, ::12, ::12], V[six][:, ::12, ::12]]), np.stack([A[:, ::12, ::12], B[:, ::12, ::12]])); open(out + '/all.bin', 'wb').write(b)
+    json.dump({'run': run, 'start': t0.isoformat().replace('+00:00', 'Z'), 'hours': steps, 'six': [steps[k] for k in six], 'daily': daily, 'noGust': missing, 'wind': WIND, 'wave': WAVE, 'stream': STREAM, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')}, open(out + '/index.json', 'w'))
+    say = 'Run %s, hours %d to %d, %d fields, %.0f MB in %.0f s. Hours without gusts: %s. Currents for %d days, strongest %.1f m/s. Pieces with coast %d, %.1f MB, all with sea %d, %.1f MB, whole world %.0f kB, cut in %.0f s. Strongest wind %.0f m/s, gusts %.0f m/s, highest waves %.1f m' % (
+        run, steps[0], steps[-1], len(jobs), loaded / 1e6, clock2 - clock, ' '.join(map(str, missing)) or 'none', len(daily), np.hypot(A.astype(np.float32), B).max() * STREAM if daily else 0, count['f'], size['f'] / 1e6, count['s'], size['s'] / 1e6, len(b) / 1e3, time.time() - clock2, max(np.hypot(U[k].astype(np.float32), V[k]).max() for k in range(len(steps))) * WIND, G.max() * WIND, H.max() * WAVE)
     print(('::notice title=Wind for the world::' if os.environ.get('GITHUB_ACTIONS') else '') + say)
 
 if __name__ == '__main__':
