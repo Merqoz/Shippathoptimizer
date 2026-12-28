@@ -87,7 +87,7 @@ pack = lambda *parts: gzip.compress(b''.join(steps_of(a) for a in parts), 9, mti
 
 def cut(run, out, coast):
     t0 = dt.datetime.strptime(run, '%Y%m%d%H').replace(tzinfo=dt.timezone.utc); age = (dt.datetime.now(dt.timezone.utc) - t0).total_seconds() / 3600
-    first = 0 if os.environ.get('ALL') else max(0, int(age // 3 * 3) - 3); steps = [s for s in list(range(0, first + 72, 3)) + list(range((first + 72) // 6 * 6, LAST + 1, 6)) if s >= first]; got = {}
+    first = 0 if os.environ.get('ALL') else max(0, int(age // 3 * 3) - 3); steps = [s for s in range(0, LAST + 1, 3) if s >= first and (s < first + 72 or s % 6 == 0)]; got = {}
     def index(job):
         step, stream = job; rows = [json.loads(l) for l in get(name(run, step, stream, 'index')).decode().splitlines() if l.strip()]
         return job, {r['param']: (int(r['_offset']), int(r['_length'])) for r in rows if r.get('levtype', 'sfc') == 'sfc' and r.get('type') in (None, 'fc', 'an')}

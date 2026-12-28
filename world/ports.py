@@ -57,14 +57,14 @@ xyz = lambda la, lo: np.stack([np.cos(np.radians(la)) * np.cos(np.radians(lo)), 
 # ---- towns of the world: size and time zone
 city = list(json.load(open(CITIES)).values()); cla = np.array([c['latitude'] for c in city]); clo = np.array([c['longitude'] for c in city]); tree = cKDTree(xyz(cla, clo)); byname = collections.defaultdict(list)
 for q, c in enumerate(city):
-    for n in {key(c['name'])} | {key(a) for a in c['alternatenames'][:40] if a}: byname[n].append(q)
+    for n in {key(c['name'])} | {key(a) for a in c['alternatenames'] if a and len(a) < 40}: byname[n].append(q)
 
 # ---- places with a port in the UN list
 def coord(s):
     m = re.match(r'^(\d\d)(\d\d)([NS])\s*(\d\d\d)(\d\d)([EW])$', s.strip()); return m and ((int(m[1]) + int(m[2]) / 60) * (1 if m[3] == 'N' else -1), (int(m[4]) + int(m[5]) / 60) * (1 if m[6] == 'E' else -1))
-un = []; lost = 0
+un = []; lost = 0; EXTRA = {'IT': ['Venezia']}                                # ports that the list only has as an airport or a railway station
 for r in csv.DictReader(open(LOCODE, encoding='utf-8')):
-    if '1' not in r['Function'] or r['Status'] in ('XX', 'RQ', 'RR', 'UR'): continue
+    if ('1' not in r['Function'] and r['Name'] not in EXTRA.get(r['Country'], [])) or r['Status'] in ('XX', 'RQ', 'RR', 'UR'): continue
     name = re.sub(r'\s*\(.*?\)', '', r['Name']).split('/')[0].strip(); c = coord(r['Coordinates']); cand = [q for q in byname.get(key(name), []) if city[q]['countrycode'] == r['Country']]
     if not c:
         if not cand: lost += 1; continue
@@ -88,7 +88,7 @@ osm = []; skipped = collections.Counter()
 for l in gzip.open(HARB, 'rt', encoding='utf-8'):
     r = l.rstrip('\n').split('|')
     if len(r) != 12: continue
-    _, _, la, lo, name, en, leisure, sea, harbour, land, ind, cat = r; name = re.sub(r'\s+', ' ', name).strip()
+    _, _, la, lo, name, en, leisure, sea, harbour, land, ind, cat = r; name = re.sub(r'\s+', ' ', name.strip('"').replace('""', '"')).strip(); en = en.strip('"')
     if leisure != 'marina' and sea != 'harbour' and not harbour and land != 'harbour' and ind != 'port': skipped['not a harbour'] += 1; continue
     if leisure == 'slipway' or harbour == 'no': continue
     latin = all(ord(ch) < 0x250 or 0x1e00 <= ord(ch) < 0x1f00 or not ch.isalpha() for ch in name)
@@ -102,6 +102,10 @@ for l in gzip.open(HARB, 'rt', encoding='utf-8'):
     if key(name) in ('marina', 'harbour', 'harbor', 'port', 'havn', 'hamn', 'hafen', 'puerto', 'porto', 'dock', 'docks', 'pier', 'jetty', 'liman', 'marina privada', 'private marina', 'boat dock', 'private dock', 'boathouse', 'boat house', 'steg', 'steiger', 'jachthaven', 'yachthafen', 'smabathavn', 'gjestehavn', 'gasthamn', 'port de plaisance', 'puerto deportivo', 'bathavn', 'batforening'): skipped['only says marina'] += 1; continue
     osm.append(Place(name, float(la), float(lo), 2 if leisure == 'marina' or 'marina' in cat else 1, src='osm'))
 print('OpenStreetMap: %d' % len(osm), dict(skipped))
+
+# positions that cannot be right: no town of that country anywhere near
+near = lambda p, km: {city[n]['countrycode'] for n in tree.query_ball_point(xyz(p.lat, p.lon), km / 6371.0)}
+wrong = [p for p in un if p.cc not in near(p, 60) and p.cc not in near(p, 250) and near(p, 250)]; un = [p for p in un if p not in set(wrong)]; print('wrong country, left out: %d, for example %s' % (len(wrong), [(p.name, p.cc) for p in wrong[:8]]))
 
 # ---- a town gets the position of its harbour, where one with its name lies near
 ot = cKDTree(xyz(np.array([p.lat for p in osm]), np.array([p.lon for p in osm]))); nt = cKDTree(xyz(np.array([p.lat for p in ne]), np.array([p.lon for p in ne]))); R = 6371.0; moved = 0; used = set()
@@ -135,7 +139,7 @@ keep = [p for p in allp if p.off is not None and p.off < (2.0 if p.src == 'osm' 
 # towns with a port up a river, which the coast does not show: they stay in the list, as kind 3, if the sea is not too far away
 kt = cKDTree(xyz(np.array([p.lat for p in keep]), np.array([p.lon for p in keep]))); inside = set(map(id, keep)); up = []
 for p in un:
-    if id(p) not in inside and (p.pop > 60000 or p.ne is not None) and kt.query(xyz(p.lat, p.lon))[0] * R < 130: p.kind = 3; p.off = 99; up.append(p)
+    if id(p) not in inside and (p.pop > 30000 or p.ne is not None) and kt.query(xyz(p.lat, p.lon))[0] * R < 130: p.kind = 3; p.off = 99; up.append(p)
 keep += up; print('up a river: %d' % len(up))
 
 # ---- countries: the borders of Natural Earth, as long as a town near by is in the same country in the list of GeoNames. If not, the nearest town decides
@@ -148,11 +152,15 @@ for p in keep:
 # ---- home harbours: exact positions, always first
 home = [Place(n, la, lo, 0, 'NO', src='home') for n, la, lo in json.load(open(HOME))]
 for h in home: h.off = 0; h.pop = max([p.pop for p in keep if key(p.name) == key(h.name) and KM(p, h) < 8] or [0]); h.ne = min([p.ne for p in keep if p.ne is not None and key(p.name) == key(h.name) and KM(p, h) < 8] or [99]); h.ne = None if h.ne == 99 else h.ne
+# ---- the port of a capital that lies a little inland
+for p in keep:
+    if p.name == 'Piraeus' and p.kind == 0: p.also = 'Athens'
 # ---- one of each
 order = {'home': 0, 'ne': 1, 'un': 1, 'osm': 2}; keep = sorted(home + keep, key=lambda p: (order[p.src], -(p.pop or 0))); seen = collections.defaultdict(list); out = []
 for p in keep:
     k = key(p.name)
-    if any(KM(p, q) < (8 if p.src != 'osm' else 1.5) for q in seen[k]): continue
+    if any(KM(p, q) < (8 if p.src != 'osm' else 1.5) for q in seen[k] + (seen[key(p.also)] if p.also else [])): continue
+    if p.also: seen[key(p.also)].append(p)                                       # Kérkira and Corfu are one town
     # the same marina under a slightly longer name, close by
     seen[k].append(p); out.append(p)
 print('places: %d (towns %d, harbours %d, marinas %d)' % (len(out), sum(p.kind == 0 for p in out), sum(p.kind == 1 for p in out), sum(p.kind == 2 for p in out)))

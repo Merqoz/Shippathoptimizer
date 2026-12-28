@@ -8,7 +8,7 @@ const STRAITS = {
 };
 const index = zlib.gunzipSync(fs.readFileSync(COAST + '/index.bin')), get = (level, list) => list.map(([i, j, turn]) => { const kind = LAND.kind(index, level, i, j); return { level, i, j, turn, kind, piece: kind === 2 ? LAND.decode(zlib.gunzipSync(fs.readFileSync(`${COAST}/${level}/${i}_${j}.bin`))) : null }; });
 const out = {}; for (const [name, ends] of Object.entries(STRAITS)) {
-  const f = LAND.frame(ends, null, 6e6), c = LAND.chart(f, get(2, LAND.pieces(2, ...LAND.box(f))), [], null), line = LAND.middle(f, c.depth, ends.map(p => f.plane.toXY(...p))); if (!line) { console.log(name, 'closed'); continue; }
+  const f = LAND.frame(ends, null, 6e6), c = LAND.chart(f, get(2, LAND.pieces(2, ...LAND.box(f))), null), line = LAND.middle(f, c.depth, ends.map(p => f.plane.toXY(...p))); if (!line) { console.log(name, 'closed'); continue; }
   out[name] = line.points.map(([x, y]) => f.plane.toLL(x, y).map(v => +v.toFixed(5))); console.log(name.padEnd(18), 'squares of', f.cell, 'm,', line.points.length, 'points,', (line.metres / 1852).toFixed(0), 'nm, narrowest', Math.round(line.narrow * 2), 'm');
 }
 fs.writeFileSync(OUT, JSON.stringify(out));
