@@ -123,7 +123,7 @@ def cut(run, out, coast):
         for d, n in pool.map(write, todo): size[d] += n; count[d] += 1
     six = [k for k, s in enumerate(steps) if s % 6 == 0]; b = pack(np.stack([U[six][:, ::12, ::12], V[six][:, ::12, ::12]])); open(out + '/all.bin', 'wb').write(b)
     json.dump({'run': run, 'start': t0.isoformat().replace('+00:00', 'Z'), 'hours': steps, 'six': [steps[k] for k in six], 'gust': bool(gusts), 'wind': WIND, 'wave': WAVE, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')}, open(out + '/index.json', 'w'))
-    say = 'Run %s, hours %d to %d, %d fields, %.0f MB in %.0f s. Gusts: %s. Pieces with coast %d, %.1f MB, all with sea %d, %.1f MB, whole world %.0f kB, cut in %.0f s. Strongest wind %.0f m/s, highest waves %.1f m' % (run, steps[0], steps[-1], len(jobs), loaded / 1e6, clock2 - clock, gusts or 'not in the data', count['f'], size['f'] / 1e6, count['s'], size['s'] / 1e6, len(b) / 1e3, time.time() - clock2, np.hypot(U.astype(float).max(), V.astype(float).max()) * WIND, H.max() * WAVE)
+    say = 'Run %s, hours %d to %d, %d fields, %.0f MB in %.0f s. Gusts: %s. Pieces with coast %d, %.1f MB, all with sea %d, %.1f MB, whole world %.0f kB, cut in %.0f s. Strongest wind %.0f m/s, highest waves %.1f m' % (run, steps[0], steps[-1], len(jobs), loaded / 1e6, clock2 - clock, gusts or 'not in the data, only ' + ' '.join(sorted(tables[steps[3], 'oper'])) + ' and ' + ' '.join(sorted(tables[steps[3], 'wave'])), count['f'], size['f'] / 1e6, count['s'], size['s'] / 1e6, len(b) / 1e3, time.time() - clock2, np.hypot(U.astype(float).max(), V.astype(float).max()) * WIND, H.max() * WAVE)
     print(('::notice title=Wind for the world::' if os.environ.get('GITHUB_ACTIONS') else '') + say)
 
 if __name__ == '__main__':
