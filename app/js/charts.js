@@ -14,7 +14,7 @@ const CHARTS = (function () {
     x.clearRect(0, 0, w, h); for (const [a, b] of d.dark || []) { const u = Math.max(a, d.starts[0]), z = Math.min(b, d.starts[0] + 24); if (z > u) { x.fillStyle = '#E6EAF3'; x.fillRect(X(u), T - 10, X(z) - X(u), h - T - B + 10); } }
     const v = d.results.filter(Boolean).flatMap(r => r.sure ? [r.hours, r.sure.low, r.sure.allow] : [r.hours]); let lo = 0, hi = 1;
     if (v.length) { const a = Math.min(...v), b = Math.max(...v); lo = Math.max(0, Math.floor((a - 0.25 - 0.34 * (b - a)) * 2) / 2); hi = Math.ceil((b + 0.15) * 2) / 2; }      // room for the word "Best" below the lowest dot
-    if (hi - lo < 1) hi = lo + 1; const Y = q => T + (hi - q) / (hi - lo) * (h - T - B), step = hi - lo > 5 ? 2 : hi - lo > 1.6 ? 1 : 0.5;
+    if (hi - lo < 1) hi = lo + 1; const Y = q => T + (hi - q) / (hi - lo) * (h - T - B), step = hi - lo > 60 ? 20 : hi - lo > 26 ? 10 : hi - lo > 12 ? 5 : hi - lo > 5 ? 2 : hi - lo > 1.6 ? 1 : 0.5;
     if (v.length) for (let q = Math.ceil(lo / step) * step; q <= hi + 1e-9; q += step) { x.fillStyle = LINE; x.fillRect(L, Math.round(Y(q)), w - L - R, 1); text(x, q % 1 ? '' : q + ' h', L - 6, Y(q), { a: 'right' }); }
     for (let t = Math.ceil(d.starts[0]); t <= d.starts[0] + 24; t++) { const hr = +d.hhmm(t).slice(0, 2); if (hr % 6 === 0) { x.fillStyle = '#9AA1A8'; x.fillRect(X(t), h - B, 1, 4); text(x, d.hhmm(t), X(t), h - 9, { a: X(t) > w - 30 ? 'right' : X(t) < L + 12 ? 'left' : 'center' }); } }
     x.fillStyle = '#9AA1A8'; x.fillRect(L, h - B, w - L - R, 1);
@@ -42,10 +42,11 @@ const CHARTS = (function () {
   }
   // the scale: black and white hours, like the border of a sea chart
   function scale(x, d, { X, per, parts }, y) {
-    const every = per > 62 ? 1 : per > 31 ? 2 : per > 20 ? 3 : 6;
+    // the longer the trip, the fewer hours are named; on trips of many days only the days
+    const every = per > 62 ? 1 : per > 31 ? 2 : per > 20 ? 3 : per > 6.6 ? 6 : per > 3.6 ? 12 : 24, days = Math.max(1, Math.ceil(46 / (per * 24))), bar = per > 2.2 ? 1 : per > 0.5 ? 6 : 24;
     for (const [a, b, p, q, stay] of parts) {
       x.fillStyle = '#fff'; x.fillRect(p, y, q - p, 9); if (stay) { text(x, d.day(b), (p + q) / 2, y + 20, { a: 'center', w: 700, c: '#000' }); continue; }
-      for (let t = Math.floor(a); t < b; t++) { const u = Math.max(p, X(Math.max(a, t))), v = Math.min(q, X(Math.min(b, t + 1))), hr = +d.hhmm(t).slice(0, 2); if (hr % 2 === 0) { x.fillStyle = '#000'; x.fillRect(u, y, v - u, 9); } if (t >= a && hr % every === 0 && !(stay || parts.some(z => z[4] && X(t) > z[2] - 24 && X(t) < z[3] + 24))) text(x, hr === 0 ? d.day(t) : d.hhmm(t), X(t), y + 20, { a: 'center', w: hr === 0 ? 700 : 500, c: hr === 0 ? '#000' : GREY }); }
+      for (let t = Math.floor(a); t < b; t++) { const u = Math.max(p, X(Math.max(a, t))), v = Math.min(q, X(Math.min(b, t + 1))), hr = +d.hhmm(t).slice(0, 2); if ((bar < 24 ? hr / bar | 0 : Math.round((t - hr) / 24)) % 2 === 0) { x.fillStyle = '#000'; x.fillRect(u, y, v - u + 0.3, 9); } if (t >= a && hr % every === 0 && (every < 24 || Math.round((t - hr) / 24) % days === 0) && X(t) < q - 4 && !(stay || parts.some(z => z[4] && X(t) > z[2] - 24 && X(t) < z[3] + 24))) text(x, hr === 0 ? d.day(t) : d.hhmm(t), X(t), y + 20, { a: 'center', w: hr === 0 ? 700 : 500, c: hr === 0 ? '#000' : GREY }); }
     }
     x.lineWidth = 1; x.strokeStyle = '#000'; for (const [, , p, q] of parts) x.strokeRect(Math.round(p) + 0.5, y + 0.5, Math.round(q - p) - 1, 8);
   }

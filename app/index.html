@@ -4,23 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sail Route Planner</title>
-<meta name="description" content="Plans sailing trips between Bergen and Haugesund with wind, current, depths and your own polar. Planning aid, not for navigation.">
+<meta name="description" content="Plans sailing trips between any two harbours in the world with wind, waves, current and your own polar. Planning aid, not for navigation.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="first">
 <aside id="plan" aria-label="Trip and routes">
   <section id="trip">
-    <label class="place"><span>From</span><select id="from"></select></label>
+    <div class="place"><label for="from">From</label><input id="from" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fromList" autocomplete="off" spellcheck="false" enterkeyhint="go"><span class="land"></span><ul id="fromList" role="listbox" aria-label="Ports to start from" hidden></ul></div>
     <button id="swap" type="button" title="Swap start and finish" aria-label="Swap start and finish"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6 3v13M6 16l-3-3.4M6 16l3-3.4M14 17V4M14 4l-3 3.4M14 4l3 3.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
-    <label class="place"><span>To</span><select id="to"></select></label>
-    <p>You can also drag either end on the chart.</p>
+    <div class="place"><label for="to">To</label><input id="to" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="toList" autocomplete="off" spellcheck="false" enterkeyhint="go"><span class="land"></span><ul id="toList" role="listbox" aria-label="Ports to sail to" hidden></ul></div>
+    <p>Type the name of any port, or click anywhere on the map.</p>
   </section>
 
   <section id="when">
+    <div id="firstChoice">
+      <h1>When do you want to start?</h1>
+      <button type="button" data-mode="now"><b>Start now</b><span id="firstNow"></span></button>
+      <button type="button" data-mode="best"><b>Find the best time</b><span>Checks every hour in the next 24 and compares the best with the worst</span></button>
+      <button type="button" data-mode="nights"><b>Plan with night stops</b><span>Sails by day and sleeps in harbour where that is better</span></button>
+    </div>
     <div class="switch" role="group" aria-label="When to start">
       <button type="button" data-mode="now" aria-pressed="false">Start now</button>
       <button type="button" data-mode="best" aria-pressed="false">Best time</button>
@@ -50,13 +56,20 @@
     <div id="detail"></div>
   </section>
 
+  <section id="mine">
+    <h2>Your circles</h2>
+    <p id="noZones" class="hint">Mark where the engine must be off, or where the boat must not go.</p>
+    <ul id="zones"></ul>
+    <div class="row"><button type="button" data-add="engine"><i class="engine"></i>Add “engine off”</button><button type="button" data-add="out"><i class="out"></i>Add “keep out”</button></div>
+  </section>
+
   <details id="limits">
     <summary>Limits</summary>
     <div class="grid">
       <label for="limit">Strongest wind</label><span><input id="limit" type="number" min="0" max="50" step="1" value="25"> kn (0 = no limit)</span>
       <label for="gust">Strongest gusts</label><span><input id="gust" type="number" min="0" max="70" step="1" value="35"> kn (0 = no limit)</span>
       <label for="wave">Highest waves</label><span><input id="wave" type="number" min="0" max="12" step="0.5" value="2.5"> m (0 = no limit)</span>
-      <label for="tide">Tide and current</label><span><input id="tide" type="checkbox" checked> Use in the calculation</span>
+      <label for="tide">Tide and current</label><span><input id="tide" type="checkbox" checked> <span id="tideText">Use in the calculation</span></span>
     </div>
   </details>
 
@@ -65,16 +78,21 @@
 
 <main id="chart">
   <canvas id="base"></canvas>
-  <canvas id="over" tabindex="0" role="application" aria-label="Sea chart with the routes. Drag to move, scroll to zoom."></canvas>
+  <canvas id="over" tabindex="0" role="application" aria-label="Map of the world with the routes. Drag or use the arrow keys to move, scroll or press plus and minus to zoom, click or press Enter to choose a place."></canvas>
   <div id="tools">
     <div class="set" role="group" aria-label="Show on the chart">
       <button type="button" data-show="wind" aria-pressed="true"><svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true"><path d="M1 6h17" stroke="#5A6068" stroke-width="1.8"/><path d="M25 6l-9-3.4v6.8z" fill="#5A6068"/></svg>Wind</button>
-      <button type="button" data-show="current" aria-pressed="true"><svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true"><path d="M5 6h12" stroke="#00688A" stroke-width="1.8"/><path d="M22 6l-7-3.2v6.4z" fill="#00688A"/></svg>Tide and current</button>
-      <button type="button" data-show="tiles" aria-pressed="false">Official sea chart</button>
+      <button type="button" data-show="current" aria-pressed="true"><svg viewBox="0 0 26 12" width="26" height="12" aria-hidden="true"><path d="M5 6h12" stroke="#00688A" stroke-width="1.8"/><path d="M22 6l-7-3.2v6.4z" fill="#00688A"/></svg>Current</button>
+      <button type="button" data-show="ports" aria-pressed="true"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#000"/></svg>Ports</button>
+    </div>
+    <div class="set" role="group" aria-label="Other charts">
+      <button type="button" data-show="official" aria-pressed="false" title="Kartverket's sea chart. It covers Norway only.">Official chart</button>
+      <button type="button" data-show="marks" aria-pressed="false" title="Buoys, lights and beacons from OpenSeaMap, when you zoom in">Sea marks</button>
     </div>
     <div class="set" role="group" aria-label="Window"><button type="button" id="boatOn" aria-pressed="true">My boat</button><button type="button" id="wide" aria-pressed="false">Only the map</button></div>
   </div>
-  <div class="set view" role="group" aria-label="View"><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="fit">Whole trip</button><button type="button" id="all">Whole map</button></div>
+  <div class="set view" role="group" aria-label="View"><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="fit">Whole trip</button><button type="button" id="all">Whole world</button></div>
+  <div id="menu" role="dialog" aria-label="This place" hidden></div>
   <p id="toast" role="status" hidden></p>
   <p id="point"></p>
   <p id="credit">Chart © Kartverket, coast around it © OpenStreetMap. Not for navigation.</p>
@@ -119,17 +137,6 @@
   <div id="tracks"><span id="windHead">Wind, knots (thin line: gusts)</span><span id="curHead" title="High and low water in Bergen">Current along the route, knots</span><canvas id="lines"></canvas><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Time along the trip"></div>
 </section>
 
-<dialog id="ask" aria-labelledby="askTitle">
-  <h1 id="askTitle" tabindex="-1" autofocus>When do you want to start?</h1>
-  <p id="askTrip"></p>
-  <div class="ways">
-    <button type="button" data-ask="now"><b>Start now</b><span id="askNow"></span></button>
-    <button type="button" data-ask="best"><b>Find the best time</b><span>Checks every hour in the next 24 and compares the best with the worst</span></button>
-    <button type="button" data-ask="nights"><b>Plan with night stops</b><span>Looks at the whole forecast: sails by day and sleeps in harbour where that is better</span></button>
-  </div>
-  <p id="askNote"></p>
-</dialog>
-
 <dialog id="graph" aria-labelledby="graphTitle">
   <h1 id="graphTitle" tabindex="-1" autofocus>Read the polar graph</h1>
   <p id="graphText" role="status"></p>
@@ -162,14 +169,19 @@
 </dialog>
 
 <div id="dropHere" hidden><div data-drop="polar"><b>Polar</b><span>CSV file or picture of the graph</span></div><div data-drop="photo"><b>Photo of the boat</b></div></div>
-<div id="loading"><p>Reading the chart and the forecast</p></div>
+<div id="loading"><p>Reading the map and the forecast</p></div>
 
 <script src="data/chart.js"></script>
-<script src="data/around.js"></script>
+<script src="data/world.js"></script>
 <script src="data/places.js"></script>
 <script src="data/polars.js"></script>
+<script src="data/ports.js"></script>
 <script src="data/live.js"></script>
 <script src="js/geo.js"></script>
+<script src="js/plane.js"></script>
+<script src="js/land.js"></script>
+<script src="js/region.js"></script>
+<script src="js/world.js"></script>
 <script src="js/grib.js"></script>
 <script src="js/detail.js"></script>
 <script src="js/tide.js"></script>

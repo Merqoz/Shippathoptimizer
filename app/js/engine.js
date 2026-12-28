@@ -15,6 +15,8 @@
  *  6. trial        times a finished route in another version of the wind forecast, to see how sure the answer is.
  *  7. reach        quick times from one harbour to many, to compare trips with nights in harbour (js/nights.js).
  *
+ * Any chart will do: { w, h, cell, depth }. The distances below are for squares of 25 m; with larger squares they grow along (g.scale).
+ *
  * Units: metres from the chart's north-west corner (x east, y south), hours since the forecast began,
  * knots, degrees. u/v are the speed of air and water towards east/north.
  */
@@ -57,7 +59,7 @@ function makeEngine() {
   }
 
   // Distance to the nearest closed cell, in thirds of a cell, capped at 255.
-  function clearance(depth, w, h, minClass, bars) {
+  function clearance(depth, w, h, minClass, bars, shut) {
     const d = new Uint8Array(w * h);
     for (let i = 0; i < d.length; i++) d[i] = depth[i] < minClass ? 0 : 255;
     for (const [x0, y0, x1, y1] of bars) {
@@ -67,6 +69,7 @@ function makeEngine() {
         if (x >= 0 && y >= 0 && x < w && y < h) d[y * w + x] = 0;
       }
     }
+    for (const [x, y, r] of shut || []) for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(h - 1, Math.floor(y + r)); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(w - 1, Math.floor(x + r)); i++) if ((i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 <= r * r || i === Math.floor(x) && j === Math.floor(y)) d[j * w + i] = 0;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
       let v = d[i]; if (!v) continue;
       if (x && d[i - 1] + 3 < v) v = d[i - 1] + 3;
@@ -166,11 +169,12 @@ function makeEngine() {
   const bother = (g, o, a, b, p) => a === b ? 0 : a === 2 || b === 2 ? o.zigzag || 0 : fuss(g, o, p[0], p[1]);
 
   /* opt: minClass 2 = at least 5 m, 3 = at least 10 m; keepOff in metres; bars = closed bridges [x0,y0,x1,y1] in metres;
-   *      fairways = [half width, [[x,y],...]] where fairwayKeepOff is enough; sounds = the same, where the stream is strong and the engine may help */
+   *      fairways = [half width, [[x,y],...]] where fairwayKeepOff is enough; sounds = the same, where the stream is strong and the engine may help;
+   *      shut = circles [x, y, radius] to stay out of: the route may touch their edge; pins = places [x, y] that must be one of the points */
   function buildGraph(chart, opt) {
     const { w, h, cell } = chart, S = opt.spacing || 12, HB = 256;
-    const clr = clearance(chart.depth, w, h, opt.minClass, (opt.bars || []).map(b => b.map(v => v / cell)));
     const thirds = m => Math.ceil(m / cell * 3) + 3;                  // one cell extra: the margin counts from the edge of the shallow cell to any point in this one
+    const clr = clearance(chart.depth, w, h, opt.minClass, (opt.bars || []).map(b => b.map(v => v / cell)), (opt.shut || []).map(([x, y, r]) => [x / cell, y / cell, r / cell - thirds(opt.keepOff) / 3 + 0.5]));
     const need = thirds(opt.keepOff), real = clr.slice();            // real: true clearance, so points in narrow sounds end up mid-channel
     if (opt.fairways) openFairways(clr, w, h, cell, opt.fairways, need, thirds(opt.fairwayKeepOff));
     const nx = Math.floor(w / S), ny = Math.floor(h / S), at = new Int32Array(nx * ny).fill(-1);
@@ -185,8 +189,9 @@ function makeEngine() {
       }
       if (best > -1e9) { at[j * nx + i] = X.length; X.push((bx + 0.5) * cell); Y.push((by + 0.5) * cell); }
     }
+    for (const [x, y] of opt.pins || []) { const i = x / cell | 0, j = y / cell | 0, a = i >= 0 && j >= 0 && i < nx * S && j < ny * S ? at[(j / S | 0) * nx + (i / S | 0)] : -1; if (a >= 0 && clr[j * w + i] >= need) { X[a] = x; Y[a] = y; } }
     const n = X.length, fine = finePoints(clr, real, w, h, cell, need, opt.sounds);
-    const g = { fine, room: new Uint8Array(n), narrow: new Uint8Array(n), width: new Uint16Array(n), w, h, cell, S, nx, ny, at, n, need, clr, X: Float32Array.from(X), Y: Float32Array.from(Y),
+    const g = { scale: Math.max(1, cell / 25), fine, room: new Uint8Array(n), narrow: new Uint8Array(n), width: new Uint16Array(n), w, h, cell, S, nx, ny, at, n, need, clr, X: Float32Array.from(X), Y: Float32Array.from(Y),
       gi: new Int16Array(n), gj: new Int16Array(n), fwd: new Uint32Array(n), bwd: new Uint32Array(n) };
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const a = at[j * nx + i]; if (a < 0) continue;
@@ -209,7 +214,7 @@ function makeEngine() {
       }
       sizes.push(b);
     }
-    g.main = sizes.indexOf(Math.max(...sizes)); g.comp = comp; g.mainSize = sizes[g.main];
+    g.main = sizes.reduce((m, v, i) => v > sizes[m] ? i : m, 0); g.comp = comp; g.sizes = sizes; g.mainSize = sizes[g.main];
     return g;
   }
 
@@ -221,24 +226,36 @@ function makeEngine() {
     }
   }
 
-  function nearestNode(g, x, y) {
+  function nearestNode(g, x, y, piece = g.main) {
     let best = -1, bd = Infinity;
     for (let a = 0; a < g.n; a++) {
-      if (g.comp[a] !== g.main) continue;
+      if (g.comp[a] !== piece) continue;
       const d = (g.X[a] - x) ** 2 + (g.Y[a] - y) ** 2;
       if (d < bd) { bd = d; best = a; }
     }
     return best;
   }
 
+  // The piece of water that two places share. It need not be the largest one: a lake, or a sea with a closed strait
+  function sharedWater(g, from, to) {
+    const d = [from, to].map(([x, y]) => { const q = new Float64Array(g.sizes.length).fill(Infinity); for (let a = 0; a < g.n; a++) { const z = (g.X[a] - x) ** 2 + (g.Y[a] - y) ** 2, c = g.comp[a]; if (z < q[c]) q[c] = z; } return q; });
+    let best = g.main, bd = Infinity; g.sizes.forEach((n, c) => { const z = Math.sqrt(d[0][c]) + Math.sqrt(d[1][c]) + (n < 12 ? 1e7 : 0); if (z < bd) { bd = z; best = c; } }); return best;
+  }
+  // Circles where the engine stays off: [[x, y, radius], ...]. Does the line from one point to another touch one?
+  function hushed(quiet, xa, ya, xb, yb) {
+    for (const [x, y, r] of quiet) { const ex = xb - xa, ey = yb - ya, l = ex * ex + ey * ey, f = l ? Math.max(0, Math.min(1, ((x - xa) * ex + (y - ya) * ey) / l)) : 0; if ((xa + f * ex - x) ** 2 + (ya + f * ey - y) ** 2 < r * r) return true; } return false;
+  }
+  const hush = (g, quiet) => { const m = new Uint8Array(g.n); for (const [x, y, r] of quiet) for (let a = 0; a < g.n; a++) if ((g.X[a] - x) ** 2 + (g.Y[a] - y) ** 2 < r * r) m[a] = 1; return m; };
+
   /* ---------- wind and current ---------- */
 
+  // A field: { nx, ny, step (m), x0, y0, hours: how many, u, v (or s) }. rate: how many of them in one hour, left out when they are an hour apart.
   let su = 0, sv = 0;                   // result of the last sample()
   function sample(f, x, y, t) {
     const T = f.hours;
     let fx = (x - f.x0) / f.step, fy = (y - f.y0) / f.step;
     fx = fx < 0 ? 0 : fx > f.nx - 1.000001 ? f.nx - 1.000001 : fx;
-    fy = fy < 0 ? 0 : fy > f.ny - 1.000001 ? f.ny - 1.000001 : fy;
+    fy = fy < 0 ? 0 : fy > f.ny - 1.000001 ? f.ny - 1.000001 : fy; if (f.rate) t *= f.rate;
     t = t < 0 ? 0 : t > T - 1.000001 ? T - 1.000001 : t;
     const i = fx | 0, j = fy | 0, k = t | 0, a = fx - i, b = fy - j, c = t - k;
     const p = (j * f.nx + i) * T + k, q = p + T, r = p + f.nx * T, s = r + T;
@@ -250,7 +267,7 @@ function makeEngine() {
   }
   // the same for a field with one number per point: gusts, waves
   function scalar(f, x, y, t) {
-    const T = f.hours, s = f.s; let fx = (x - f.x0) / f.step, fy = (y - f.y0) / f.step; fx = fx < 0 ? 0 : fx > f.nx - 1.000001 ? f.nx - 1.000001 : fx; fy = fy < 0 ? 0 : fy > f.ny - 1.000001 ? f.ny - 1.000001 : fy; t = t < 0 ? 0 : t > T - 1.000001 ? T - 1.000001 : t;
+    const T = f.hours, s = f.s; let fx = (x - f.x0) / f.step, fy = (y - f.y0) / f.step; fx = fx < 0 ? 0 : fx > f.nx - 1.000001 ? f.nx - 1.000001 : fx; fy = fy < 0 ? 0 : fy > f.ny - 1.000001 ? f.ny - 1.000001 : fy; if (f.rate) t *= f.rate; t = t < 0 ? 0 : t > T - 1.000001 ? T - 1.000001 : t;
     const i = fx | 0, j = fy | 0, k = t | 0, a = fx - i, b = fy - j, c = t - k, p = (j * f.nx + i) * T + k, q = p + f.nx * T;
     return (1 - b) * ((1 - a) * ((1 - c) * s[p] + c * s[p + 1]) + a * ((1 - c) * s[p + T] + c * s[p + T + 1])) + b * ((1 - a) * ((1 - c) * s[q] + c * s[q + 1]) + a * ((1 - c) * s[q + T] + c * s[q + T + 1]));
   }
@@ -408,7 +425,7 @@ function makeEngine() {
    *      mask: allowed nodes, limit: strongest wind wanted (kn), still: ignore the current, tack: hours lost in a tack or gybe,
    *      room: metres to keep from the shallows where there is space, engine: speed under engine (kn, 0 = never). It may help in narrow water, and in open
    *      water where sailing gives less than "least" knots towards the goal, tacks included (0 = not there),
-   *      goals: with stretch, stop when all of these nodes are reached,
+   *      goals: with stretch, stop when all of these nodes are reached, hush: nodes where the engine stays off (see hush()),
    *      price: how much dearer the water at each node is made, to be led another way,
    *      rest, most: leave out nodes where the cost so far plus rest (cost of the other half) is above most }
    * T holds hours sailed. C is what the search minimises: the same hours, but counted more heavily where the wind is above the limit or the shallows are near. */
@@ -416,7 +433,7 @@ function makeEngine() {
     const n2 = g.n * 2, T = new Float64Array(n2).fill(Infinity), C = new Float64Array(n2).fill(Infinity), par = new Int32Array(n2).fill(-1), done = new Uint8Array(n2);
     const order = o.stretch ? new Int32Array(n2) : null; let on = 0;
     const cur = o.still ? wx.still : wx.current, back = !!o.back, limit = o.limit || 1e9, mask = o.mask, rest = o.rest, most = o.most;
-    const tack = o.tack === undefined ? TACK_H : o.tack, engine = o.engine || 0, extra = crowd(o.room, g.cell), { room, narrow } = g, price = o.price, hard = strainOf(wx, o), { width } = g, each = o.zigzag || 0, least = o.least || 0, goals = o.goals && new Set(o.goals);
+    const tack = o.tack === undefined ? TACK_H : o.tack, engine = o.engine || 0, extra = crowd(o.room, g.cell), { room, narrow } = g, price = o.price, hard = strainOf(wx, o), { width } = g, each = o.zigzag || 0, least = o.least || 0, goals = o.goals && new Set(o.goals), still = o.hush;
     const src = back ? o.to : o.from, dst = back ? o.from : o.to, tab = pol.tab, { X, Y, at, nx, gi, gj, fwd, bwd } = g;
     const guide = o.stretch ? 0 : 1 / (NM * (pol.max + (o.still ? 0 : wx.maxCurrent) + 0.01)), dx = X[dst], dy = Y[dst];
     hn = 0; T[src * 2] = T[src * 2 + 1] = C[src * 2] = C[src * 2 + 1] = 0; push(0, src * 2); push(0, src * 2 + 1);
@@ -456,7 +473,7 @@ function makeEngine() {
           }
           if (r < beat) side = k;
           let sog = v ? v * Math.sqrt(1 - z * z) + along : 0, motor = 0;                  // motor: the speed that the engine counts for
-          if (engine) {                                                                 // in narrow water where it pays, in open water where the sails give too little
+          if (engine && !(still && (still[a] || still[b]))) {                           // in narrow water where it pays, in open water where the sails give too little
             const tight = narrow[a] && narrow[b], sails = r < beat ? sog / slow : sog; if (tight || least && sails < least) { const en = thrust(engine, -(wu * sn + wv * cs)), q = -across / en; if (q > -1 && q < 1) { const e = en * Math.sqrt(1 - q * q) + along; if (e > (tight ? r < beat ? sog / (slow + fussy) : sog : sails * HELPS)) { sog = e; motor = tight ? e : Math.min(e, least); side = k; } } }
           }
           if (sog < 0.3) continue;
@@ -489,17 +506,17 @@ function makeEngine() {
   }
   // Where the engine may run: 0 = under sail only, 1 = either (narrow water, and near a harbour), 2 = engine only (in the harbour), 3 = open water: the engine only
   // where the sails give less than o.least knots. In the choice of route it then counts as slow as that, or the route would look for calm water to go faster.
-  // o.dock: does the trip start and end in a harbour?
+  // o.dock: does the trip start and end in a harbour? o.quiet: circles where it stays off, whatever else would call for it.
   // o.stuck: there is no way under sail because the current is too strong. 1 = the engine may also help where the current runs above 1 knot, 2 = anywhere.
   function fast(f, x, y) {
     if (!f.peak) { f.peak = new Float32Array(f.nx * f.ny); for (let k = 0; k < f.peak.length; k++) { let m = 0; for (let t = 0; t < f.hours; t++) { const u = f.u[k * f.hours + t], v = f.v[k * f.hours + t]; m = Math.max(m, u * u + v * v); } f.peak[k] = Math.sqrt(m); } }
     const c = (v, m) => Math.max(0, Math.min(m - 1, Math.round(v))); return f.peak[c((y - f.y0) / f.step, f.ny) * f.nx + c((x - f.x0) / f.step, f.nx)] > 1;
   }
   function motorWater(g, o, cur) {
-    const F = g.fine, size = FINE * g.cell, dock = o.dock || [], ends = [dock[0] ? o.from : -1, dock[1] ? o.to : -1].filter(a => a >= 0).map(a => [g.X[a], g.Y[a]]);
+    const F = g.fine, size = FINE * g.cell, dock = o.dock || [], quiet = o.quiet && o.quiet.length ? o.quiet : null, ends = [dock[0] ? o.from : -1, dock[1] ? o.to : -1].filter(a => a >= 0).map(a => [g.X[a], g.Y[a], quiet && quiet.some(([u, v, r]) => Math.hypot(g.X[a] - u, g.Y[a] - v) < r + HARBOUR) ? 1 : 2]);
     return (x, y) => {
-      if (!o.engine) return 0; let k = o.stuck === 2 || o.stuck && fast(cur, x, y) ? 1 : F.narrow[(y / size | 0) * F.nx + (x / size | 0)];
-      for (const [u, v] of ends) { const d = Math.hypot(x - u, y - v); if (d < 0.6 * HARBOUR) return 2; if (d < HARBOUR) k = 1; } return k || (o.least ? 3 : 0);
+      if (!o.engine) return 0; if (quiet) for (const [u, v, r] of quiet) if ((x - u) ** 2 + (y - v) ** 2 < r * r) return 0; let k = o.stuck === 2 || o.stuck && fast(cur, x, y) ? 1 : F.narrow[(y / size | 0) * F.nx + (x / size | 0)];
+      for (const [u, v, by] of ends) { const d = Math.hypot(x - u, y - v); if (d < 0.6 * HARBOUR) return by; if (d < HARBOUR) k = 1; } return k || (o.least ? 3 : 0);
     };
   }
 
@@ -511,7 +528,7 @@ function makeEngine() {
     const tack = o.tack === undefined ? TACK_H : o.tack, engine = o.engine || 0, limit = o.limit || 1e9, extra = crowd(o.room, g.cell), top = Math.max(pol.max, engine), hard = strainOf(wx, o), quick = 1 / (NM * (top + (o.still ? 0 : wx.maxCurrent) + 0.01));
     let cap = 0; for (let a = 0; a < g.n; a++) if (lane[a]) cap += PER * PER;
     if (cap > room9) { room9 = Math.ceil(cap * 1.3); bx = new Float64Array(room9); by = new Float64Array(room9); bq = new Int32Array(room9); bh = new Float64Array(room9); bT = new Float64Array(room9 * 3); bC = new Float64Array(room9 * 3); bP = new Int32Array(room9 * 3); bD = new Uint8Array(room9 * 3); bl = new Int32Array(room9); bk = new Uint8Array(room9); }
-    const Z = new Float64Array(cap), swap = o.zigzag || 0, X = bx, Y = by, Q = bq, H = bh, T = bT, C = bC, par = bP, done = bD, link = bl, K = bk, kind = o.where || motorWater(g, o, cur), least = o.least || 0; let n = 0;
+    const Z = new Float64Array(cap), swap = o.zigzag || 0, X = bx, Y = by, Q = bq, H = bh, T = bT, C = bC, par = bP, done = bD, link = bl, K = bk, kind = o.where || motorWater(g, o, cur), least = o.least || 0, quiet = o.quiet && o.quiet.length ? o.quiet : null; let n = 0;
     for (let a = 0; a < g.n; a++) if (lane[a]) {
       const h = rest ? Math.min(rest[2 * a], rest[2 * a + 1]) * GUIDE : 0; if (h > most) continue;
       for (let v = 0; v < PER; v++) for (let u = 0; u < PER; u++) { const i = g.gi[a] * PER + u, j = g.gj[a] * PER + v, q = j * nx + i; if (i >= nx || j >= ny || off[q] === 255) continue; slot[q] = n; Q[n] = q; X[n] = (i * FINE + off[q] % FINE + 0.5) * g.cell; Y[n] = (j * FINE + (off[q] / FINE | 0) + 0.5) * g.cell; link[n] = 0; H[n++] = h; }
@@ -533,7 +550,7 @@ function makeEngine() {
       const more = links[link[a]], all = HX.length + more.length;
       for (let m = 0; m < all; m++) {
         let b, tied = false; if (m < HX.length) { const I = i + HX[m], J = j + HY[m]; if (I < 0 || J < 0 || I >= nx || J >= ny) continue; b = slot[J * nx + I]; if (b < 0) continue; } else { b = more[m - HX.length]; tied = true; }
-        const bb = b * 3, kb = K[b], power = ka && kb || tied && (ka === 2 || kb === 2), sails = ka !== 2 && kb !== 2; if ((!sails || done[bb] && done[bb + 1]) && (!power || done[bb + 2])) continue;
+        const bb = b * 3, kb = K[b], power = (ka && kb || tied && (ka === 2 || kb === 2)) && !(quiet && hushed(quiet, x, y, X[b], Y[b])), sails = ka !== 2 && kb !== 2; if ((!sails || done[bb] && done[bb + 1]) && (!power || done[bb + 2])) continue;
         const ex = X[b] - x, ey = y - Y[b], L = Math.sqrt(ex * ex + ey * ey), worst = Math.max(sails ? C[bb] : 0, sails ? C[bb + 1] : 0, power ? C[bb + 2] : 0); if (cc + L * quick >= worst) continue;
         const hx = x + ex / 2, hy = y - ey / 2, ht = clock + L / (NM * 11), sn = ex / L, cs = ey / L;
         const mid = room[(hy / size | 0) * nx + (hx / size | 0)], close = 1 + (extra[room[q]] + 2 * extra[mid] + extra[room[Q[b]]]) / 4;
@@ -566,11 +583,12 @@ function makeEngine() {
     return { x: x.reverse(), y: y.reverse(), mode: mode.reverse(), hours: T[end], cost: C[end] };
   }
 
-  const STEP = 300;                                                    // metres between looks at wind and current along a leg
+  const STEP = 300;                                                    // metres between looks at wind and current along a leg, times g.scale
   // One straight leg on one tack or under engine: [time at its end, cost], or null if it cannot be sailed like that or costs more than "most".
   // lost: hours lost in the turn before it. log: writes down every step.
   function leg(g, wx, pol, o, xa, ya, xb, yb, t, mode, lost, most, log, anyway) {
-    const L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.ceil(L / STEP)), course = (Math.atan2(xb - xa, ya - yb) * DEG + 360) % 360, cur = o.still ? wx.still : wx.current, extra = o.extra, F = g.fine, size = FINE * g.cell, limit = o.limit || 1e9, hard = strainOf(wx, o);
+    if (mode === 2 && o.quiet && !log && !anyway && hushed(o.quiet, xa, ya, xb, yb)) return null;
+    const L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.ceil(L / (STEP * g.scale))), course = (Math.atan2(xb - xa, ya - yb) * DEG + 360) % 360, cur = o.still ? wx.still : wx.current, extra = o.extra, F = g.fine, size = FINE * g.cell, limit = o.limit || 1e9, hard = strainOf(wx, o);
     let time = t + lost, cost = 0;
     for (let i = 0; i < n; i++) {
       const f = (i + 0.5) / n, x = xa + (xb - xa) * f, y = ya + (yb - ya) * f, soft = !step(wx, pol, cur, x, y, time, course, mode, o.engine, log || anyway), sog = now.sog;
@@ -613,13 +631,13 @@ function makeEngine() {
     const clock = () => {
       let t = o.t0, sum = 0; stop = -1; hard = 0;
       for (let k = 0; k < mode.length; k++) {
-        let z = go(p[k], p[k + 1], t, mode[k], lost(k), Infinity); if (!z) { const l = []; l.hard = 0; z = leg(g, wx, pol, o, p[k][0], p[k][1], p[k + 1][0], p[k + 1][1], t, mode[k], lost(k), Infinity, l); hard += l.hard; if (stop < 0 && l.hard > 250) stop = k; }
+        let z = go(p[k], p[k + 1], t, mode[k], lost(k), Infinity); if (!z) { const l = []; l.hard = 0; z = leg(g, wx, pol, o, p[k][0], p[k][1], p[k + 1][0], p[k + 1][1], t, mode[k], lost(k), Infinity, l); hard += l.hard; if (stop < 0 && l.hard > 250 * g.scale) stop = k; }
         T[k] = t; C[k] = z[1] + pay(k, p[k]); t = z[0]; sum += C[k];
       }
       T[mode.length] = t; return sum;
     };
     let best = clock();
-    if (!o.asIs) for (const far of [400, 200, 100, 50]) for (let again = 0; again < 2; again++) {
+    if (!o.asIs) for (const far of [400, 200, 100, 50].map(m => m * g.scale)) for (let again = 0; again < 2; again++) {
       let gain = 0;
       for (let i = 1; i < mode.length; i++) for (let d = 0; d < 8; d++) {
         const q = [p[i][0] + far * Math.cos(d * Math.PI / 4), p[i][1] + far * Math.sin(d * Math.PI / 4)], was = C[i - 1] + C[i]; if (!fits(q, mode[i - 1]) || !fits(q, mode[i])) continue;
@@ -708,7 +726,7 @@ function makeEngine() {
     return Math.sqrt(b);
   }
   // share of route a that runs away from route b
-  function apart(a, b) { const s = resample(a, 300); let n = 0; for (const [x, y] of s) if (distTo(b, x, y) > TOGETHER) n++; return n / s.length; }
+  function apart(a, b, scale = 1) { const s = resample(a, 300 * scale); let n = 0; for (const [x, y] of s) if (distTo(b, x, y) > TOGETHER * scale) n++; return n / s.length; }
 
   // Which islands lie between two routes? They go round those on different sides.
   function between(a, b, islands, minArea) {
@@ -753,7 +771,7 @@ function makeEngine() {
     for (const z of islands) {
       if (z[2] < minIsland || z[3]) continue; let bd = Infinity, wx = 0, wy = 0; for (let k = 1; k < way.length; k++) { const [xa, ya] = way[k - 1], [xb, yb] = way[k], ex = xb - xa, ey = yb - ya, l = ex * ex + ey * ey, f = l ? Math.max(0, Math.min(1, ((z[0] - xa) * ex + (z[1] - ya) * ey) / l)) : 0, d = Math.hypot(z[0] - xa - f * ex, z[1] - ya - f * ey); if (d < bd) { bd = d; wx = xa + f * ex; wy = ya + f * ey; } }
       if (bd > (wide + 4) * pitch * 1.5 || bd < 1) continue; const ux = (z[0] - wx) / bd, uy = (z[1] - wy) / bd;
-      for (let a = 0; a < g.n; a++) if (m[a] && !own[a]) { const dx = g.X[a] - z[0], dy = g.Y[a] - z[1], along = dx * ux + dy * uy; if (along > 0 && Math.abs(dx * uy - dy * ux) < 500) m[a] = 0; }
+      for (let a = 0; a < g.n; a++) if (m[a] && !own[a]) { const dx = g.X[a] - z[0], dy = g.Y[a] - z[1], along = dx * ux + dy * uy; if (along > 0 && Math.abs(dx * uy - dy * ux) < 500 * g.scale) m[a] = 0; }
     }
     return m;
   }
@@ -761,7 +779,7 @@ function makeEngine() {
   /* o: from, to, t0, limit, still, tack, room, engine, dock, count, minApart (0-1), islands, minIsland (km2), slowest (times the best),
    *    leadOnly: stop when the best route is known. That part never depends on count or minApart, so every start hour is judged alike. */
   function alternatives(g, wx, pol, o, tell) {
-    const say = tell || (() => {}), n = g.n, tack = o.tack === undefined ? TACK_H : o.tack; say(0.05); o = { ...o, extra: crowd(o.room, g.cell), engine: o.engine || 0, least: o.engine ? o.least || 0 : 0 }; const placed = q => { q.where = motorWater(g, q, q.still ? wx.still : wx.current); return q; }; placed(o);
+    const say = tell || (() => {}), n = g.n, tack = o.tack === undefined ? TACK_H : o.tack; say(0.05); o = { ...o, extra: crowd(o.room, g.cell), engine: o.engine || 0, least: o.engine ? o.least || 0 : 0 }; if (o.quiet && o.quiet.length && !o.hush) o.hush = hush(g, o.quiet); const placed = q => { q.where = motorWater(g, q, q.still ? wx.still : wx.current); return q; }; placed(o);
     const line = nodes => nodes.map(b => [g.X[b], g.Y[b]]);
 
     // A first look at all water that is worth it: up to "reach" times the cheapest cost. Gives one point for each different way round the islands.
@@ -822,7 +840,7 @@ function makeEngine() {
     const nodes = trace(near.F, near.F.end).reverse(), top = [{ nodes, way: line(nodes), rough: near.F.cost, roughHours: near.F.hours }]; let tries = 0;
     for (const a of near.choices) {
       if (top.length >= 6 || tries >= 9) break;
-      const p = near.way(a), rough = line(p); if (!top.every(z => apart(rough, z.way) >= 0.1)) continue;
+      const p = near.way(a), rough = line(p); if (!top.every(z => apart(rough, z.way, g.scale) >= 0.1)) continue;
       const r = again(p); tries++; if (r) top.push(r);
     }
     top.sort((a, b) => a.rough - b.rough); const pick = top.filter(r => r.rough * SURE <= top[0].rough).map(r => r.nodes), pool = new Uint8Array(n);
@@ -835,13 +853,13 @@ function makeEngine() {
     }
     if (o.leadOnly) return [{ ...lead, ...sail(g, wx, pol, lead.points, lead.modes, o) }];
     { // its place among the coarse points, to compare other ways with
-      const m = new Uint8Array(n); for (const [x, y] of resample(lead.points, 250)) { const i = x / g.cell / g.S | 0, j = y / g.cell / g.S | 0; for (let v = Math.max(0, j - 2); v <= Math.min(g.ny - 1, j + 2); v++) for (let u = Math.max(0, i - 2); u <= Math.min(g.nx - 1, i + 2); u++) { const b = g.at[v * g.nx + u]; if (b >= 0) m[b] = 1; } }
+      const m = new Uint8Array(n); for (const [x, y] of resample(lead.points, 250 * g.scale)) { const i = x / g.cell / g.S | 0, j = y / g.cell / g.S | 0; for (let v = Math.max(0, j - 2); v <= Math.min(g.ny - 1, j + 2); v++) for (let u = Math.max(0, i - 2); u <= Math.min(g.nx - 1, i + 2); u++) { const b = g.at[v * g.nx + u]; if (b >= 0) m[b] = 1; } }
       const d = search(g, wx, pol, { ...o, mask: m }); if (d.end >= 0) { lead.nodes = trace(d, d.end).reverse(); lead.rough = d.cost; lead.roughHours = d.hours; } else Object.assign(lead, { nodes: top[0].nodes, rough: top[0].rough, roughHours: top[0].roughHours }); lead.way = line(lead.nodes);
     }
     const routes = [lead]; say(0.3);
     if (o.count > 1) {
       const all = scout(o.slowest), solved = new Map(), solve = (a, lane) => { if (!solved.has(a)) solved.set(a, again(all.way(a), lane)); return solved.get(a); }; say(0.45);
-      const far = (pts, more = 0) => routes.every(z => apart(pts, z.way) >= o.minApart + more && apart(z.way, pts) >= o.minApart + more);
+      const far = (pts, more = 0) => routes.every(z => apart(pts, z.way, g.scale) >= o.minApart + more && apart(z.way, pts, g.scale) >= o.minApart + more);
       const attempt = (r, sameSideOk) => {
         if (!r || r.rough > lead.rough * o.slowest || !far(r.way)) return;
         if (!sameSideOk && !routes.every(z => between(r.way, z.way, o.islands, o.minIsland).length)) return;
@@ -903,9 +921,9 @@ function makeEngine() {
    *   kind 'made': list = [{ shift (h later), k (share stronger), turn (degrees to the right) }], growing during the first day.
    * Version m is the main forecast moved by that much; m = -1 is the main forecast itself. Gusts and waves follow the wind. */
   function version(wx, many, m) {
-    if (m < 0) return wx; const W = wx.wind, T = W.hours, n = W.nx * W.ny, u = new Float32Array(n * T), v = new Float32Array(n * T), ratio = new Float32Array(n * T);
+    if (m < 0) return wx; const W = wx.wind, T = W.hours, rate = W.rate || 1, n = W.nx * W.ny, u = new Float32Array(n * T), v = new Float32Array(n * T), ratio = new Float32Array(n * T);
     if (many.kind === 'met') {
-      const N = many.times.length, o = m * many.nx * many.ny * N, at = Array.from({ length: T }, (_, t) => { let i = 0; while (i < N - 2 && many.times[i + 1] <= t) i++; return [i, Math.max(0, Math.min(1, (t - many.times[i]) / (many.times[i + 1] - many.times[i])))]; }), du = new Float64Array(N), dv = new Float64Array(N);
+      const N = many.times.length, o = m * many.nx * many.ny * N, at = Array.from({ length: T }, (_, t) => { let i = 0; const h = t / rate; while (i < N - 2 && many.times[i + 1] <= h) i++; return [i, Math.max(0, Math.min(1, (h - many.times[i]) / (many.times[i + 1] - many.times[i])))]; }), du = new Float64Array(N), dv = new Float64Array(N);
       for (let j = 0, k = 0; j < W.ny; j++) for (let i = 0; i < W.nx; i++, k++) {
         const x = Math.max(0, Math.min(many.nx - 1.0001, (W.x0 + i * W.step - many.x0) / many.step)), y = Math.max(0, Math.min(many.ny - 1.0001, (W.y0 + j * W.step - many.y0) / many.step)), a = x | 0, b = y | 0, fx = x - a, fy = y - b, p = o + (b * many.nx + a) * N, q = p + many.nx * N;
         for (let h = 0; h < N; h++) { du[h] = (1 - fy) * ((1 - fx) * many.u[p + h] + fx * many.u[p + N + h]) + fy * ((1 - fx) * many.u[q + h] + fx * many.u[q + N + h]); dv[h] = (1 - fy) * ((1 - fx) * many.v[p + h] + fx * many.v[p + N + h]) + fy * ((1 - fx) * many.v[q + h] + fx * many.v[q + N + h]); }
@@ -913,7 +931,7 @@ function makeEngine() {
       }
     } else {
       const { shift, k: more, turn } = many.list[m]; for (let t = 0; t < T; t++) {
-        const w = Math.min(1, 0.3 + 0.7 * t / 24), c = Math.cos(turn * w * RAD) * (1 + more * w), s = Math.sin(turn * w * RAD) * (1 + more * w), q = Math.max(0, Math.min(T - 1.0001, t - shift * w)), i = q | 0, f = q - i;
+        const w = Math.min(1, 0.3 + 0.7 * t / rate / 24), c = Math.cos(turn * w * RAD) * (1 + more * w), s = Math.sin(turn * w * RAD) * (1 + more * w), q = Math.max(0, Math.min(T - 1.0001, t - shift * w * rate)), i = q | 0, f = q - i;
         for (let k = 0; k < n; k++) { const p = k * T + i, a = W.u[p] + (W.u[p + 1] - W.u[p]) * f, z = W.v[p] + (W.v[p + 1] - W.v[p]) * f; u[k * T + t] = a * c + z * s; v[k * T + t] = z * c - a * s; }
       }
     }
@@ -929,7 +947,7 @@ function makeEngine() {
     return makeWeather({ ...W, u, v }, wx.current, g && { ...G, s: g }, h && { ...H, s: h });
   }
   // the water beside a finished route
-  function besides(g, points) { const a = []; for (const [x, y] of resample(points, 250)) { const b = g.at[(y / g.cell / g.S | 0) * g.nx + (x / g.cell / g.S | 0)]; if (b >= 0 && a[a.length - 1] !== b) a.push(b); } return corridor(g, a, 3); }
+  function besides(g, points) { const a = []; for (const [x, y] of resample(points, 250 * g.scale)) { const b = g.at[(y / g.cell / g.S | 0) * g.nx + (x / g.cell / g.S | 0)]; if (b >= 0 && a[a.length - 1] !== b) a.push(b); } return corridor(g, a, 3); }
   /* Quick trip through that water in one version: [hours, hours above a limit, strain]. Strain is the time above the limits with the size of the
    * excess counted: an hour 1 kn above the wind limit is 0.35, an hour 4 kn above it 1.4. The tacks are only estimated, so it is the difference
    * from the same quick trip in the main forecast (version -1) that counts. */
@@ -939,7 +957,7 @@ function makeEngine() {
     return [c.hours, over, strain];
   }
 
-  return { version, besides, trial, scalar, felt, trim, thrust, underSail, unpackDepth, buildGraph, nearestNode, clearLine, unpackField, makeWeather, read, parsePolar, makePolar, step: (...a) => step(...a) && { ...now }, search, trace,
+  return { version, besides, trial, sharedWater, hushed, hush, scalar, felt, trim, thrust, underSail, unpackDepth, buildGraph, nearestNode, clearLine, unpackField, makeWeather, read, parsePolar, makePolar, step: (...a) => step(...a) && { ...now }, search, trace,
     motorWater, refine, tidy, polish, sail, laneFor, apart, between, passed, corridor, crowd, alternatives, scanStart, reach, MOVES, TACK_H };
 }
 if (typeof module !== 'undefined') module.exports = makeEngine;

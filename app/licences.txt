@@ -3,8 +3,17 @@
 Depths, coastline and the online sea chart: Kartverket (Norwegian Mapping Authority), CC BY 4.0.
   The depths were simplified to 25 m squares for this app. Not for navigation. https://www.kartverket.no
 
-Coastline outside the frame: © OpenStreetMap contributors, Open Database License.
-  Simplified to 20 m steps. https://www.openstreetmap.org/copyright
+Map of the world, lakes, harbours and marinas: © OpenStreetMap contributors, Open Database License.
+  Simplified to 14 m. https://www.openstreetmap.org/copyright
+  Coast: https://osmdata.openstreetmap.de. Large lakes that few people sail on: https://github.com/simonepri/geo-maps
+
+Wind, gusts, waves and sea currents outside the frame: © ECMWF, open data, CC BY 4.0. https://www.ecmwf.int
+  Resampled and rounded for this app. ECMWF is not responsible for how it is used here.
+
+Towns with a port: UN/LOCODE, https://unece.org/trade/uncefact/unlocode, through https://github.com/datasets/un-locode
+Size and time zone of towns: GeoNames, CC BY 4.0. https://www.geonames.org
+Names of seas and islands, and large ports: Natural Earth, public domain. https://www.naturalearthdata.com
+Sea marks on the map, when they are switched on: © OpenSeaMap contributors. https://www.openseamap.org
 
 Wind and current: MET Norway, CC BY 4.0. https://api.met.no
   Daily download: https://thredds.met.no (1 km wind, 30 versions of the wind, 800 m current) and

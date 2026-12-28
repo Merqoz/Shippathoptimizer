@@ -1,5 +1,5 @@
 /* Latitude/longitude to and from UTM zone 32N (metres), and chart metres (x east, y south of the chart corner). */
-const GEO = (function () {
+function geoCode() {
   'use strict';
   const a = 6378137, f = 1 / 298.257222101, k0 = 0.9996, E0 = 500000, L0 = 9, R = Math.PI / 180;
   const n = f / (2 - f), A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64);
@@ -32,5 +32,6 @@ const GEO = (function () {
   }
   const text = (lat, lon) => dm(lat, 'N', 'S', 2) + ' ' + dm(lon, 'E', 'W', 3);
   return { toUTM, toLatLon, convergence, text };
-})();
+}
+const GEO = geoCode();
 if (typeof module !== 'undefined') module.exports = GEO;

@@ -1,5 +1,5 @@
 ﻿SAIL ROUTE PLANNER
-Haugesund to Bergen, and the harbours between
+From any port to any other port in the world
 
 
 START
@@ -14,10 +14,21 @@ START
   If you have an earlier version, use this folder instead of the old one.
 
 
+WHERE TO?
+  Type the name of a port in "From" and "To". The list has about 24,000 ports and marinas all over the
+  world. You can also type a position, for example 59°25.4N 5°14.7E.
+  Or click anywhere on the map and choose "Start here" or "Finish here".
+  Then choose when to start: now, at the best time, or with stops for the night.
+
+
 THE MAP
+  It shows the whole world, down to single harbours.
   Whole trip     shows all the routes.
-  Whole map      shows everything the app covers, with the coast around it.
+  Whole world    zooms right out.
   Only the map   hides the panels. "Show the panels" or Esc brings them back.
+  Wind, Current, Ports     turn the arrows and the ports on and off.
+  Official chart           Kartverket's sea chart. It covers Norway, and needs the internet.
+  Sea marks                buoys, lights and beacons from OpenSeaMap, when you zoom in.
 
   Drag to move and scroll to zoom. Drag the start or the finish to put it somewhere else.
   The large boat sails the chosen route. Every tack and gybe is drawn where it is planned, with the
@@ -34,10 +45,40 @@ THE MAP
   the engine and a shade where it is dark. A night in harbour is folded into a narrow strip.
 
 
+YOUR OWN CIRCLES
+  Click on the map and choose what the circle is for:
+    Engine off here       The boat only sails inside it. Use it for quiet areas, or where you do not
+                          want to motor. The engine sign and the dashed line stop at its edge.
+    Keep out of here      No route goes into it. Use it for a fish farm, an exercise area or rough water.
+  Drag the handle on the edge to change the size, and the middle to move it. The list "Your circles" in
+  the left panel shows them all. There you can type the radius in nautical miles, change what a circle is
+  for, or remove it. The circles stay in the browser on this computer.
+  When a circle covers all the water there is, the app finds no way. It tells you when that may be why.
+
+
+INSIDE AND OUTSIDE THE DETAILED CHART
+  Between Bergen and Haugesund the app has a detailed chart (the frame on the map): depths, bridges, main
+  fairways, the tide in narrow sounds, and wind every kilometre. When both ends lie there, it is used.
+
+  Everywhere else the app knows only the coast. It keeps away from land, but not from shallows, rocks and
+  bridges, and it says so above the text about each route. Also different out there:
+    Wind, gusts, waves    come from ECMWF, for the whole world, a point every 28 km, ten days ahead.
+                          Near land and in fjords the real wind can be quite different.
+    Current               is the slow drift of the ocean. The tide is not in it.
+    Long trips            are worked out on larger squares: 25 m for short trips, 100 m for 300 nautical
+                          miles, 1 km across an ocean. Narrow water is then only roughly right. The text
+                          tells how large the squares are.
+    After ten days        there is no forecast. The app goes on with the last wind it knows. That part
+                          of a long trip is only a rough guess.
+    Canals and rivers     are not in the app. A port up a river starts at the nearest sea.
+    Clock                 the times are local time where the trip starts.
+  The map of the world and its wind come from the web page of the app, so these trips need the internet.
+
+
 START NOW, BEST TIME OR NIGHT STOPS
   Start now     Up to six different routes, leaving now.
   Best time     Works out the best route for every hour of the next 24 and compares them.
-  Night stops   Looks at the whole forecast, two and a half days, and asks: when should I leave, and
+  Night stops   Looks at the forecast, two and a half days or more, and asks: when should I leave, and
                 should I sleep in a harbour on the way? It compares the harbours that are little of a
                 detour, with up to two stops of at least 7 hours, and shows the best plans with
                 different harbours. The table compares the best plan with leaving now.
@@ -51,7 +92,7 @@ START NOW, BEST TIME OR NIGHT STOPS
   The app does not know whether a harbour has room, or how deep it is at the quay. Check that first.
 
 
-THE FORECAST
+THE FORECAST BETWEEN BERGEN AND HAUGESUND
   Start.bat downloads these, at most every two hours:
     wind       every kilometre and every hour, about two and a half days ahead   MET Norway
     current    every 800 m and every hour, tide included                         MET Norway
@@ -153,7 +194,8 @@ WHAT THE APP DOES NOT KNOW
   Other boats and who gives way, closures and notices, and speed limits.
   Waves do not slow the boat down in the calculation. They only count against your limit.
   Steep waves where wind and tide meet are not in it either.
-  Bridge heights are listed for this stretch of coast only.
+  Depths, rocks and bridges outside the frame between Bergen and Haugesund.
+  Areas where you may not sail. Mark them with a circle.
   Whether a harbour has room for you, and how tired the crew is.
   This is a planning aid. Do not navigate by it. Check the official chart before you sail.
 
@@ -161,6 +203,7 @@ WHAT THE APP DOES NOT KNOW
 CHANGE IT YOURSELF
   app\data\places.js    harbours, main fairways, bridges, narrow sounds, names on the chart
   app\js\engine.js      the route calculation
+  app\js\region.js      makes the chart and the weather for a trip outside the frame
   app\js\nights.js      how plans with night stops are compared
   app\js\sun.js         when it is dark
   app\js\graph.js       reading a polar from a picture

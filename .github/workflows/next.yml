@@ -14,9 +14,7 @@ jobs:
     name: Wait three hours, then get new weather
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment:
-      name: three-hours
-      deployment: false
+    environment: three-hours
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
