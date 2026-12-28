@@ -116,7 +116,7 @@
   }
 
   /* ---------- state and settings ---------- */
-  const RULES = ['auto', 'sail', 'engine'], good = e => !!e && Number.isFinite(e.lat + e.lon), mineFrom = m => m && Array.isArray(m.stops) && m.stops.every(good) && Array.isArray(m.rules) && m.rules.length === m.stops.length + 1 && m.rules.every(r => RULES.includes(r)) ? { stops: m.stops.map(z => ({ lat: z.lat, lon: z.lon, name: String(z.name || '').slice(0, 40), stay: Math.max(0, Math.min(72, +z.stay || 0)) })), rules: m.rules.slice(), way: Array.isArray(m.way) && m.way.length > 1 ? m.way : null } : { stops: [], rules: ['auto'], way: null };
+  const RULES = ['auto', 'sail', 'engine'], good = e => !!e && Number.isFinite(e.lat + e.lon), mineFrom = m => m && Array.isArray(m.stops) && m.stops.every(good) && Array.isArray(m.rules) && m.rules.length === m.stops.length + 1 && m.rules.every(r => RULES.includes(r)) ? { stops: m.stops.map(z => ({ lat: z.lat, lon: z.lon, name: String(z.name || '').slice(0, 40), stay: Math.max(0, Math.min(72, +z.stay || 0)) })), rules: m.rules.slice(), way: Array.isArray(m.way) && m.way.length > 1 ? m.way : null, base: +m.base || 0 } : { stops: [], rules: ['auto'], way: null };
   const S = { span: 'trip', at: null, mine: mineFrom(store.get('mine', null)), own: null, ownJob: 0, ownFault: null, past: [], mode: null, t0: 0, starts: [], results: [], best: -1, worst: -1, safe: -1, routes: [], sel: 0, time: 0, t1: 1, tick: 0, job: 0, scanJob: 0, planJob: 0, sureJob: 0, regionJob: 0, later: 0, refit: true, ends: [null, null], names: ['', ''], zones: store.get('zones', []).filter(z => z && z.r > 0 && Number.isFinite(z.lat + z.lon)) };
   for (const k of ['count', 'apart', 'limit', 'gust', 'wave', 'zigzag', 'longest', 'night']) $(k).value = store.get(k, $(k).value);
   $('tide').checked = store.get('tide', true);
@@ -342,9 +342,10 @@
   }
 
   /* ---------- the person's own route: through their points, with sail or engine between them ----------
-   * S.mine: { stops: [{ lat, lon, name, stay: hours }], rules: one for each stretch, way: the line that was pulled }. Away from the points the route stays beside that line. */
+   * S.mine: { stops: [{ lat, lon, name, stay: hours }], rules: one for each stretch, way: the line that was pulled, base: hours on it }. Away from the points the route stays beside
+   * that line, unless they cost much more there than they need to. A point from a click on the map has no line. */
   const RULE = { auto: 'App decides', sail: 'Sail only', engine: 'Engine' }, OWN = '#1B1F23', POINT = /^Point \d+$/;
-  const mine = () => S.mine.stops.length > 0 || S.mine.rules.some(r => r !== 'auto'), ownParams = t0 => ({ ...params(t0), stops: S.mine.stops.map(z => { const [x, y] = here(z); return { x, y, stay: z.stay || 0 }; }), rules: S.mine.rules.slice(), way: S.mine.way ? S.mine.way.map(p => R.plane.toXY(...p)) : null });
+  const mine = () => S.mine.stops.length > 0 || S.mine.rules.some(r => r !== 'auto'), ownParams = t0 => ({ ...params(t0), stops: S.mine.stops.map(z => { const [x, y] = here(z); return { x, y, stay: z.stay || 0 }; }), rules: S.mine.rules.slice(), way: S.mine.way ? S.mine.way.map(p => R.plane.toXY(...p)) : null, base: S.mine.way ? S.mine.base || 0 : 0 });
   const endName = k => S.names[k] === MINE ? k ? 'the finish' : 'the start' : S.names[k], spotName = k => k < 0 ? endName(0) : k < S.mine.stops.length ? S.mine.stops[k].name : endName(1), lineOf = r => r.points.map(p => latlon(...p));
   function planOwn() {
     S.own = null; S.ownFault = null; S.ownJob = 0; if (!mine() || S.mode === 'nights' || !S.mode) { listWay(); return; }
@@ -393,9 +394,9 @@
   }
   // on: { i: the route that was pulled, leg }. Without it the point comes from a click on the map
   function addStop(q, on) {
-    const e = pointAt(q), z = { lat: e.lat, lon: e.lon, name: e.name === MINE ? '' : e.name, stay: 0, port: e.name !== MINE }, r = on ? S.routes[on.i] : null, sel = S.routes[S.sel], again = r && !r.own && S.mine.stops.length > 0;
+    const e = pointAt(q), z = { lat: e.lat, lon: e.lon, name: e.name === MINE ? '' : e.name, stay: 0, port: e.name !== MINE }, r = on ? S.routes[on.i] : null, again = r && !r.own && S.mine.stops.length > 0;
     change(m => {
-      if (r && !r.own || !mine()) { const line = r || sel; m.stops = [z]; m.rules = ['auto', 'auto']; m.way = line && !line.legs ? lineOf(line) : null; }
+      if (r && !r.own || !mine()) { m.stops = [z]; m.rules = ['auto', 'auto']; m.way = r && !r.legs ? lineOf(r) : null; m.base = r ? r.hours : 0; }
       else { const k = r ? on.leg : stretch(z); m.stops.splice(k, 0, z); m.rules.splice(k, 0, m.rules[k]); }
     }, again ? `Your route now follows route ${on.i + 1}.` : 'Point added. Drag it to move it.');
   }
@@ -638,7 +639,7 @@
   map.on('line', (on, q) => {
     const r = S.routes[on.i], own = r.own, k = own ? on.leg : 0, leg = own ? own.legs[k] : r, m = $('menu'), now = own ? S.mine.rules[k] : 'auto'; if (r.legs || own && own.legs.length !== S.mine.rules.length) return;
     m.innerHTML = `<h2>${html(big(own ? spotName(k - 1) : endName(0)))} to ${html(own ? spotName(k) : endName(1))}</h2><p>${dur(leg.hours)}, ${leg.nm.toFixed(leg.nm < 10 ? 1 : 0)} nautical miles${leg.engine > 0.02 ? `, engine on for ${dur(leg.engine)}` : ', no engine'}.</p><div class="trio" role="group" aria-label="Sail or engine on this stretch">${RULES.map(v => `<button type="button" data-do="${v}" aria-pressed="${v === now}">${RULE[v]}</button>`).join('')}</div><div class="pair one"><button type="button" data-do="add"><i class="point"></i>Add a point here</button></div>`;
-    m.onclick = z => { const b = z.target.closest('[data-do]'), v = b && b.dataset.do; if (!b) return; shut(); if (v === 'add') addStop(q, on); else if (v !== now) change(s => { if (!own) { s.stops = []; s.rules = [v]; s.way = lineOf(r); } else { s.rules[k] = v; if (!s.stops.length && v === 'auto') s.way = null; } }, ''); }; openAt(q.x, q.y);
+    m.onclick = z => { const b = z.target.closest('[data-do]'), v = b && b.dataset.do; if (!b) return; shut(); if (v === 'add') addStop(q, on); else if (v !== now) change(s => { if (!own) { s.stops = []; s.rules = [v]; s.way = lineOf(r); s.base = r.hours; } else { s.rules[k] = v; if (!s.stops.length && v === 'auto') s.way = null; } }, ''); }; openAt(q.x, q.y);
   });
   map.on('stop', (k, how, q) => {
     const z = S.mine.stops[k]; if (!z) return; if (how === 'done') { const e = pointAt(q); change(m => { const s = m.stops[k], auto = POINT.test(s.name) || s.port; Object.assign(s, { lat: e.lat, lon: e.lon }); if (e.name !== MINE) { s.name = e.name; s.port = true; } else if (auto) { s.name = ''; delete s.port; } }, 'Point moved.'); return; }

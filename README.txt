@@ -83,8 +83,9 @@ YOUR OWN POINTS
 
   Click on a point, or use the list, to give it a name, to tell how many hours you stay there, or to
   remove it. Drag it to move it. "Undo" or Ctrl+Z takes back the last change.
-  Between the points the route stays near the line that you pulled. When a point lies on land or in
-  shallow water, the route passes as near as it can, and the list tells how far away that is.
+  Between the points the route stays near the line that you pulled, unless another way through your
+  points is much quicker. When a point lies on land or in shallow water, the route passes as near as it
+  can, and the list tells how far away that is.
   Plans with night stops do not use your points. Give a point some hours to stay instead.
 
 

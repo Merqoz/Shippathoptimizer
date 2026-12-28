@@ -28,17 +28,20 @@ function workerMain(E) {
    * p.stops: [{ x, y, stay: hours }], p.rules: one more than the stops, p.way: the line that was pulled, [[x, y], ...]. Away from the points the route stays beside it.
    * Gives { legs, stops: where the route passes them }, or { stuck: the stretch where there is no way } */
   function own(p) {
-    const [g0, pol, o0] = plan(p), places = p.stops.map(s => [s.x, s.y]), [g, nodes] = places.length ? E.pinned(g0, places, o0.piece, [o0.from, o0.to]) : [g0, []], way = [o0.from, ...nodes, o0.to], legs = []; let t = p.t0, lane = null;
+    const [g0, pol, o0] = plan(p), places = p.stops.map(s => [s.x, s.y]), [g, nodes] = places.length ? E.pinned(g0, places, o0.piece, [o0.from, o0.to]) : [g0, []], way = [o0.from, ...nodes, o0.to]; let lane = null;
     if (p.way && p.way.length > 1) { lane = E.besides(g, p.way, 7); for (const [x, y] of places) { const r = 1.4 * E.distTo(p.way, x, y) + 8 * g.S * g.cell; for (let a = 0; a < g.n; a++) if ((g.X[a] - x) ** 2 + (g.Y[a] - y) ** 2 < r * r) lane[a] = 1; } }
-    for (let k = 0; k + 1 < way.length; k++) {
-      const { stops, rules, way: line, ...plain } = p, rule = rules[k] || 'auto', dock = [k === 0 && p.dock[0], k + 2 === way.length && p.dock[1]], q = { ...o0, from: way[k], to: way[k + 1], t0: t, leadOnly: true, dock: chart.cell > 125 ? [false, false] : dock, engine: rule === 'sail' ? 0 : o0.engine, only: rule === 'engine' };
+    const through = lane => { const legs = []; let t = p.t0; for (let k = 0; k + 1 < way.length; k++) {
+      const { stops, rules, way: line, base, ...plain } = p, rule = rules[k] || 'auto', dock = [k === 0 && p.dock[0], k + 2 === way.length && p.dock[1]], q = { ...o0, from: way[k], to: way[k + 1], t0: t, leadOnly: true, dock: chart.cell > 125 ? [false, false] : dock, engine: rule === 'sail' ? 0 : o0.engine, only: rule === 'engine' };
       let [r] = lane ? E.alternatives(g, wx, pol, { ...q, mask: lane }) : []; if (!r) [r] = E.alternatives(g, wx, pol, q); if (!r) return { stuck: k };
       // what the current does: the same way through still water
       const beside = E.besides(g, r.points), [a, b] = o0.still ? [] : [true, false].map(still => E.search(g, wx, pol, { ...q, mask: beside, still })); r.noCurrent = a && a.end >= 0 && b.end >= 0 ? r.hours + a.hours - b.hours : r.hours;
       const from = [g.X[way[k]], g.Y[way[k]]], to = [g.X[way[k + 1]], g.Y[way[k + 1]]], last = legs[k - 1], lost = last && !stops[k - 1].stay ? E.turn(last.modes[last.modes.length - 1], r.modes[0], q) : 0; if (lost) later(r, lost);
       legs.push({ ...name(r), rule, p: { ...plain, from, to, t0: t, rule, dock } }); t = r.arrive + (k < stops.length ? stops[k].stay || 0 : 0);
     }
-    return { legs, stops: nodes.map(a => [g.X[a], g.Y[a]]) };
+    return { legs, hours: legs.reduce((s, r) => s + r.hours, 0) }; };
+    // beside the line, unless the points cost much more there than they need to: then the best way through them
+    let r = through(lane); if (lane && p.base && r.hours - p.base > 0.4 + 0.04 * p.base) { const free = through(null); if (free.legs && free.hours < r.hours - 0.5 * (r.hours - p.base)) r = free; }
+    return r.legs ? { legs: r.legs, stops: nodes.map(a => [g.X[a], g.Y[a]]) } : r;
   }
   // the same route a little later: the time for the turn, or for starting or stopping the engine, at the point where it begins
   function later(r, d) { for (const l of r.log) l[0] += d; r.log.unshift([r.log[0][0] - d, ...r.log[0].slice(1)]); for (const q of r.power) { q.on += d; q.off += d; } for (const z of r.sails) { z.t0 += d; z.t1 += d; } r.arrive += d; r.hours += d; r.noCurrent += d; }
