@@ -119,7 +119,9 @@
   for (const k of ['count', 'apart', 'limit', 'gust', 'wave', 'zigzag', 'longest', 'night']) $(k).value = store.get(k, $(k).value);
   $('tide').checked = store.get('tide', true);
   const boat = makeBoat({ E, store, changed: () => { margin(); again(); } });
-  function margin() { const b = boat.params(); if (!R.home) { $('margin').textContent = `Routes keep about ${b.room > 150 ? b.room : 150} m from land where there is room. Outside the chart between Bergen and Haugesund the app knows no depths, rocks, bridges or local rules. Planning aid only: check the official chart and notices before you sail.`; return; } $('margin').textContent = `Routes keep ${b.room > 150 ? `${b.room} m from water charted under ${b.draft > 4 ? 10 : 5} m where there is room, about 150 m where there is less` : `about 150 m from water charted under ${b.draft > 4 ? 10 : 5} m`}, and 40 m in the main fairways. Other boats and local rules are not included. Planning aid only: check the official chart and notices before you sail.`; }
+  // out in the world, where the app knows only the coast? On the start screen that depends on the two ports
+  const far = () => { const [a, b] = S.ends; return !R.home || document.body.classList.contains('first') && !!a && !!b && !(inside(a) && inside(b)); };
+  function margin() { const b = boat.params(); if (far()) { $('margin').textContent = `Routes keep about ${b.room > 150 ? b.room : 150} m from land where there is room. Outside the chart between Bergen and Haugesund the app knows no depths, rocks, bridges or local rules. Planning aid only: check the official chart and notices before you sail.`; return; } $('margin').textContent = `Routes keep ${b.room > 150 ? `${b.room} m from water charted under ${b.draft > 4 ? 10 : 5} m where there is room, about 150 m where there is less` : `about 150 m from water charted under ${b.draft > 4 ? 10 : 5} m`}, and 40 m in the main fairways. Other boats and local rules are not included. Planning aid only: check the official chart and notices before you sail.`; }
   const val = k => { const e = $(k), v = parseFloat(e.value); return Math.max(+e.min, Math.min(+e.max, Number.isFinite(v) ? v : +e.defaultValue)); };
   const here = e => R.plane.toXY(e.lat, e.lon);                          // a place on the flat map of the region
   // the person's circles that lie in this region
@@ -142,6 +144,7 @@
   // the start screen: the time of a start now, by the clock of the place where the trip starts
   function firstWords() {
     const [a, b] = S.ends, sample = HOME.src.kind !== 'live' && inside(a) && inside(b), f = words(a.zone || HOME.zone), now = new Date(), t = f.t.format(now);
+    if (document.body.classList.contains('first')) about();
     $('firstNow').textContent = sample ? `${t}, on a sample day from 2015 as long as today's forecast is missing` : `${t}, ${f.full.format(now)}${t !== hhmmHere(now) ? `, the time in ${zoneName(a.zone)}` : ''}`;
   }
   const hhmmHere = d => new Intl.DateTimeFormat('en-GB', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(d), zoneName = z => String(z || '').replace(/_/g, ' ').replace(/^.*\//, '');
@@ -277,13 +280,13 @@
       const place = k => html(k < 0 ? S.names[0] === 'My point' ? 'the start' : S.names[0] : k < r.stays.length ? r.stays[k].name : S.names[1] === 'My point' ? 'the finish' : S.names[1]);
       out.push(...r.legs.map((q, k) => `<b>${big(when(q.arrive - q.hours)).replace(/^(\S+) (\S+)$/, '$2 $1')} to ${hhmm(q.arrive)}:</b> ${place(k - 1)} to ${place(k)}, ${q.nm.toFixed(0)} nautical miles, wind to ${Math.round(q.maxWind)} kn, ${q.tacks + q.gybes ? count(q) : 'no turns'}.`));
     } else if (S.routes.length > 1) {
-      const quick = S.routes.reduce((a, c) => c.hours < a.hours - 1 / 60 ? c : a, b);
-      if (i === 0) out.push(quick === b ? `<b>Why this one:</b> it is the quickest of the ${S.routes.length}${lim ? ', with ' + windy(b) : ''}.` : `<b>Why this one:</b> route ${S.routes.indexOf(quick) + 1} is ${dur(b.hours - quick.hours)} quicker, but has ${windy(quick)}. This one has ${b.overHours > 0.08 ? dur(b.overHours) : 'nothing'}.`);
-      else { const m = r.hours - b.hours; out.push(`<b>Against the best choice:</b> ${Math.abs(m) < 1 / 60 ? 'the same time' : dur(Math.abs(m)) + (m > 0 ? ' longer' : ' quicker')}${lim ? ', with ' + windy(r) : ''}.`); }
+      const mins = q => Math.round(q.hours * 60), quick = S.routes.reduce((a, c) => mins(c) < mins(a) ? c : a, b), swings = q => q.tacks + q.gybes;
+      if (i === 0) out.push(quick === b ? `<b>Why this one:</b> it is the quickest of the ${S.routes.length}${lim ? ', with ' + windy(b) : ''}.` : `<b>Why this one:</b> route ${S.routes.indexOf(quick) + 1} is ${dur((mins(b) - mins(quick)) / 60)} quicker, but ${quick.overHours > b.overHours + 0.08 ? `has ${windy(quick)}. This one has ${b.overHours > 0.08 ? dur(b.overHours) : 'nothing'}` : lim && quick.strain > b.strain * 1.05 + 0.02 ? 'goes further above your limits' : swings(quick) > swings(b) ? 'has more turns in tight water' : R.home ? 'passes closer to the shallows' : 'passes closer to land'}.`);
+      else { const m = (mins(r) - mins(b)) / 60; out.push(`<b>Against the best choice:</b> ${!m ? 'the same time' : dur(Math.abs(m)) + (m > 0 ? ' longer' : ' quicker')}${lim ? ', with ' + windy(r) : ''}.`); }
     }
     if (!R.home) {
       const e = S.ends, moved = [0, 1].map(k => R.moved && R.moved[k] > 0.6 ? e[k].kind === 3 ? `${html(e[k].name)} lies up a river that the app does not know. The trip ${k ? 'ends' : 'starts'} at the nearest sea, ${R.moved[k].toFixed(0)} nautical miles away.` : `The trip ${k ? 'ends' : 'starts'} ${R.moved[k].toFixed(1)} nautical miles from ${e[k].name === MINE ? 'your point' : html(e[k].name)}, at the nearest open water on this chart.` : '').filter(Boolean).join(' ');
-      out.unshift(`<span class="note"><b>No depths on this trip.</b> The app knows only the coast here. It keeps away from land, but not from shallows, rocks and bridges. ${R.chart.cell >= 75 ? `The trip is long, so it is worked out on squares of ${R.chart.cell} m, and narrow water is only roughly right. ` : ''}${R.chart.cell > 400 ? 'The smallest islands are missing on such a long trip. ' : ''}Check the official chart.</span>`); if (moved) out.push(`<span class="soft">${moved}</span>`);
+      out.unshift(`<span class="note"><b>No depths and no tide on this trip.</b> The app knows only the coast here. It keeps away from land, but not from shallows, rocks and bridges, and the times leave out the tidal stream. ${R.chart.cell >= 75 ? `The trip is long, so it is worked out on squares of ${R.chart.cell} m, and narrow water is only roughly right. ` : ''}${R.chart.cell > 400 ? 'The smallest islands are missing on such a long trip. ' : ''}Check the official chart and the tide tables.</span>`); if (moved) out.push(`<span class="soft">${moved}</span>`);
     }
     out.push('<span id="sure"></span>');
     out.push(`<b>Weather:</b> wind to ${Math.round(r.maxWind)} kn${part(r.windyHours, 'limit', '')}, gusts to ${Math.round(r.maxGust)} kn${part(r.gustyHours, 'gust', '')}, waves to ${r.maxWave.toFixed(1)} m${part(r.roughHours, 'wave', '')}.${src.gustKind === 'met' && src.waveKind === 'met' ? '' : ` The ${src.gustKind === 'met' ? 'waves are' : src.waveKind === 'met' ? 'gusts are' : 'gusts and waves are'} estimated.`}`);
@@ -553,12 +556,13 @@
   /* ---------- where the data comes from ---------- */
   function about() {
     const est = [src.gustKind === 'met' ? '' : 'gusts', src.waveKind === 'met' ? '' : 'waves'].filter(Boolean).join(' and '), old = src.kind !== 'archive' ? Math.round((Date.now() - Date.parse(src.fetched)) / 36e5) : 0, stale = old > (src.kind === 'world' ? 30 : 9), got = Date.parse(src.fetched) ? `${F.t.format(new Date(src.fetched))}, ${F.full.format(new Date(src.fetched))}` : '', zone = zoneName(R.zone || Intl.DateTimeFormat().resolvedOptions().timeZone);
-    $('source').innerHTML = (src.kind === 'world'
+    $('source').innerHTML = (R.home && far() ? '<p>This trip leaves the detailed chart, the frame between Bergen and Haugesund. It uses the forecast of ECMWF for the whole world, ten days ahead.</p>'
+      : src.kind === 'world'
       ? `<p${stale ? ' class="old"' : ''}>${stale ? `<b>This forecast is ${old} hours old.</b> ` : ''}Wind, gusts, waves${src.streamsToo ? ' and sea currents (without the tide)' : ''}: © ECMWF, the forecast for the whole world, a point every 28 km and every 3 hours, from ${when(0)} to ${F.full.format(at(src.hours))}. ${got ? `Fetched ${got}. ` : ''}Near land and in fjords the real wind can be quite different.</p><p>Times on this trip are the local time in ${html(zone)}.</p>`
       : src.kind === 'live'
       ? `<p${stale ? ' class="old"' : ''}>${stale ? `<b>This forecast is ${old} hours old.</b> ` : ''}${src.fine ? 'Wind every kilometre, current with tide every 800 m' : 'Wind and current with tide, the simpler forecast'}: MET Norway, from ${when(0)} to ${when(src.hours - 1)}. ${got ? `Downloaded ${got}. ` : ''}${est ? `The ${est} are estimated. ` : ''}${web ? stale ? 'This page should get a new one about every three hours. Something may have stopped it.' : 'This page gets a new forecast about every three hours. Reload it to see the newest.' : 'Close the app and run Start.bat again for a newer forecast.'}</p>`
       : `<p class="old"><b>Sample forecast.</b> This is MET Norway's real wind and current for 16 to 18 November 2015. The gusts and waves are estimated. ${trouble ? 'Today\'s forecast could not be used: ' + html(trouble) : web ? 'Today\'s forecast has not reached this page yet. Reload it in a while.' : 'Run Start.bat while online to get today\'s forecast.'}</p>`)
-      + (!R.home ? '' : src.tide.length ? '<p>High and low water in Bergen: Kartverket. The stream in the narrow sounds follows the pilot book, Den norske los.</p>' : '<p class="old">No tide table was found, so the stream in the narrow sounds is only as good as the forecast.</p>') + '<p id="margin"></p>';
+      + (far() ? '' : src.tide.length ? '<p>High and low water in Bergen: Kartverket. The stream in the narrow sounds follows the pilot book, Den norske los.</p>' : '<p class="old">No tide table was found, so the stream in the narrow sounds is only as good as the forecast.</p>') + '<p id="margin"></p>';
     margin(); $('tideText').textContent = R.home ? 'Use in the calculation' : 'Use the sea current (no tide)'; $('credit').textContent = 'Coast © OpenStreetMap, depths © Kartverket. Not for navigation.';
   }
 

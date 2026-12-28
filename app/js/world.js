@@ -52,11 +52,16 @@ function makeWorld(use) {
   /* ---------- ports ---------- */
   // { name, also, cc, lat, lon, kind: 0 town with a port, 1 harbour, 2 marina, 3 town up a river, rank: 0 to 15, zone }
   let ports = [], names = null; const cells = new Map(), plain = s => s.toLowerCase().replace(/[øö]/g, 'o').replace(/[æä]/g, 'a').replace(/ß/g, 'ss').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/þ/g, 'th').replace(/ð/g, 'd').replace(/œ/g, 'oe').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\baa/g, 'a').replace(/[^a-z0-9]+/g, ' ').trim();
+  // the ways somebody may type a name: Nuku'alofa or Nukualofa, Saint-Malo or St Malo, Lübeck or Luebeck
+  function forms(s) {
+    const f = new Set([plain(s)]), mark = /['’ʻʼ`´]/g, saint = /\b(saint|sainte|sankt)\b/gi; if (mark.test(s)) f.add(plain(s.replace(mark, ''))); if (saint.test(s)) f.add(plain(s.replace(saint, 'st'))); else if (/\bst\b/i.test(s)) f.add(plain(s.replace(/\bst\b/gi, 'saint')));
+    if (/[äöüøæå]/i.test(s)) f.add(plain(s.toLowerCase().replace(/[öø]/g, 'oe').replace(/[äæ]/g, 'ae').replace(/ü/g, 'ue').replace(/å/g, 'aa'))); return [...f];
+  }
   async function readPorts(P) {
     const b = await unzip(P.data), n = P.n; let p = 0; const num = () => { let v = 0, s = 0, c; do { c = b[p++]; v += (c & 127) * 2 ** s; s += 7; } while (c & 128); return v % 2 ? -(v + 1) / 2 : v / 2; }, la = new Int32Array(n), lo = new Int32Array(n); let a = 0, c = 0;
     for (let k = 0; k < n; k++) { a += num(); c += num(); la[k] = a; lo[k] = c; } const kind = p, land = p + n, zone = p + 2 * n, text = new TextDecoder().decode(b.subarray(p + 4 * n)).split('\n');
     ports = Array.from({ length: n }, (_, k) => { const [name, also] = text[k].split('\t'); return { name, also: also || '', cc: P.land[b[land + k]], lat: la[k] / 1e4, lon: lo[k] / 1e4, kind: b[kind + k] & 3, rank: b[kind + k] >> 2, zone: P.zones[b[zone + 2 * k] + 256 * b[zone + 2 * k + 1]] }; });
-    ports.forEach((q, k) => { const id = Math.floor(q.lat) * 1000 + Math.floor(q.lon); if (!cells.has(id)) cells.set(id, []); cells.get(id).push(q); }); names = ports.map(q => ' ' + plain(q.name) + (q.also ? ' | ' + plain(q.also) : '')); return ports;
+    ports.forEach((q, k) => { const id = Math.floor(q.lat) * 1000 + Math.floor(q.lon); if (!cells.has(id)) cells.set(id, []); cells.get(id).push(q); }); names = ports.map(q => ' ' + [...forms(q.name), ...(q.also ? forms(q.also) : [])].join(' | ')); return ports;
   }
   // ports in a box, the most important first
   function inBox(S, W, N, Ea, least = 0) { const out = []; if ((N - S) * (Ea - W) > 1500) { for (const q of ports) if (q.rank >= least && q.lat >= S && q.lat <= N) { let l = q.lon; while (l < W) l += 360; while (l > W + 360) l -= 360; if (l <= Ea) out.push(q); } } else for (let j = Math.floor(S); j <= Math.floor(N); j++) for (let i = Math.floor(W); i <= Math.floor(Ea); i++) for (const q of cells.get(j * 1000 + ((i + 180) % 360 + 360) % 360 - 180) || []) if (q.rank >= least && q.lat >= S && q.lat <= N) out.push(q); return out.sort((a, b) => b.rank - a.rank); }

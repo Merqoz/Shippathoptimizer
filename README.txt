@@ -64,7 +64,8 @@ INSIDE AND OUTSIDE THE DETAILED CHART
   bridges, and it says so above the text about each route. Also different out there:
     Wind, gusts, waves    come from ECMWF, for the whole world, a point every 28 km, ten days ahead.
                           Near land and in fjords the real wind can be quite different.
-    Current               is the slow drift of the ocean. The tide is not in it.
+    Current               is the slow drift of the ocean. The tide is not in it. Where the tidal stream
+                          is strong, as in the English Channel, the times can be hours wrong.
     Long trips            are worked out on larger squares: 25 m for short trips, 100 m for 300 nautical
                           miles, 1 km across an ocean. Narrow water is then only roughly right. The text
                           tells how large the squares are.
@@ -76,7 +77,8 @@ INSIDE AND OUTSIDE THE DETAILED CHART
 
 
 START NOW, BEST TIME OR NIGHT STOPS
-  Start now     Up to six different routes, leaving now.
+  Start now     Up to six different routes, leaving now. The best one is drawn first and the others follow.
+                A trip outside the detailed chart can take up to a minute.
   Best time     Works out the best route for every hour of the next 24 and compares them.
   Night stops   Looks at the forecast, two and a half days or more, and asks: when should I leave, and
                 should I sleep in a harbour on the way? It compares the harbours that are little of a

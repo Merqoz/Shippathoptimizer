@@ -19,7 +19,7 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 - **Your boat:** photo, draft, mast height and polar. It reads a polar from a CSV file or from a picture of the graph.
 - **How sure:** checks each trip against 30 versions of the forecast.
 
-Outside the frame between Bergen and Haugesund the app knows only the coast. It keeps away from land, but not from shallows, rocks and bridges.
+Outside the frame between Bergen and Haugesund the app knows only the coast. It keeps away from land, but not from shallows, rocks and bridges, and it leaves out the tide.
 
 The full guide is in [README.txt](README.txt).
 
