@@ -208,7 +208,7 @@ function makeMap(base, over, E, info) {
   }
   // the light that was clicked: which colour is seen from where, as far as an eye on the deck of a small boat sees it in clear weather
   function beam(m) {
-    const l = m.light, [x, y] = seat(m), most = 3 * (w + h), up = LIGHTS.horizon(l.h || 4, 2.5); for (const c of marks.cuts(l)) { const r = Math.min(most, Math.min(LIGHTS.range(l, c.c), up) * 1852 * metre(m.lat)), a = (c.from + 90) * RAD, all = LIGHTS.width(c) > 359.9; ox.beginPath(); if (!all) ox.moveTo(x, y); ox.arc(x, y, r, a, a + LIGHTS.width(c) * RAD); if (!all) ox.closePath(); ox.fillStyle = '#fff'; ox.globalAlpha = 0.42; ox.fill(); ox.fillStyle = marks.GLOW[c.c] || marks.GLOW.W; ox.globalAlpha = 0.34; ox.fill(); ox.globalAlpha = 0.75; ox.strokeStyle = '#3B4850'; ox.lineWidth = 0.9; ox.stroke(); } ox.globalAlpha = 1;
+    const l = m.light, [x, y] = seat(m), most = 3 * (w + h), up = LIGHTS.horizon(l.h || 4, 2.5); for (const c of marks.cuts(l)) { const r = Math.min(most, Math.min(LIGHTS.range(l, c.c), up) * 1852 * metre(m.lat)), a = (c.from + 90) * RAD, all = LIGHTS.width(c) > 359.9; ox.beginPath(); if (!all) ox.moveTo(x, y); ox.arc(x, y, r, a, a + LIGHTS.width(c) * RAD); if (!all) ox.closePath(); ox.fillStyle = '#fff'; ox.globalAlpha = 0.42; ox.fill(); ox.fillStyle = c.c === '?' ? '#fff' : marks.GLOW[c.c] || marks.GLOW.W; ox.globalAlpha = 0.34; ox.fill(); ox.globalAlpha = 0.75; ox.strokeStyle = '#3B4850'; ox.lineWidth = 0.9; ox.stroke(); } ox.globalAlpha = 1;
   }
   // name and rhythm beside the lights, where there is room: the strong ones first
   function markNames() {

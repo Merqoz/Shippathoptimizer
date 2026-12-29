@@ -13,6 +13,8 @@ const LIGHTS = (() => {
   function seen(l, bearing, second = 0) {
     if (l.cut.length) { const c = sector(l, bearing); return c ? c.c : ''; } if (l.beat.letters !== 'Al' || l.colours.length < 2) return l.colours[0] || 'W'; const n = l.colours.length, P = l.beat.period || 4 * n; return l.colours[Math.min(n - 1, Math.floor(((second % P) + P) % P / (P / n)))];
   }
+  // several colours, but the list does not say from where each is seen. Then the answer above is only the first of them
+  const unsure = l => l.colours.length > 1 && !l.cut.length && l.beat.letters !== 'Al', tone = (l, c) => unsure(l) ? [...l.colours].map(k => NAME[k] || k).join(' or ') : NAME[c] || c;
   // how bright it is at this second: 0 dark, 1 full
   function bright(l, second) {
     const t = l.beat.turns; if (!t.length) return 1; const low = l.beat.letters === 'FFl' ? 0.3 : 0; let P = 0; for (const v of t) P += v; let s = ((second % P) + P) % P;
@@ -49,6 +51,6 @@ const LIGHTS = (() => {
     if (m.kind === 'perch' || m.kind === 'cairn' || m.kind === 'beacon') return [big(thing), m.dir >= 0 ? `The pointer shows where the safe water is: pass ${POINT[Math.round(m.dir / 45) % 8]} of it.` : 'It stands on a rock or in shallow water. Keep clear of it.'];
     return [big(paint ? `${paint} ${thing}` : thing), ''];
   }
-  return { seen, sector, bright, range, horizon, beat, text, words, mark, colours, lit, buoy, NAME, turn, width };
+  return { seen, sector, unsure, tone, bright, range, horizon, beat, text, words, mark, colours, lit, buoy, NAME, turn, width };
 })();
 if (typeof module !== 'undefined') module.exports = LIGHTS;

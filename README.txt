@@ -59,6 +59,7 @@ SEA MARKS
     Star with a coloured ring    a light with sectors. Each colour stands on the side from which you see it.
                                  White is drawn yellow, as on a chart. A whole ring: seen from all sides.
     Star with a drop of colour   a smaller light in that colour
+                                 Purple: it has several colours, but the list does not say where each is seen.
     Leaning, with a ring below   a buoy, in its own colours. With cones on top: pass on the side they tell.
                                  With a drop of colour: it carries a light.
     Pole with an arrow           a perch. Its pointer shows the side where the water is safe.
