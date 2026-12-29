@@ -1,10 +1,11 @@
-# Gets the ferry lines of Europe for the other ships in the simulator, from OpenStreetMap. Runs only when its program changes, or by hand.
+# Gets the ferry lines of Europe for the other ships in the simulator, from OpenStreetMap. Runs by hand, or when its program changes on the branch "ships":
+# it asks the servers of OpenStreetMap for half an hour, so not more often than needed.
 # The result is put on a branch of its own, "ferry-lines". From there it was copied to app/addons/sim3d/data/ferries.js.
 name: Ferry lines
 
 on:
   push:
-    branches: [main, ships]
+    branches: [ships]
     paths: ['world/ferries.py']
   workflow_dispatch:
 
