@@ -5,14 +5,14 @@
  * Routes, wind and current come on the flat map of their region, in metres; region.plane leads back to latitude and longitude. */
 function makeMap(base, over, E, info) {
   'use strict';
-  const { PLANE, LAND: PIECES, world, home, places, flow, ground } = info, { mercX, mercY, lonOf, latOf } = PLANE;
+  const { PLANE, LAND: PIECES, world, home, places, flow, ground, marks } = info, { mercX, mercY, lonOf, latOf } = PLANE;
   const INK = '#000', LAND = '#FFF4B8', SHORE = '#4A4530', SEA = '#E4EFF5', TIDE = '#00688A', GRID = 'rgba(0,70,100,.16)', EARTH = 40075016.7, FONT = '"Schibsted Grotesk", sans-serif', RAD = Math.PI / 180;
   const KIND = { motor: { color: '#8A5A00', wash: 'rgba(245,196,107,.22)', text: 'Engine on' }, engine: { color: '#0B6B35', wash: 'rgba(11,107,53,.10)', text: 'Engine off' }, out: { color: '#A3201D', wash: 'rgba(163,32,29,.10)', text: 'Keep out' } };
   const bx = base.getContext('2d'), gx = ground.getContext('2d'), ox = over.getContext('2d');
   const V = { x: mercX(5.2), y: mercY(60), k: 60000 };              // centre, and pixels for the whole width of the world
-  const show = { layer: 'wind', ports: true, official: false, marks: false };      // layer: wind, gust, wave, current or nothing
+  const show = { layer: 'wind', ports: true, official: false, marks: true };      // layer: wind, gust, wave, current or nothing
   const sky = SKY.layer(flow, { PLANE, world, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, few: matchMedia('(pointer: coarse)').matches }); let skyDirty = false;
-  let w = 0, h = 0, dpr = 1, region = null, routes = [], sel = 0, hot = -1, time = 0, ends = null, names = ['', ''], zones = [], zone = null, armed = null, boxes = [], covered = [], respot = true, last = null, drag = null, dirty = true, listeners = {}, still = 0, port = null, dots = [], stops = [], held = -1, ghost = null, tip = null, pulled = null, hint = true, drawing = false, aimAt = null, ruled = false;
+  let w = 0, h = 0, dpr = 1, region = null, routes = [], sel = 0, hot = -1, time = 0, ends = null, names = ['', ''], zones = [], zone = null, armed = null, boxes = [], covered = [], respot = true, last = null, drag = null, dirty = true, listeners = {}, still = 0, port = null, dots = [], stops = [], held = -1, ghost = null, tip = null, pulled = null, hint = true, drawing = false, aimAt = null, ruled = false, seen2 = [], mark = null, lamp = null;
   const emit = (n, ...a) => (listeners[n] || (() => {}))(...a); let overDirty = true; const dirtyOver = () => { overDirty = true; };
 
   /* ----- places on the screen ----- */
@@ -113,14 +113,15 @@ function makeMap(base, over, E, info) {
       if (!more && sheets.length > 1) sheets = sheets.slice(-2); const most = 260 / (dpr * dpr) + 60; if (top.tiles.size > most) for (const id of top.tiles.keys()) { const [i, j] = id.split('/').map(Number), x = i * SIZE + ax, y = j * SIZE + ay; if (x > w + 300 || y > h + 300 || x < -SIZE - 300 || y < -SIZE - 300) top.tiles.delete(id); if (top.tiles.size <= most * 0.8) break; }
     }
     if (region) { sky.look(V, w, h, dpr); if (weather()) sky.paint(bx, region.home ? 1 - 0.42 * Math.max(0, Math.min(1, (Zoom() - 10.4) / 1.6)) : 1); else sky.wipe(); }
-    if (show.official) raster('official'); if (show.marks) raster('marks');
+    if (show.official) raster('official');
     const o = base.getBoundingClientRect(); covered = info.covers().map(r => [r.left - o.left - 3, r.top - o.top - 3, r.right - o.left + 3, r.bottom - o.top + 3]); return more;
   }
+  marks.on(k => { if (k !== -1) dirtyOver(); else if (show.marks && !seen2.length && metre() > 1 / 260) emit('offline', 'marks'); });
   // a new piece of the coast has come: the pictures that show it are drawn again
   world.on((level, i, j) => {
     if (level === 0) { dirtyOver(); return; } if (level === -2) { emit('offline', 'coast'); return; } const L = level > 0 && PIECES.LEVELS[level]; for (const s of sheets) for (const [id, t] of s.tiles) { if (t.whole) continue; if (L) { const [a, b] = id.split('/').map(Number), S = SIZE / s.k, x = a * S - Math.floor(a * S), x0 = i * L.w / 360, y1 = mercY(-90 + j * L.h), y0 = mercY(Math.min(85.05, -90 + (j + 1) * L.h)); if ((x > x0 + L.w / 360 || x + S < x0) && (x - 1 > x0 + L.w / 360 || x - 1 + S < x0) || b * S > y1 || (b + 1) * S < y0) continue; } t.stale = true; } dirty = true;
   });
-  const SOURCES = { official: (z, x, y) => `https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/${z}/${y}/${x}.png`, marks: (z, x, y) => `https://tiles.openseamap.org/seamark/${z}/${x}/${y}.png` }, RANGE = { official: [4, 18], marks: [9, 18] }, tiles = new Map(), fails = { official: 0, marks: 0 }, tried = new Map(), good = t => t && t.complete && !t.bad && t.naturalWidth;
+  const SOURCES = { official: (z, x, y) => `https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/${z}/${y}/${x}.png` }, RANGE = { official: [4, 18] }, tiles = new Map(), fails = { official: 0 }, tried = new Map(), good = t => t && t.complete && !t.bad && t.naturalWidth;
   function raster(kind) {
     const z = Math.min(RANGE[kind][1], Math.round(Math.log2(V.k * (dpr > 1 ? 1.6 : 1) / 256))); if (z < RANGE[kind][0]) return; const n = 2 ** z, size = V.k / n, ax = w / 2 - V.x * V.k, ay = h / 2 - V.y * V.k;
     for (let j = Math.max(0, Math.floor(-ay / size)); j < n && j * size + ay < h; j++) for (let q = Math.floor(-ax / size); q * size + ax < w; q++) {
@@ -179,7 +180,7 @@ function makeMap(base, over, E, info) {
     }
     circles(); const flags = stopSpots();
     const place = routes[sel] && !speck(routes[sel]) && signSpots(routes[sel]); for (let i = 0; i < routes.length; i++) routes[i].spot = findSpot(routes[i], i); const signs = place ? place() : []; if (respot) { respot = false; boxes = boxes.filter(b => !b.off); }
-    vanes(z); if (show.ports) harbours(z); if (ruled && !drawing) ruler();
+    if (lamp && lamp.light) beam(lamp); seamarks(); vanes(z); if (!show.official) for (const { m, x, y } of seen2) if (m.light && (metre() > 1 / 70 || marks.reach(m.light) >= 9.8)) { const b = marks.ringed(m) ? [x - 7, y - 7, x + 7, y + 7] : [x - 5, y - 5, x + 8, y + 8]; b.mark = true; boxes.push(b); } if (show.ports) harbours(z); if (ruled && !drawing) ruler();
     // routes: chosen one last, so it lies on top. Faint while a new one is drawn
     const order = routes.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
     for (const i of order) {
@@ -188,15 +189,45 @@ function makeMap(base, over, E, info) {
       for (const q of r.parts) { ox.setLineDash(q.engine ? [wide * 1.5, wide * 1.2] : []); ox.lineCap = q.engine ? 'butt' : 'round'; line(q.path); ox.stroke(); }      // dashed: under engine
       ox.setLineDash([]); ox.lineCap = 'round';
     }
-    ox.globalAlpha = 1; if (drawing) { if (!show.official) drawNames(ox, z); degrees(); plates(); sketch(); ends.forEach((p, i) => pin(p, i)); for (const f of flags) flag(f); return; }
+    ox.globalAlpha = 1; if (drawing) { markNames(); if (!show.official) drawNames(ox, z); degrees(); plates(); sketch(); ends.forEach((p, i) => pin(p, i)); for (const f of flags) flag(f); return; }
     for (const i of order) if (i !== sel && i !== hot) own(routes[i]);
-    if (!show.official) drawNames(ox, z); degrees(); plates();
+    markNames(); if (!show.official) drawNames(ox, z); degrees(); plates();
     for (const i of order) badge(routes[i], i);
     if (ends) ends.forEach((p, i) => pin(p, i));
     for (const q of signs) sign(q, routes[sel].color);
     if (pulled) string(); else if (ghost) handle(ghost.x, ghost.y, !tip);
-    for (const i of order) boat(routes[i], i); for (const f of flags) flag(f);
+    for (const i of order) boat(routes[i], i); for (const f of flags) flag(f); if (mark) plate();
   }
+
+  /* ----- lights, buoys and marks, with the symbols of a sea chart ----- */
+  // The official chart shows all of its own from here inwards: then the pointer still tells what each one is, but nothing is drawn over them
+  const OFFICIAL = 10.7, seat = m => put(m.X + Math.round(V.x - m.X), m.Y);
+  function seamarks() {
+    seen2 = []; if (!show.marks) return; const [N, W] = under(0, 0), S = under(0, h)[0], mpp = 1 / metre(); for (const list of marks.inView(S, W, N, W + w / V.k * 360, mpp)) for (const m of list) { if (m.from > V.k) break; const [x, y] = seat(m); if (x > -30 && y > -30 && x < w + 30 && y < h + 30) seen2.push({ m, x, y }); }
+    seen2.sort((a, b) => b.m.rank - a.m.rank); if (show.official && Zoom() > OFFICIAL) return; for (let k = Math.min(seen2.length, 1400) - 1; k >= 0; k--) marks.draw(ox, seen2[k].m, seen2[k].x, seen2[k].y, mpp, dpr);
+  }
+  // the light that was clicked: which colour is seen from where, as far as an eye on the deck of a small boat sees it in clear weather
+  function beam(m) {
+    const l = m.light, [x, y] = seat(m), most = 3 * (w + h), up = LIGHTS.horizon(l.h || 4, 2.5); for (const c of marks.cuts(l)) { const r = Math.min(most, Math.min(LIGHTS.range(l, c.c), up) * 1852 * metre(m.lat)), a = (c.from + 90) * RAD, all = LIGHTS.width(c) > 359.9; ox.beginPath(); if (!all) ox.moveTo(x, y); ox.arc(x, y, r, a, a + LIGHTS.width(c) * RAD); if (!all) ox.closePath(); ox.fillStyle = '#fff'; ox.globalAlpha = 0.42; ox.fill(); ox.fillStyle = marks.GLOW[c.c] || marks.GLOW.W; ox.globalAlpha = 0.34; ox.fill(); ox.globalAlpha = 0.75; ox.strokeStyle = '#3B4850'; ox.lineWidth = 0.9; ox.stroke(); } ox.globalAlpha = 1;
+  }
+  // name and rhythm beside the lights, where there is room: the strong ones first
+  function markNames() {
+    if (!seen2.length || show.official) return; const mpp = 1 / metre(), taken = [...boxes.filter(b => !b.mark), ...covered], pins = seen2.map(({ m, x, y }) => marks.ringed(m) ? [x - 7, y - 7, x + 7, y + 7] : [x - 5, y - 9, x + 5, y + 4]); let n = 0; ox.lineJoin = 'round'; ox.textBaseline = 'middle'; ox.textAlign = 'left';
+    seen2.forEach(({ m, x, y }, k) => {
+      const l = m.light; if (!l || !LIGHTS.lit(m) || n > 80 || mark && mark.m === m) return; const f = marks.reach(l), strong = l.main || f >= 9.8; if (mpp > (strong ? 230 : marks.ringed(m) ? 46 : 12)) return;
+      const lines = [m.name, ...(mpp > 120 ? [] : [l, ...(m.more || [])].slice(0, 3).map(LIGHTS.text))].filter(Boolean); if (!lines.length) return; const size = strong ? 12 : 11.5; let tw = 0; lines.forEach((t, i) => { ox.font = `${i || !m.name ? 500 : 700} ${size}px ${FONT}`; tw = Math.max(tw, ox.measureText(t).width); });
+      const R = (marks.ringed(m) ? marks.ring(m, mpp) : 11 * marks.scale(mpp)) + 4, H = lines.length * 6.6, hit = (a, b) => [taken, pins].some((q, i) => q.some((u, j) => !(i && j === k) && u[0] < a + tw + 2 && u[2] > a - 2 && u[1] < b + H && u[3] > b - H)), others = (a, b) => seen2.some((q, j) => j !== k && q.m.light && LIGHTS.lit(q.m) && Math.hypot(Math.max(a - q.x, 0, q.x - a - tw), Math.max(b - H - q.y, 0, q.y - b - H)) < R + 3),      // not where it could belong to another light
+        free = [[x + R, y], [x - R - tw, y], [x - tw / 2, y + R + H - 2], [x - tw / 2, y - R - H + 2]].find(([a, b]) => a > 2 && a + tw < w - 2 && b > H && b < h - H && !hit(a, b) && !others(a, b)); if (!free) return;
+      const [a, b] = free; taken.push([a - 2, b - H, a + tw + 2, b + H]); boxes.push([a - 2, b - H, a + tw + 2, b + H]); n++; lines.forEach((t, i) => { const v = b + (i - (lines.length - 1) / 2) * 13.2 + 0.5; ox.font = `${i || !m.name ? 500 : 700} ${size}px ${FONT}`; ox.strokeStyle = 'rgba(255,255,255,.9)'; ox.lineWidth = 3.2; ox.strokeText(t, a, v); ox.fillStyle = INK; ox.fillText(t, a, v); });
+    });
+  }
+  // the one under the pointer says what it is
+  function plate() {
+    const { m, x, y } = mark, l = m.light, R = marks.ringed(m) ? marks.ring(m, 1 / metre()) + 4 : 13; ox.beginPath(); ox.arc(x, y - (marks.ringed(m) ? 0 : 5), R, 0, 7); ox.strokeStyle = '#fff'; ox.lineWidth = 4; ox.stroke(); ox.strokeStyle = INK; ox.lineWidth = 1.6; ox.stroke();
+    const lines = [m.name || LIGHTS.mark(m)[0], ...(l && LIGHTS.lit(m) ? [l, ...(m.more || [])].slice(0, 3).map(LIGHTS.text) : m.name ? [LIGHTS.mark(m)[0]] : [])]; let tw = 0; lines.forEach((t, i) => { ox.font = `${i ? 500 : 700} 12.5px ${FONT}`; tw = Math.max(tw, ox.measureText(t).width); }); const H = lines.length * 15 + 8, a = x + R + 6 + tw + 14 < w ? x + R + 6 : x - R - 6 - tw - 14, b = Math.max(4, Math.min(h - H - 4, y - H / 2));
+    ox.fillStyle = '#fff'; ox.fillRect(a, b, tw + 14, H); ox.strokeStyle = INK; ox.lineWidth = 1; ox.strokeRect(a + 0.5, b + 0.5, tw + 13, H - 1); ox.fillStyle = INK; ox.textAlign = 'left'; ox.textBaseline = 'middle'; lines.forEach((t, i) => { ox.font = `${i ? 500 : 700} 12.5px ${FONT}`; ox.fillText(t, a + 7, b + 12 + i * 15); });
+  }
+  const nearMark = (px, py, finger) => { let b = null, bd = finger ? 20 : 11; for (const q of seen2) { const d = Math.hypot(q.x - px, q.y - (marks.ringed(q.m) ? 0 : 5) - py); if (d < bd) { bd = d; b = q; } } return b && { ...b, d: bd }; };
 
   /* ----- ports and names ----- */
   // from which zoom a port is shown, by its importance (0 to 15)
@@ -439,7 +470,7 @@ function makeMap(base, over, E, info) {
   const onPort = (q, [x, y]) => { const [a, b] = spot(q.lat, q.lon); return Math.hypot(a - x, b - y) < 6; };
   const pos = e => { const r = over.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   over.addEventListener('pointerdown', e => {
-    if (e.button) return; const p = pos(e), touch = e.pointerType === 'touch'; over.setPointerCapture(e.pointerId); fingers.set(e.pointerId, p); moved = 0; grabbed = p; const busy = armed || drawing, m = armed ? -1 : nearStop(...p, touch), n = busy || m >= 0 ? -1 : nearEnd(...p, touch), c = busy || m >= 0 || n >= 0 ? null : onCircle(...p, touch), l = busy || touch || m >= 0 || n >= 0 || c ? null : onLine(...p, 8); emit('down'); ghost = null;
+    if (e.button) return; const p = pos(e), touch = e.pointerType === 'touch'; over.setPointerCapture(e.pointerId); fingers.set(e.pointerId, p); moved = 0; grabbed = p; const busy = armed || drawing, m = armed ? -1 : nearStop(...p, touch), n = busy || m >= 0 ? -1 : nearEnd(...p, touch), c = busy || m >= 0 || n >= 0 ? null : onCircle(...p, touch), l = busy || touch || m >= 0 || n >= 0 || c ? null : onLine(...p, 8); emit('down'); ghost = mark = null;
     drag = fingers.size > 1 ? { pan: true } : m >= 0 ? { stop: m } : n >= 0 ? { end: n } : l ? { pull: l } : c && c[0] === zone && c[1] !== 'edge' ? { zone: c[0], how: c[1], lat: c[0].lat, lon: c[0].lon } : { pan: true };
   });
   over.addEventListener('pointermove', e => {
@@ -448,7 +479,7 @@ function makeMap(base, over, E, info) {
       if (drawing) { const m = nearStop(...p); held = m; aimAt = p; over.style.cursor = m >= 0 ? 'grab' : nearEnd(...p) === 1 ? 'pointer' : 'crosshair'; emit('point', under(...p)); dirtyOver(); return; }
       const m = armed ? -1 : nearStop(...p), n = armed || m >= 0 ? -1 : nearEnd(...p), c = armed || m >= 0 || n >= 0 ? null : onCircle(...p), q0 = armed || m >= 0 || n >= 0 || c ? null : nearPort(...p), g = armed || m >= 0 || n >= 0 || c || q0 && onPort(q0, p) ? null : onLine(...p, 8), q = g ? null : q0, r = armed || m >= 0 || n >= 0 || c || q ? -1 : nearRoute(...p); if (m !== held) { held = m; dirtyOver(); } if (g || ghost) { ghost = g; dirtyOver(); } over.style.cursor = armed ? 'crosshair' : m >= 0 || n >= 0 || g ? 'grab' : c ? c[1] === 'size' && c[0] === zone ? 'ew-resize' : c[0] === zone && c[1] === 'move' ? 'move' : 'pointer' : q || r >= 0 ? 'pointer' : 'default';
       const s = !armed && routes[sel] && (routes[sel].trims || []).find(q => { const [x, y] = scr(q.x, q.y); return Math.hypot(x - p[0], y - p[1]) < 11; }) || null; if (s !== tip) { tip = s; dirtyOver(); }
-      if (r !== hot) { hot = r; emit('hover', r); dirtyOver(); } if (q !== port) { port = q; dirtyOver(); } emit('point', under(...p)); return;
+      if (r !== hot) { hot = r; emit('hover', r); dirtyOver(); } if (q !== port) { port = q; dirtyOver(); } { const k = armed || m >= 0 || n >= 0 || c ? null : nearMark(...p), on = k && !(g && k.d > Math.hypot(g.x - p[0], g.y - p[1]) - 1) && !(q && onPort(q, p)) ? k : null; if (on ? !mark || mark.m !== on.m : mark) { mark = on; dirtyOver(); } if (on) { over.style.cursor = 'pointer'; if (ghost) { ghost = null; dirtyOver(); } } } emit('point', under(...p)); return;
     }
     moved += Math.hypot(p[0] - was[0], p[1] - was[1]);
     if (fingers.size === 2) { const o = [...fingers].find(([id]) => id !== e.pointerId)[1]; zoom(Math.hypot(p[0] - o[0], p[1] - o[1]) / Math.max(1, Math.hypot(was[0] - o[0], was[1] - o[1])), (p[0] + o[0]) / 2, (p[1] + o[1]) / 2); V.x -= (p[0] - was[0]) / 2 / V.k; V.y -= (p[1] - was[1]) / 2 / V.k; clampView(); }
@@ -466,11 +497,12 @@ function makeMap(base, over, E, info) {
     if (armed) { const f = armed; armed = null; over.style.cursor = 'default'; f({ lat, lon, port: nearPort(...p, touch) }); return; }
     if (drawing) { if (nearStop(...p, touch) >= 0) return; if (nearEnd(...p, touch) === 1) { emit('draw', 'done'); return; } const q = nearPort(...p, touch); emit('draw', 'add', { lat, lon, port: q && onPort(q, p) ? q : null }); return; }
     const s = nearStop(...p, touch); if (s >= 0) { emit('stop', s, 'pick', { x: p[0], y: p[1] }); return; } const c = nearEnd(...p, touch) >= 0 ? null : onCircle(...p, touch); if (c) { zone = c[0]; emit('zone', zone, 'pick', p); dirtyOver(); return; } if (zone) { zone = null; emit('zone', null, 'pick'); dirtyOver(); }
-    const q = nearPort(...p, touch), n = nearEnd(...p, touch), l = n >= 0 || q && onPort(q, p) ? null : onLine(...p, touch ? 16 : 8), r = q && !l || n >= 0 ? -1 : l ? sel : nearRoute(...p, touch);
+    const q = nearPort(...p, touch), n = nearEnd(...p, touch), l = n >= 0 || q && onPort(q, p) ? null : onLine(...p, touch ? 16 : 8), r = q && !l || n >= 0 ? -1 : l ? sel : nearRoute(...p, touch), k = n >= 0 ? null : nearMark(...p, touch);
+    if (k && !(l && k.d > Math.hypot(l.x - p[0], l.y - p[1]) - 1) && !(r >= 0 && !l && k.d > 7)) { emit('tap', { lat, lon, x: p[0], y: p[1], port: q && onPort(q, p) ? q : null, end: n, mark: k.m }); return; }
     if (l) { const [a, b] = under(l.x, l.y); emit('line', l, { lat: a, lon: b, x: p[0], y: p[1] }); return; } if (r >= 0) { emit('pick', r); return; } emit('tap', { lat, lon, x: p[0], y: p[1], port: q, end: n });
   };
   over.addEventListener('pointerup', up); over.addEventListener('pointercancel', up);
-  over.addEventListener('pointerleave', () => { if (aimAt) { aimAt = null; dirtyOver(); } if (ghost || tip || held >= 0) { ghost = tip = null; held = -1; dirtyOver(); } if (hot >= 0) { hot = -1; emit('hover', -1); dirtyOver(); } if (port) { port = null; dirtyOver(); } emit('point', null); });
+  over.addEventListener('pointerleave', () => { if (aimAt) { aimAt = null; dirtyOver(); } if (ghost || tip || held >= 0) { ghost = tip = null; held = -1; dirtyOver(); } if (hot >= 0) { hot = -1; emit('hover', -1); dirtyOver(); } if (port) { port = null; dirtyOver(); } if (mark) { mark = null; dirtyOver(); } emit('point', null); });
   over.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-Math.max(-240, Math.min(240, e.deltaY * (e.deltaMode ? 33 : 1))) * 0.0019), ...pos(e)); }, { passive: false });
   let finger = false; over.addEventListener('pointerdown', e => { finger = e.pointerType === 'touch'; });
   over.addEventListener('dblclick', e => { if (drawing) { if (!finger) emit('draw', 'done'); return; } emit('down'); zoom(2, ...pos(e)); });
@@ -500,6 +532,8 @@ function makeMap(base, over, E, info) {
     setStops(l) { stops = l.map(z => ({ ...z })); held = -1; dirtyOver(); },
     // drawing: every click puts a corner, the event "draw" tells. ruled: show the drawn lines below the route that was made of them
     draw(on) { drawing = on; aimAt = null; ghost = tip = port = null; hot = -1; respot = true; over.style.cursor = on ? 'crosshair' : 'default'; dirtyOver(); }, get drawing() { return drawing; }, set ruled(v) { ruled = v; dirtyOver(); }, set hint(v) { hint = v; },
-    setZones(l, z = null) { zones = l; zone = z; dirtyOver(); }, get zone() { return zone; }, pick(z) { zone = z; dirtyOver(); }, arm(f) { armed = f; over.style.cursor = f ? 'crosshair' : 'default'; }, get armed() { return !!armed; }, metre
+    setZones(l, z = null) { zones = l; zone = z; dirtyOver(); }, get zone() { return zone; }, pick(z) { zone = z; dirtyOver(); }, arm(f) { armed = f; over.style.cursor = f ? 'crosshair' : 'default'; }, get armed() { return !!armed; }, metre,
+    // show the sectors of a light over the whole map, or null for none
+    beam(m) { if (m !== lamp) { lamp = m; dirtyOver(); } }, get marks() { return seen2; }
   };
 }

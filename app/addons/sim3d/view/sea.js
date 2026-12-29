@@ -2,7 +2,7 @@
  * Dark patches are the gusts of the engine. White tops come with the wind, foam where the water meets the shore, and the hills mirror in it. */
 (function (SIM) {
   'use strict';
-  const N = 20, LINES = 22, BOATS = 6;
+  const N = 20, LINES = 22, BOATS = 6, LAMPS = 7;
 
   // the surface at a place, for everything that floats: the sea itself, wakes and the line of the route
   SIM.WAVES = `
@@ -15,7 +15,8 @@
       uGust: { value: null }, uGustA: { value: new THREE.Vector4() }, uGustB: { value: new THREE.Vector4() }, uWind: { value: new THREE.Vector4(1, 0, 10, 0.3) },                    // way the wind blows (x, z), knots, how much stronger the gusts are
       uShore: { value: null }, uShoreAt: { value: new THREE.Vector4(0, 0, 1, 0) }, uHigh: { value: 0.3 }, uLandCol: { value: new THREE.Vector3(.05, .06, .04) },
       uLine: { value: Array.from({ length: LINES }, () => new THREE.Vector4()) }, uLineCol: { value: Array.from({ length: LINES }, () => new THREE.Vector4()) }, uLines: { value: 0 },      // the routes, painted on the water: ends of a stretch | colour, metres from the start (below 0: a ghost's route)
-      uBoat: { value: Array.from({ length: BOATS }, () => new THREE.Vector4()) }, uBoatV: { value: new Float32Array(BOATS) }, uHull: { value: new THREE.Vector2(5, 1.6) }, uRise: { value: 0 }      // place, sine and cosine of the heading | speed in m/s, below 0: not there
+      uBoat: { value: Array.from({ length: BOATS }, () => new THREE.Vector4()) }, uBoatV: { value: new Float32Array(BOATS) }, uHull: { value: new THREE.Vector2(5, 1.6) }, uRise: { value: 0 },      // place, sine and cosine of the heading | speed in m/s, below 0: not there
+      uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampCol: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, uLamps: { value: 0 }      // lights of lighthouses and lanterns that gleam in the water: place, how far away squared | colour
     };
     // the net: rings that grow by the same share each time
     const around = fine ? 300 : 168, rings = fine ? 330 : 200, grow = Math.pow(46000 / 0.7, 1 / (rings - 1)), pos = new Float32Array((around * rings + 1) * 3), idx = []; let r = 0.7;
@@ -29,7 +30,7 @@
         void main() { vec2 p = uCentre + position.xz * uSize; float r = length(position.xz) * uSize; vP = p; vW = onSea(p, r * ${(grow - 1).toFixed(5)}); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: `precision highp float; varying vec3 vW; varying vec2 vP; ${SIM.AIR}
         uniform vec4 uW[${N}]; uniform vec2 uWs[${N}]; uniform float uPix, uHigh; uniform sampler2D uGust, uShore; uniform vec4 uGustA, uGustB, uWind, uShoreAt; uniform vec3 uLandCol;
-        uniform vec4 uLine[${LINES}], uLineCol[${LINES}], uBoat[${BOATS}]; uniform float uBoatV[${BOATS}]; uniform int uLines; uniform vec2 uHull; uniform float uRise;
+        uniform vec4 uLine[${LINES}], uLineCol[${LINES}], uBoat[${BOATS}]; uniform float uBoatV[${BOATS}]; uniform int uLines; uniform vec2 uHull; uniform float uRise; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampCol[${LAMPS}]; uniform int uLamps;
         float patchAt(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return texture2D(uGust, (i + f + 0.5) / 64.0).r * 2.0 - 1.0; }
         vec2 shoreAt(vec2 p) { vec2 q = (p - uShoreAt.xy) / uShoreAt.z; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return vec2(1.0, 0.0); return texture2D(uShore, q).rg; }
         void main() {
@@ -56,6 +57,7 @@
           vec3 c = mix(body, mirror, F) * (1.0 - 0.16 * puff * (1.0 - F));
           // the glitter of the sun or the moon
           vec3 H = normalize(V + uSun); float nh = max(dot(N, H), 0.001), s2 = 0.0009 + lost * 1.25, t2 = (1.0 - nh * nh) / (nh * nh), D = exp(-t2 / (2.0 * s2)) / (6.2832 * s2 * nh * nh * nh * nh), Fh = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0); c += uSunLight * min(D * Fh * 0.25 / max(see0, 0.12), 26.0) * step(0.0, uSun.y) * (1.0 - smoothstep(0.80, 0.98, V.y));
+          for (int i = 0; i < ${LAMPS}; i++) { if (i >= uLamps) break; vec3 D2 = uLamp[i].xyz - vW; float q = dot(D2, D2), h1 = max(dot(N, normalize(V + D2 / sqrt(q))), 0.001), w2 = 0.0008 + lost * 0.5, e2 = (1.0 - h1 * h1) / (h1 * h1); c += uLampCol[i] * min(uLamp[i].w / (q + 900.0), 4.0) * min(exp(-e2 / (2.0 * w2)) / (6.2832 * w2) * F * 0.014 / max(see0, 0.12), 1.25); }
           // foam
           float lace = texture2D(uNoise, vP / 12.8 - way * uClock * 0.012).r * 0.55 + texture2D(uNoise, vP / 3.2 + 0.4).g * 0.45, blow = clamp((wind - 11.0) / 26.0, 0.0, 1.0), soft = smoothstep(0.10, 0.9, px);
           // some of the tops break: the patches run along with the waves. What they leave behind stays in place and dissolves
@@ -74,7 +76,7 @@
     }); m.defines = fine ? { HILLS: 1 } : {};
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -2;
     const patch = new THREE.DataTexture(new Uint8Array(SIM.NOISE * SIM.NOISE), SIM.NOISE, SIM.NOISE, THREE.RedFormat); patch.wrapS = patch.wrapT = THREE.RepeatWrapping; patch.magFilter = patch.minFilter = THREE.LinearFilter; u.uGust.value = patch;
-    const sea = { LINES, BOATS, mesh, uniforms: u, waves: { uW: u.uW, uWs: u.uWs } };
+    const sea = { LINES, BOATS, LAMPS, mesh, uniforms: u, waves: { uW: u.uW, uWs: u.uWs } };
     sea.gusts = noise => { for (let i = 0; i < noise.length; i++) patch.image.data[i] = Math.round((noise[i] + 1) * 127.5); patch.needsUpdate = true; };
     // world: the engine's world, ox, oy: where the middle of the picture lies on the chart
     sea.update = (camera, world, wind, more, ox, oy, clock, pix) => {

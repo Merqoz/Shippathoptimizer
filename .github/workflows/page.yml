@@ -1,4 +1,4 @@
-# Puts the app on its web page, with new weather about every three hours. The map of the world comes from the branch world-map, see world.yml.
+# Puts the app on its web page, with new weather about every three hours. The map of the world comes from the branch world-map, see world.yml, and the sea marks from the branch sea-marks, see marks.yml.
 name: Web page
 
 on:
@@ -140,10 +140,14 @@ jobs:
       - name: Add the world
         run: |
           mkdir -p page/world/wind && git fetch -q --depth 1 origin world-map && git archive FETCH_HEAD coast | tar x -C page/world
+          git fetch -q --depth 1 origin sea-marks && git archive FETCH_HEAD marks | tar x -C page/world || echo "::warning title=Sea marks::There are none, see marks.yml. The page only has those between Stavanger and Bergen"
           if [ -s wind/index.json ]; then run=$(python3 -c "import json;print(json.load(open('wind/index.json'))['run'])"); cp wind/index.json page/world/wind/; mv wind "page/world/wind/$run"; fi
           said=$(node tests/world.js page "Oslo>Göteborg;Palma de Mallorca>Ibiza") && kind=notice || kind=warning
           echo "::$kind title=Trips out in the world::$(echo "$said" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
-          echo "::notice title=The page::$(du -sh --apparent-size page | cut -f1) in $(find page -type f | wc -l) files, of which the coast $(du -sh --apparent-size page/world/coast | cut -f1)"
+          echo "::notice title=The page::$(du -sh --apparent-size page | cut -f1) in $(find page -type f | wc -l) files, of which the coast $(du -sh --apparent-size page/world/coast | cut -f1) and the sea marks $(du -sh --apparent-size page/world/marks 2>/dev/null | cut -f1)"
+      - name: Give the scripts the number of this version
+        # browsers keep files for some minutes. With the number in the address they never mix old files with new ones
+        run: sed -i -E "s#(src|href)=\"([^\":?]+\.(js|css))\"#\1=\"\2?v=${GITHUB_SHA::8}\"#" page/index.html page/addons/sim3d/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: page

@@ -25,7 +25,8 @@
 <div id="right">
 <div id="views">
   <div class="set" role="group" aria-label="Look from"><button type="button" data-eye="behind" aria-pressed="true">Behind</button><button type="button" data-eye="deck" aria-pressed="false">On deck</button><button type="button" data-eye="above" aria-pressed="false">From above</button></div>
-  <div class="set" role="group" aria-label="Show"><button type="button" id="day" aria-pressed="true" title="Daylight all the time. Off: light and dark by the clock of the trip">Daylight</button><button type="button" id="ships" aria-pressed="true" title="Other ships: ferries, cargo ships, fishing boats and small boats">Ships</button><button type="button" id="guide" aria-pressed="true" title="Routes on the water, buoys and signs">Guides</button><button type="button" id="full" title="Use the whole screen">Full screen</button></div>
+  <div class="set" role="group" aria-label="Light"><button type="button" data-light="day" aria-pressed="true" title="Daylight all the time">Day</button><button type="button" data-light="auto" aria-pressed="false" title="Light and dark by the hour of the trip">Auto</button><button type="button" data-light="night" aria-pressed="false" title="Night all the time, to see the lights: each blinks in its own way, and its colour tells where you are">Night</button></div>
+  <div class="set" role="group" aria-label="Show"><button type="button" id="ships" aria-pressed="true" title="Other ships: ferries, cargo ships, fishing boats and small boats">Ships</button><button type="button" id="guide" aria-pressed="true" title="Routes on the water, buoys where the route turns, and signs">Guides</button><button type="button" id="full" title="Use the whole screen">Full screen</button></div>
 </div>
 
 <aside id="fleet" aria-label="The boats"><table><colgroup><col style="width:40px"><col><col style="width:62px"><col style="width:62px"></colgroup><thead><tr><th scope="col" colspan="2">Boat</th><th scope="col">To go</th><th scope="col" title="How far the boat is ahead of you or behind you, in time">Time</th></tr></thead><tbody id="order"></tbody></table></aside>
@@ -59,6 +60,8 @@
 <script src="../../js/geo.js"></script>
 <script src="../../js/plane.js"></script>
 <script src="../../js/engine.js"></script>
+<script src="../../js/lights.js"></script>
+<script src="../../js/marks.js"></script>
 <!-- the engine: no graphics -->
 <script src="engine/world.js"></script>
 <script src="engine/waves.js"></script>
@@ -66,6 +69,7 @@
 <script src="engine/way.js"></script>
 <script src="engine/rules.js"></script>
 <script src="engine/traffic.js"></script>
+<script src="engine/marks.js"></script>
 <script src="engine/helm.js"></script>
 <script src="engine/fleet.js"></script>
 <!-- the 3D view -->
@@ -76,6 +80,8 @@
 <script src="view/yacht.js"></script>
 <script src="view/marks.js"></script>
 <script src="view/ships.js"></script>
+<script src="view/lights.js"></script>
+<script src="view/town.js"></script>
 <script src="view/camera.js"></script>
 <script src="view/chart.js"></script>
 <script src="sample.js"></script>

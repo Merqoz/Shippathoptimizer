@@ -3,7 +3,8 @@
   'use strict';
   const LAND = [253, 243, 183], SHOAL = [158, 214, 236], DEEP = [250, 253, 255];
 
-  SIM.makeChart = function (canvas, fleet) {
+  // marks: the lights and buoys of the engine, symbol: how the planner draws one on a chart
+  SIM.makeChart = function (canvas, fleet, marks = null, symbol = null) {
     const x = canvas.getContext('2d'), { chart } = fleet.world, all = fleet.crew.flatMap(c => c.route.points), box = [Math.min(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[0])), Math.max(...all.map(p => p[1]))]; let whole = false, wide = 9000, land = null, key = '';
     const map = { flip() { whole = !whole; key = ''; }, zoom(f) { wide = Math.max(1500, Math.min(60000, wide * f)); key = ''; }, get whole() { return whole; },
       draw(t) {
@@ -11,6 +12,7 @@
         const you = fleet.you.boat, W = canvas.width, H = canvas.height, m = whole ? Math.max((box[2] - box[0]) / (w - 44), (box[3] - box[1]) / (h - 44)) : wide / Math.min(w, h), cx = whole ? (box[0] + box[2]) / 2 : you.x, cy = whole ? (box[1] + box[3]) / 2 : you.y, k = m / d, left = cx - W / 2 * k, top = cy - H / 2 * k;
         const now = [Math.round(left / k), Math.round(top / k), k].join(); if (now !== key) { key = now; if (!land || land.width !== W || land.height !== H) land = x.createImageData(W, H); const a = land.data; for (let j = 0, p = 0; j < H; j++) { const r = Math.floor((top + j * k) / chart.cell); for (let i = 0; i < W; i++, p += 4) { const c = Math.floor((left + i * k) / chart.cell), z = c < 0 || r < 0 || c >= chart.w || r >= chart.h ? 9 : chart.depth[r * chart.w + c], q = z === 0 ? LAND : z === 1 && !chart.world ? SHOAL : DEEP; a[p] = q[0]; a[p + 1] = q[1]; a[p + 2] = q[2]; a[p + 3] = 255; } } }
         x.setTransform(1, 0, 0, 1, 0, 0); x.putImageData(land, 0, 0); x.setTransform(d, 0, 0, d, 0, 0); const at = (u, v) => [(u - left) / m, (v - top) / m]; x.lineJoin = x.lineCap = 'round';
+        if (marks && symbol) for (const z of marks.all) { if (z.wide < m || z.kind === 'more') continue; const [u, v] = at(z.x, z.y); if (u > -14 && v > -14 && u < w + 14 && v < h + 14) symbol(x, z, u, v, m, d); }
         const path = (pts, color, width, dash = []) => { x.beginPath(); pts.forEach((p, i) => { const q = at(p[0], p[1]); if (i) x.lineTo(...q); else x.moveTo(...q); }); x.setLineDash(dash); x.strokeStyle = color; x.lineWidth = width; x.stroke(); x.setLineDash([]); };
         for (const c of fleet.crew.slice(1).reverse()) path(c.route.points, c.color, 1.4); path(fleet.you.route.points, '#fff', 5); path(fleet.you.route.points, fleet.you.color, 2.4); { const h = fleet.you.helm; if (h.round) path(h.route.points.slice(0, h.round + 1), fleet.you.color, 2, [3, 5]); } if (fleet.you.track.length > 1) path([...fleet.you.track, [you.x, you.y]], '#000', 1.3);
         // other ships: an arrow with a line to where the ship will be in six minutes. Red: you keep clear of her, green: she keeps clear of you

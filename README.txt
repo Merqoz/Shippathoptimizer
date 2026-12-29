@@ -37,7 +37,7 @@ THE MAP
                  and in fjords the map shows none.
   Ports          turns the ports on and off.
   Official chart Kartverket's sea chart. It covers Norway, and needs the internet.
-  Sea marks      buoys, lights and beacons from OpenSeaMap, when you zoom in.
+  Sea marks      lights, buoys, beacons and perches, with the symbols of a sea chart. See below.
 
   Drag to move and scroll to zoom. Drag the start or the finish to put it somewhere else.
   The large boat sails the chosen route. Every tack and gybe is drawn where it is planned, with the
@@ -50,6 +50,27 @@ THE MAP
     ½ foresail                roll the foresail half in, to see well and turn easily in narrow water
     A moon or an anchor       a night or a stop in harbour, with the times you come in and leave
   Where there is no room for a sign you only see its mark. Point at it or zoom in to read it.
+
+
+SEA MARKS
+  The marks are drawn as on a paper chart. The strong lights show on the map of a whole coast, the smaller
+  ones when you come closer, then buoys, and perches last. Where many stand together the most important
+  ones come first, so zoom in to see them all.
+    Star with a coloured ring    a light with sectors. Each colour stands on the side from which you see it.
+                                 White is drawn yellow, as on a chart. A whole ring: seen from all sides.
+    Star with a drop of colour   a smaller light in that colour
+    Leaning, with a ring below   a buoy, in its own colours. With cones on top: pass on the side they tell.
+                                 With a drop of colour: it carries a light.
+    Pole with an arrow           a perch. Its pointer shows the side where the water is safe.
+    Purple dashed ring           it also answers on the radar (racon)
+  Point at a mark to read its name. Click a light to see its sectors over the whole map, as far as you see
+  it from the deck in clear weather, what it does, and which colour it has from your boat at the hour on the
+  timeline. Text such as Oc(3) WRG 10s 22m 12-9M means: goes dark 3 times (Oc) every 10 seconds, white, red
+  and green, 22 m above the sea. The strongest colour is seen 12 nautical miles away, the weakest 9.
+  Fl = flashes, Iso = light and dark for the same time, Q = quick flashes, F = shines all the time.
+  In Norway the marks come from Kystverket, the Norwegian Coastal Administration. Elsewhere they come from
+  OpenStreetMap, where some are missing. Outside the area from Stavanger to Bergen they need the internet.
+  On the official chart from close by, the chart shows its own marks. Point at one to see what it is.
 
 
 THE TIMELINE
@@ -149,7 +170,7 @@ THE SIMULATOR
            the clock slows down to 5x at most.
   Look     Behind, On deck or From above (or C). Drag to look around, scroll to come closer. Click on a boat
            in the list to look at her.
-  Daylight stays on all the time. Switch it off for light and dark by the clock of the trip.
+  Day      daylight all the time.  Auto: light and dark by the hour of the trip.  Night: always dark.
   Ships    the other ships, on or off.
   Guides   the routes on the water, the buoys where you turn, and the signs over the boats.
   The boats in the list are in order: the one with the least of its way left comes first.
@@ -178,14 +199,23 @@ THE SIMULATOR
     what she says with her horn: 1 short = I turn to starboard, 2 short = I turn to port, 5 short = I do
     not think that you keep clear.
     On the small map, the line in front of a ship shows where she is in six minutes.
-    In the dark the ships carry lights: red to port, green to starboard, white in the mast and astern.
+    In the dark all boats carry lights: red to port, green to starboard, white astern, and white in the
+    mast when the engine is on. Each is seen only from its own side, so they tell how a boat lies.
+
+  Lights and marks
+    Lighthouses, lamps, buoys, perches and cairns stand where they stand in nature. Press Night, and they
+    shine: each blinks in its own rhythm, only as far as it really carries, and in the colour that it has
+    from where your boat is. A sign tells the name, the colour, the rhythm and the distance.
+    Red or green: you are beside the safe sector. When you head for the light, the sign tells to which side
+    the white one lies. The small map shows the marks with the symbols of a chart.
+    The lights blink as in nature, also when the clock of the trip runs faster.
 
   How true is it?
     The boats sail as fast as your polar says, so the ghosts need nearly the same time as the plan.
     Wind, waves and current are those of the forecast. The gusts are made up around it: the dark patches
     on the water. The waves in fjords are estimated, as in the planner.
     Between Bergen and Haugesund the coast and the heights of the hills are real. Elsewhere the coast is
-    real, but the hills are made up. Bridges, buoys and buildings are not there yet.
+    real, but the hills are made up. The ports are real, but their houses are made up. No bridges yet.
     The other ships are not the real ones that are out there now, and the ferries do not follow a timetable.
     A real helmsman also uses his eyes, the radio and good sense. Learn the rules from the official text.
     In a plan with night stops you sail the part that the timeline stands on.
@@ -348,6 +378,8 @@ CHANGE IT YOURSELF
   app\js\timeline.js    the timeline at the bottom
   app\js\nights.js      how plans with night stops are compared
   app\js\sun.js         when it is dark
+  app\js\marks.js       the lights and buoys on the map, and their symbols
+  app\js\lights.js      what a light does, and which colour is seen from where
   app\addons\sim3d      the simulator, with a guide of its own (README.md)
   app\js\graph.js       reading a polar from a picture
   app\start.ps1         the download. MET Norway asks for a contact address: put your e-mail near the top.

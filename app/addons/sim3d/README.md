@@ -20,11 +20,12 @@ It is an add-on: the planner loads only `addon.js`, and works just as well witho
 - `way.js` the shortest way by water back to the route, round islands and shallows. The helmsman asks for it when he cannot steer straight back.
 - `rules.js` who keeps clear when two ships meet (COLREG rules 9 and 12 to 18, and rule 44 in Norway), and which course is clear. One question, one answer: it remembers nothing.
 - `traffic.js` the other ships: their lanes, how they turn and stop, who meets whom, and how they keep clear. It tells each of the six boats about the ships that matter in `boat.meets`.
+- `marks.js` lights and buoys: which light an eye sees from a place, in which colour, how bright, and to which side the white sector lies. What a light does second by second is in `js/lights.js` of the planner.
 - `fleet.js` all boats and the clock. `fleet.ships(true, lines, norway)` puts the other ships to sea.
 
 ### view/
 
-`air.js` light, sky and haze. `sea.js` water. `land.js` coast and hills. `yacht.js` the boat model. `marks.js` wakes, buoys and streaks in the wind. `ships.js` the other ships, built out of plates and boxes, with their lights in the dark. `camera.js` where you look from. `chart.js` the small map.
+`air.js` light, sky and haze. `sea.js` water. `land.js` coast and hills. `yacht.js` the boat model. `marks.js` wakes, buoys and streaks in the wind. `ships.js` the other ships, built out of plates and boxes, with their lights in the dark. `lights.js` lighthouses, lamps, buoys and perches, their light in the dark with the gleam on the water, and the lamps of the six boats. `town.js` houses round the harbours, with light in the windows. `camera.js` where you look from. `chart.js` the small map, with the symbols of a sea chart (`js/marks.js` of the planner).
 
 ### data/
 
@@ -41,6 +42,14 @@ It is an add-on: the planner loads only `addon.js`, and works just as well witho
 
 The helmsman of the six boats does the same, with the courses that a sailing boat can sail. When you steer, his choice is the advice on the card.
 
+## How the lights work
+
+1. **Where.** Each mark stands where the list says. The land of the picture is not exact, so a lamp keeps its real height above the sea, and its foot follows the ground.
+2. **Seen or not.** A light carries as far as the list says for that colour in clear weather. It must stand above the horizon, which is 2.08 nautical miles times the square roots of both heights in metres, added up. And no hill may stand between: some lamps are asked for each picture, so each about once a second.
+3. **Colour.** The bearing from the boat to the light tells the sector. In the gaps between the sectors there is no light.
+4. **Rhythm.** Light and dark follow the list, in real seconds, also when the clock of the trip runs faster.
+5. **How bright.** By the distance and by how much of the light a mile of air lets through (0.74), as the eye takes it: ten times the light looks one step brighter.
+
 ## The trip
 
 The planner answers `PLANNER.trip()` with one object, and `addon.js` sends it to the page as a message `{ sim3d: 'trip', trip }`:
@@ -55,6 +64,8 @@ The planner answers `PLANNER.trip()` with one object, and `addon.js` sends it to
 | `boat` | name, length, mast, draft, engine speed, `least` (the engine starts when the sails give less, in knots), reefs, polar and how much of it she reaches |
 | `routes`, `selected` | each route: `points` (metres), `modes` (0 and 1: wind from port and starboard, 2: engine), `hours`, `nm`, `title`, `color`, `own`, `sailOnly` (never the engine because of weak wind) |
 | `quiet` | circles `{ x, y, r }` where the helmsman may not start the engine |
+| `towns` | ports on the chart: `{ x, y, rank }`, for the houses |
+| `marks` | lights, buoys and other marks: `{ x, y, turn, kind, side, colours, top, dir, name, light, more, wide }`. They come from `PLANNER.marks(trip)`, which answers a little later because some may have to be fetched. A light is described in `js/lights.js` |
 
 ## Keys
 
@@ -63,5 +74,7 @@ Left and right (or A and D) steer. Space tacks. H: helmsman on or off. E: engine
 ## Checks
 
 `node tests/sim3d.js` lets six boats sail three trips without graphics: all must arrive, none may run aground, and each must need the time that the planner says, give or take 5 %. `node tests/fleets.js` does the same on 270 trips with winds from every side, `node tests/world.js` out in the world, and `node tests/open.js` in Edge or Chrome with the weather of the day.
+
+`node tests/lights.js` checks the lights: rhythm, colour from thousands of places, how far they are seen, and that towards a light green stands to starboard of white and red to port.
 
 `node tests/rules.js` asks who keeps clear in cases that everybody at sea knows, and in 200,000 meetings by chance: both ships must always come to the same answer. `node tests/traffic.js` lets the six boats sail among the other ships: all must arrive, no boat may touch a ship, and giving way may cost only a little time.

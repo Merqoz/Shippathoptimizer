@@ -28,6 +28,8 @@
     }; return S;
   }
 
+  SIM.shape = shape;                                                                             // the lights and marks are built the same way (view/lights.js)
+
   // how high the signs stand over them
   SIM.TOPS = { ferry: 25, cargo: 22, tanker: 35, fast: 11, boat: 10, fishing: 12, motor: 3.5, sail: 17 };
   const WHITE = '#F1F3F2', GREY = '#A9B0B3';
@@ -95,8 +97,8 @@
 
     return {
       root, get count() { return built.size; },
-      /* ships: from the engine. boats: the six of the trip. ox, oy: the middle of the picture. night: 0 to 1 */
-      update(ships, boats, ox, oy, cam, night, dt, clock) {
+      /* ships: from the engine. ox, oy: the middle of the picture. night: 0 to 1 */
+      update(ships, ox, oy, cam, night, dt, clock) {
         const eye = cam.position, seen = []; glass.emissiveIntensity = 0.95 * clamp(night * 1.6, 0, 1); let n = 0;
         const lamp = (x, y, z, c) => { if (n >= MOST) return; lp[3 * n] = x; lp[3 * n + 1] = y; lp[3 * n + 2] = z; lc[3 * n] = c[0]; lc[3 * n + 1] = c[1]; lc[3 * n + 2] = c[2]; n++; }, dark = night > 0.12;
         for (const z of ships) {
@@ -108,7 +110,6 @@
             if (z.kind === 'fishing') { const [p, q, r] = L.head[0]; lamp(...at([p, q - 0.8, r]), GREEN); lamp(...at([p, q - 1.9, r]), PALE); }      // green over white: she is trawling
           }
         }
-        if (dark) for (const c of boats) { if (!c.yacht.root.visible) continue; const b = c.boat, a = b.head * RAD, x = b.x - ox, y = b.y - oy, far = Math.hypot(x - eye.x, y - eye.z), L = spec.length, at = (p, q, r) => [x + p * Math.cos(a) - r * Math.sin(a), b.rise + q, y + p * Math.sin(a) + r * Math.cos(a)], look = SIM.wrap(Math.atan2(eye.x - x, y - eye.z) / RAD - b.head); if (far < 110) continue; if (look > -1 && look < 113) lamp(...at(0.25, 0.14 * L, -0.46 * L), GREEN); if (look < 1 && look > -113) lamp(...at(-0.25, 0.14 * L, -0.46 * L), RED); if (Math.abs(look) > 112) lamp(...at(0, 0.12 * L, 0.48 * L), PALE); if (b.engine && Math.abs(look) < 113) lamp(...at(0, 0.62 * spec.mast, 0), PALE); }
         lamps.visible = n > 0; lg.setDrawRange(0, n); lg.attributes.position.needsUpdate = lg.attributes.color.needsUpdate = true; lm.uniforms.uDark.value = clamp((night - 0.12) * 2.2, 0, 1); lm.uniforms.uDot.value = Math.min(devicePixelRatio || 1, 2);
 
         // wakes for those near by
@@ -119,7 +120,7 @@
         const close = seen.filter(z => z.type === 'sail' && z.far < 1500).slice(0, 3); for (const y of yachts) if (y.z && !close.includes(y.z)) { y.z.real = null; y.z = null; y.y.root.visible = false; }
         for (const z of close) {
           if (!z.real) { let y = yachts.find(q => !q.z); if (!y) { if (yachts.length > 2) continue; y = { y: SIM.makeYacht(yard, { length: spec.length, mast: spec.mast, draft: spec.draft }, { color: ['#1F3F66', '#7C2A22', '#2B6B4A'][yachts.length], number: 0, ghost: false }), b: { pitch: 0, heel: 0, blade: 0, luff: 0, sheet: 20, reef: 0, engine: false, moored: false, side: 1, awa: 60, aws: 12, head: 0 } }; root.add(y.y.root); yachts.push(y); } y.z = z; z.real = y; y.b.heel = 0; }
-          const { b, y } = z.real, x = Math.abs(z.twa), lean = clamp(19 * Math.pow(z.tws / 15, 1.4) * Math.sin(Math.min(160, x) * RAD), 0, 26); Object.assign(b, { head: z.head, side: z.side, awa: z.twa * 0.8, aws: z.tws + 3, reef: z.tws > 25 ? 2 : z.tws > 18 ? 1 : 0, pitch: z.view.tilt / RAD }); b.heel += ((z.side ? -lean : lean) - b.heel) * Math.min(1, dt / 1.5); b.sheet += (clamp(x < 30 ? 9 : 9.6 + (x * 0.8 - 30) * 0.52, 4, 84) - b.sheet) * Math.min(1, dt / 1.6); z.view.g.visible = false; y.root.visible = true; y.update(b, z.x - ox, z.y - oy, z.view.rise, dt, clock, z.far, night);
+          const { b, y } = z.real, x = Math.abs(z.twa), lean = clamp(19 * Math.pow(z.tws / 15, 1.4) * Math.sin(Math.min(160, x) * RAD), 0, 26); Object.assign(b, { head: z.head, side: z.side, awa: z.twa * 0.8, aws: z.tws + 3, reef: z.tws > 25 ? 2 : z.tws > 18 ? 1 : 0, pitch: z.view.tilt / RAD }); b.heel += ((z.side ? -lean : lean) - b.heel) * Math.min(1, dt / 1.5); b.sheet += (clamp(x < 30 ? 9 : 9.6 + (x * 0.8 - 30) * 0.52, 4, 84) - b.sheet) * Math.min(1, dt / 1.6); z.view.g.visible = false; y.root.visible = true; y.update(b, z.x - ox, z.y - oy, z.view.rise, dt, clock, z.far, night, SIM.wrap(Math.atan2(eye.x - z.x + ox, z.y - oy - eye.z) / RAD - z.head));
         }
       }
     };

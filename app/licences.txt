@@ -20,7 +20,9 @@ Heights of the land in the simulator: Copernicus DEM GLO-30, in squares of 50 m.
 Towns with a port: UN/LOCODE, https://unece.org/trade/uncefact/unlocode, through https://github.com/datasets/un-locode
 Size and time zone of towns: GeoNames, CC BY 4.0. https://www.geonames.org
 Names of seas and islands, and large ports: Natural Earth, public domain. https://www.naturalearthdata.com
-Sea marks on the map, when they are switched on: © OpenSeaMap contributors. https://www.openseamap.org
+Lights, buoys, beacons and perches in Norway: contains data under the Norwegian licence for Open Government data (NLOD) 2.0
+  distributed by Kystverket (the Norwegian Coastal Administration). https://data.norge.no/nlod/en/2.0
+Lights, buoys and beacons elsewhere: © OpenStreetMap contributors, ODbL. https://www.openstreetmap.org/copyright
 
 Wind and current: MET Norway, CC BY 4.0. https://api.met.no
   Daily download: https://thredds.met.no (1 km wind, 30 versions of the wind, 800 m current) and

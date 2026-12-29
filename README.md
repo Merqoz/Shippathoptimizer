@@ -15,6 +15,7 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 - **Your own points:** pull the route line to a place you want to sail by, and choose sail or engine for each stretch.
 - **Your own circles:** areas where the engine is on, where it stays off, or where no route may go.
 - **Weather on the map:** wind, gusts, waves and current in colours, with moving streaks and arrows.
+- **Sea marks:** lights with their coloured sectors, buoys, beacons and perches, with the symbols of a sea chart and visible from far out. Point at one to see what it is. Click a light to see from where it looks white, red or green.
 - **Timeline:** the whole forecast hour by hour. Drag it, and the boat and the weather on the map follow.
 - **Start now:** up to six different routes, with the best one highlighted.
 - **Best time:** compares every start hour in the next 24 hours.
@@ -23,9 +24,14 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 - **Your boat:** photo, draft, mast height and polar. It reads a polar from a CSV file or from a picture of the graph.
 - **How sure:** checks each trip against 30 versions of the forecast.
 - **Sail in 3D:** a simulator where you sail the trip in real time, in the wind and waves of the forecast. Five ghost boats sail the five routes beside you. Steer yourself, or let the helmsman do it.
+- **Lights at night in 3D:** lighthouses, lanterns and buoys stand where they really stand. In the dark each blinks in its own rhythm, in the colour that it has from where your boat is.
 - **Other ships in 3D:** car ferries on their real lines, cargo ships, fishing boats and small boats. A card tells who keeps clear, which rule says so, and what to do.
 
-![Your boat with the ghost boats around it, and two car ferries ahead. A card says that you keep clear of the nearest ferry](docs/simulator.jpg)
+![Your boat with the ghost boats around it in a narrow sound south of Bergen, and a cargo ship ahead. A card says that you keep clear, and why](docs/simulator.jpg)
+
+![Leaving Haugesund at night in the simulator: the lights Sjursholmen and Tonjerskjærene gleam red and green on the water, the houses have lit windows, and signs tell the colour, rhythm and distance of each light](docs/night.jpg)
+
+![The map with the symbols of a sea chart. The light Ryvarden was clicked: its white, red and green sectors cover the water, and a card tells what it does](docs/marks.png)
 
 ![Drawing a route by hand: four corners on the map from Haugesund to the west of Austevoll, and a line to the pointer with its course and distance](docs/draw.png)
 
@@ -44,6 +50,8 @@ The full guide is in [README.txt](README.txt).
 Plan a trip and press **Sail in 3D** on the map. The arrow keys turn the wheel, Space tacks, and H gives the wheel to the helmsman. He follows the route, comes softly back to it when he is off, tacks when the wind is ahead, and keeps away from shallow water. The five ghosts have the same helmsman. The clock runs from as fast as in nature to 300 times faster.
 
 Other ships are at sea too, made up but on real ferry lines and in real fairways. When you and a ship come too close, a card tells who keeps clear, by which rule, and what to do. The ships, the ghosts and the helmsman all follow the same rules: the international ones (COLREG), and in Norway rule 44, by which small boats keep clear of ferries and other bigger ships in narrow water.
+
+The lights and marks come from the same lists as on the map. A light is seen no further than it carries in clear weather, only when it stands above the horizon, and not through a hill. Its colour is that of the sector the boat is in, from the list of lights. When you head for a light with sectors and see red or green, the sign tells to which side the white one lies. Houses round the harbours are made up.
 
 It is an add-on in a folder of its own, [app/addons/sim3d](app/addons/sim3d/README.md), and the planner works without it. Inside there are two parts that do not mix: an engine without graphics, which knows the wind, the waves and how the boats move, and a 3D view with [three.js](https://threejs.org), which draws what the engine says. It is for fun and practice, not for navigation.
 
@@ -75,6 +83,10 @@ It is made by [world.yml](.github/workflows/world.yml), which runs only when som
 
 The heights of the land for the simulator are made in the same way by [heights.yml](.github/workflows/heights.yml), on the branch `land-heights`, and the ferry lines of Europe by [ferries.yml](.github/workflows/ferries.yml), on the branch `ferry-lines`.
 
+## The sea marks
+
+[marks.yml](.github/workflows/marks.yml) gets them: for Norway from the list of the Norwegian Coastal Administration (Kystverket), with the sectors, rhythm, height and range of each light, and for the rest of the world from OpenStreetMap. It cuts them into squares on the branch `sea-marks`, and [page.yml](.github/workflows/page.yml) puts these on the web page. The squares between Stavanger and Bergen also come with the app, so they are there without the internet. To renew them: **Actions**, **Sea marks**, **Run workflow**.
+
 ## The files
 
 | Folder or file | What is in it |
@@ -83,16 +95,17 @@ The heights of the land for the simulator are made in the same way by [heights.y
 | `app/data/places.js` | Main fairways, bridges and narrow sounds between Bergen and Haugesund |
 | `app/data/ports.js`, `app/data/world.js` | Ports, names, and the coarse coast of the whole world |
 | `app/data/chart.js` | Depths in squares of 25 m |
+| `app/data/marks.js`, `app/js/marks.js`, `app/js/lights.js` | The sea marks between Stavanger and Bergen, how they are fetched and drawn, and what a light does and shows from where |
 | `app/addons/sim3d` | The simulator, with [its own guide](app/addons/sim3d/README.md) |
 | `app/start.ps1`, `app/fetch.cs` | Get the forecast |
 | `app/polars` | A polar to use as a template |
-| `world` | Makes the map of the world, the list of ports, the heights of the land and the ferry lines |
+| `world` | Makes the map of the world, the list of ports, the sea marks, the heights of the land and the ferry lines |
 | `tests` | Checks that run with Node. Nothing to install: `node tests/known.js` |
 
-`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground. `fleets.js` does the same on 270 trips, with winds from every side, and takes a quarter of an hour. `rules.js` checks who gives way at sea, `traffic.js` lets the six boats sail among the other ships, `drawn.js` checks routes that are drawn by hand, and `sailed.js` lets the boats sail such routes.
+`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground. `fleets.js` does the same on 270 trips, with winds from every side, and takes a quarter of an hour. `rules.js` checks who gives way at sea, `traffic.js` lets the six boats sail among the other ships, `lights.js` checks the rhythm, the colours and the range of the lights against the list of lights, `drawn.js` checks routes that are drawn by hand, and `sailed.js` lets the boats sail such routes.
 
 The others need a downloaded forecast in `app/data`. `forecast.js` checks that the app can read it, `compare.js` compares it with MET Norway's simpler forecast, and `open.js` opens the app in Edge or Chrome, presses **Start now**, and lets the six boats of the simulator sail the whole trip. `world.js` sails trips out in the world with the finished page, and checks that they stay off the land. After each change GitHub also runs `Start.bat` on a Windows PC.
 
 ## Data
 
-Depths, coastline and tide table: Kartverket, CC BY 4.0. Wind, waves and current there: MET Norway, CC BY 4.0. Wind, waves and sea currents for the rest of the world: © ECMWF, CC BY 4.0. Coast, harbours, marinas and ferry lines: © OpenStreetMap contributors, ODbL. Towns with a port: UN/LOCODE and GeoNames, CC BY 4.0. Heights of the land: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. More in [licences.txt](app/licences.txt).
+Depths, coastline and tide table: Kartverket, CC BY 4.0. Wind, waves and current there: MET Norway, CC BY 4.0. Wind, waves and sea currents for the rest of the world: © ECMWF, CC BY 4.0. Sea marks in Norway: Kystverket, NLOD 2.0. Coast, harbours, marinas, ferry lines, and sea marks outside Norway: © OpenStreetMap contributors, ODbL. Towns with a port: UN/LOCODE and GeoNames, CC BY 4.0. Heights of the land: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. More in [licences.txt](app/licences.txt).

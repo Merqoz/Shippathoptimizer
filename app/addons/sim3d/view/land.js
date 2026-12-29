@@ -13,12 +13,18 @@
     return { w, h, cell: H.cell, step: H.step, data: out };
   };
 
-  SIM.makeGround = function (world, heights) {
+  SIM.makeGround = function (world, heights, towns = []) {
+    // 0.15 in a town to 1 from about 3 km away. Only for made-up hills
+    const cells = new Map(), C = 4000; if (!heights) for (const t of towns) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = (Math.floor(t.x / C) + i) + ' ' + (Math.floor(t.y / C) + j); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(t); }
+    let last = '', list = null; const calm = (x, y) => { const k = Math.floor(x / C) + ' ' + Math.floor(y / C); if (k !== last) { last = k; list = cells.get(k); } if (!list) return 1; let d = 9e9; for (const t of list) d = Math.min(d, Math.hypot(t.x - x, t.y - y) - 90 * (t.rank || 0)); return clamp(0.15 + (d - 500) / 2600, 0.15, 1); };
     const { chart } = world, { w, h, cell, depth } = chart, bumps = SIM.patches(29), rough = (x, y) => SIM.readPatch(bumps, x, y);
     // share of land around a place: 1 inland, 0 at sea, the coast lies at one half
     const landAt = (x, y) => { const u = x / cell - 0.5, v = y / cell - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, at = (a, b) => a < 0 || b < 0 || a >= w || b >= h ? depth[clamp(b, 0, h - 1) * w + clamp(a, 0, w - 1)] === 0 : depth[b * w + a] === 0; return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g; };
     const hill = heights ? (x, y) => { const c = heights.cell, u = clamp(x / c - 0.5, 0, heights.w - 1.001), v = clamp(y / c - 0.5, 0, heights.h - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * heights.w + i, d = heights.data; return ((d[k] * (1 - f) + d[k + 1] * f) * (1 - g) + (d[k + heights.w] * (1 - f) + d[k + heights.w + 1] * f) * g) * heights.step; }
-      : (x, y) => { let inland = 0; for (const [a, b] of [[700, 0], [-700, 0], [0, 700], [0, -700], [2500, 0], [-2500, 0], [0, 2500], [0, -2500]]) inland += landAt(x + a, y + b) / 8; return Math.max(0, (60 + 60 * rough(x / 420, y / 420) + 150 * inland * (0.6 + 0.6 * rough(x / 1900 + 7, y / 1900)) + 25 * rough(x / 130 + 3, y / 130)) * (0.25 + 0.75 * inland)); };
+      : (x, y) => {                                                                            // made up: low at the water, higher from some hundred metres inland, hills where there is land all around, and gentle round a harbour
+        let near = 0, inland = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { near += landAt(x + a * 260, y + b * 260) / 4; inland += (landAt(x + a * 800, y + b * 800) + landAt(x + a * 2600, y + b * 2600)) / 8; } const shore = clamp(near * 2 - 1, 0, 1), deep = clamp(inland * 2 - 1, 0, 1);
+        return Math.max(0, 5 + 4 * rough(x / 110 + 3, y / 110) + shore * (24 + 18 * rough(x / 420, y / 420)) * (0.5 + 0.5 * calm(x, y)) + deep * deep * (3 - 2 * deep) * 165 * (0.55 + 0.6 * rough(x / 1900 + 7, y / 1900)) * calm(x, y));
+      };
     const span = Math.max(1, cell / 25);
     return { landAt, hill, real: !!heights,
       // height above the water in metres; below zero in the sea

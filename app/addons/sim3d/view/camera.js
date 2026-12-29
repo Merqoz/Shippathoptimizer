@@ -4,16 +4,19 @@
   const { RAD, clamp, wrap } = SIM;
 
   SIM.makeEye = function (THREE, canvas, waves) {
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 70000), out = [0, 0, 0], eye = { camera, way: 'behind', turn: 24, tilt: 13, far: 30, up: 600, look: 0, nod: -4, head: null, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+    let own = false, slope = null;                                            // own: you have turned the camera yourself. slope: the tilt it moves to by itself
+    const level = () => eye.dark || innerWidth < 860 || innerHeight < 760 ? 6.5 : 13,      /* lower in a small window, so that the buttons do not cover the horizon, and in the dark, when the lights are what there is to see */
+      camera = new THREE.PerspectiveCamera(50, 1, 0.5, 70000), out = [0, 0, 0], eye = { camera, way: 'behind', turn: 24, tilt: 13, far: 30, up: 600, look: 0, nod: -4, head: null, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+    eye.tilt = level(); eye.dim = dark => { if (dark === eye.dark) return; const first = eye.dark === undefined; eye.dark = dark; if (first) eye.tilt = level(); else if (!own) slope = level(); };
     const hands = new Map(); let pinch = 0; const near = f => { if (eye.way === 'above') eye.up = clamp(eye.up * f, 120, 40000); else if (eye.way === 'behind') eye.far = clamp(eye.far * f, 9, 2600); else camera.fov = clamp(camera.fov * Math.sqrt(f), 22, 75); camera.updateProjectionMatrix(); };
     canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); hands.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; canvas.classList.add('hold'); });
     canvas.addEventListener('pointermove', e => {
       const p = hands.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; eye.goal = null;
       if (hands.size === 2) { const [a, b] = [...hands.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) near(pinch / d); pinch = d; return; }
-      const k = 0.24; if (eye.way === 'behind') { eye.turn = wrap(eye.turn - dx * k); eye.tilt = clamp(eye.tilt + dy * k * 0.7, -3, 86); } else if (eye.way === 'deck') { eye.look = wrap(eye.look - dx * k * 0.7); eye.nod = clamp(eye.nod + dy * k * 0.5, -50, 70); }
+      const k = 0.24; if (eye.way === 'behind') { own = true; slope = null; eye.turn = wrap(eye.turn - dx * k); eye.tilt = clamp(eye.tilt + dy * k * 0.7, -3, 86); } else if (eye.way === 'deck') { eye.look = wrap(eye.look - dx * k * 0.7); eye.nod = clamp(eye.nod + dy * k * 0.5, -50, 70); }
     });
     for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { hands.delete(e.pointerId); pinch = 0; if (!hands.size) canvas.classList.remove('hold'); });
-    canvas.addEventListener('wheel', e => { e.preventDefault(); near(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016)); }, { passive: false }); canvas.addEventListener('dblclick', () => { Object.assign(eye, { turn: 24, tilt: 13, far: 30, look: 0, nod: -4 }); camera.fov = 50; camera.updateProjectionMatrix(); });
+    canvas.addEventListener('wheel', e => { e.preventDefault(); near(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016)); }, { passive: false }); canvas.addEventListener('dblclick', () => { own = false; slope = null; Object.assign(eye, { turn: 24, tilt: level(), far: 30, look: 0, nod: -4 }); camera.fov = 50; camera.updateProjectionMatrix(); });
     eye.zoom = near;
     // turns to something that lies "side" degrees from the bow, to starboard positive. A little beside it, so that the mast is not in the way
     eye.goal = null; eye.face = side => { eye.goal = eye.way === 'deck' ? -side : (camera.aspect < 0.8 ? 5 : 13) - side; if (eye.way === 'above') eye.goal = null; };
@@ -22,6 +25,7 @@
     // b: the boat of the engine, x, y, z: her place in the picture, yacht: her model
     eye.update = (dt, b, x, y, z, yacht) => {
       if (eye.goal !== null) { const k = eye.way === 'deck' ? 'look' : 'turn', d = wrap(eye.goal - eye[k]); eye[k] = wrap(eye[k] + d * Math.min(1, dt / 0.3)); if (Math.abs(d) < 0.4) eye.goal = null; }
+      if (slope !== null) { eye.tilt += (slope - eye.tilt) * Math.min(1, dt / 0.6); if (Math.abs(slope - eye.tilt) < 0.1) slope = null; }
       if (eye.head === null) { eye.head = b.head; rise = z; } eye.head = eye.head + wrap(b.head - eye.head) * Math.min(1, dt / 1.1); rise += (z - rise) * Math.min(1, dt / 1.3); const M = yacht.spec.mast;
       if (eye.way === 'deck') { v.set(...yacht.eye); yacht.root.updateMatrixWorld(true); yacht.root.localToWorld(v); camera.position.copy(v); lean += (b.heel - lean) * Math.min(1, dt / 0.5); e1.set((eye.nod + b.pitch * (eye.calm ? 0 : 0.45)) * RAD, (-b.head + eye.look) * RAD, -lean * (eye.calm ? 0 : 0.35) * RAD); camera.quaternion.setFromEuler(e1); camera.near = 0.18; }
       else if (eye.way === 'above') { camera.position.set(x, eye.up, y); e1.set(-Math.PI / 2, 0, 0); camera.quaternion.setFromEuler(e1); camera.near = Math.max(1, eye.up * 0.2); }

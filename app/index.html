@@ -101,7 +101,7 @@
     <div class="set" role="group" aria-label="Show on the map">
       <button type="button" data-show="ports" aria-pressed="true">Ports</button>
       <button type="button" data-show="official" aria-pressed="false" title="Kartverket's sea chart. It covers Norway only.">Official chart</button>
-      <button type="button" data-show="marks" aria-pressed="false" title="Buoys, lights and beacons from OpenSeaMap, when you zoom in">Sea marks</button>
+      <button type="button" data-show="marks" aria-pressed="true" title="Lights, buoys, beacons and perches, with the symbols of a sea chart. Click one to see what it is">Sea marks</button>
     </div>
     <div class="set" role="group" aria-label="Window"><button type="button" id="boatOn" aria-pressed="true">My boat</button><button type="button" id="wide" aria-pressed="false" title="Give the map the whole window"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10 2h4v4M6 14H2v-4M14 2L9.3 6.7M2 14l4.7-4.7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Only the map</span></button></div>
     <p id="point"><span></span></p>
@@ -110,7 +110,7 @@
   <div id="menu" role="dialog" aria-label="This place" hidden></div>
   <div id="key" role="img" aria-label="Key to the colours" hidden></div>
   <p id="toast" role="status" hidden></p>
-  <p id="credit">Chart © Kartverket, coast around it © OpenStreetMap. Not for navigation.</p>
+  <p id="credit"><span class="long">Coast and marks © OpenStreetMap, in Norway © Kartverket and Kystverket.</span><span class="short">© OpenStreetMap, Kartverket, Kystverket.</span> Not for navigation.</p>
 </main>
 
 <aside id="boat" aria-label="My boat">
@@ -194,6 +194,7 @@
 <script src="data/places.js"></script>
 <script src="data/polars.js"></script>
 <script src="data/ports.js"></script>
+<script src="data/marks.js"></script>
 <script src="data/live.js"></script>
 <script src="js/geo.js"></script>
 <script src="js/plane.js"></script>
@@ -210,6 +211,8 @@
 <script src="js/worker.js"></script>
 <script src="js/boatdraw.js"></script>
 <script src="js/sky.js"></script>
+<script src="js/lights.js"></script>
+<script src="js/marks.js"></script>
 <script src="js/map.js"></script>
 <script src="js/timeline.js"></script>
 <script src="js/charts.js"></script>

@@ -36,6 +36,7 @@
     return { kind, start: f.start, hours: f.hours, tide: table || [], streams, gustKind: sea.gust.kind, waveKind: sea.wave.kind, wx: E.makeWeather(f.wind, f.current, sea.gust, sea.wave), ...more };
   }
   const world = makeWorld({ PLANE, LAND: LANDS, bytes, unzip, base: location.protocol === 'file:' ? 'https://merqoz.github.io/Shippathoptimizer/world/' : new URL('world/', location.href).href });
+  const marks = makeMarks({ PLANE, base: world.base, near: window.MARKS });
   let src, trouble = ''; const L = window.LIVE, web = location.protocol !== 'file:';      // web: opened as a page, not from a folder with Start.bat
   if (web) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'app.webmanifest'; document.head.append(l); }      // lets a phone put it on the home screen
   if (L && (L.detail || L.wind)) {
@@ -664,7 +665,7 @@
 
   /* ---------- chart ---------- */
   const limitOf = k => ({ wind: val('limit'), gust: val('gust'), wave: val('wave') }[k] || 0);
-  map = makeMap($('base'), $('over'), E, { flow: $('flow'), ground: $('land'), limit: limitOf, look, busy: () => !$('bar').hidden || queue.length > 0, PLANE, LAND: LANDS, world, home: { ...HOME, coast }, places: P, hhmm, covers: () => [...document.querySelectorAll('#tools .set, .view, #credit, #key:not([hidden])')].map(e => e.getBoundingClientRect()) });
+  map = makeMap($('base'), $('over'), E, { flow: $('flow'), ground: $('land'), limit: limitOf, look, busy: () => !$('bar').hidden || queue.length > 0, PLANE, LAND: LANDS, world, marks, home: { ...HOME, coast }, places: P, hhmm, covers: () => [...document.querySelectorAll('#tools .set, .view, #credit, #key:not([hidden])')].map(e => e.getBoundingClientRect()) });
   const DEEP = ['Land', 'Under 5 m', '5 to 10 m', '10 to 20 m', '20 to 50 m', '50 to 100 m', '100 to 200 m', 'Over 200 m'];
   // what is known about a place: depth, wind, current. p: [lat, lon]
   function known([a, b]) {
@@ -678,18 +679,26 @@
   map.on('pick', i => { if (S.routes[i]) pick(i); });
   map.on('end', (i, q) => { setEnd(i, pointAt(q), true); S.refit = false; if (S.mode) begin(S.mode); });
   map.on('offline', kind => {
-    if (kind === 'coast') { toast('The finer coast comes from the internet, and there is no connection just now.'); return; }
-    map.show[kind] = false; document.querySelector(`[data-show=${kind}]`).setAttribute('aria-pressed', false); map.refresh(); keyed(); toast(`${kind === 'marks' ? 'The sea marks need' : 'The official sea chart needs'} an internet connection. Showing the app's own map.`);
+    if (kind !== 'official') { toast(`${kind === 'marks' ? 'The sea marks of this part of the map come' : 'The finer coast comes'} from the internet, and there is no connection just now.`); return; }
+    map.show[kind] = false; document.querySelector(`[data-show=${kind}]`).setAttribute('aria-pressed', false); map.refresh(); keyed(); toast('The official sea chart needs an internet connection. Showing the app\'s own map.');
   });
   // waits for a click on the map
   function aim(t, f) { shut(); toast(t); clearTimeout(toast.t); document.body.classList.add('aiming'); map.arm(q => { document.body.classList.remove('aiming'); hush(); f(q); }); $('chart').scrollIntoView({ block: 'nearest' }); }
   const noAim = () => { if (map.armed) { map.arm(null); document.body.classList.remove('aiming'); hush(); } };
 
   /* ---------- a click on the map: what can be done there ---------- */
-  const shut = () => { $('menu').hidden = true; };
+  const shut = () => { $('menu').hidden = true; map.beam(null); };
   function openAt(x, y) { const m = $('menu'), c = $('chart').getBoundingClientRect(); m.hidden = false; const w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(c.width - w - 8, x + 14)) + 'px'; m.style.top = Math.max(8, Math.min(c.height - h - 8, y + 14 + h > c.height ? y - h - 14 : y + 14)) + 'px'; }
+  // a light or another mark: what it is, what it does, and how it looks from the boat at the hour on the timeline
+  function aboutMark(m) {
+    const [what, tells] = LIGHTS.mark(m), lit = m.light && LIGHTS.lit(m) ? [m.light, ...(m.more || [])] : [], r = shown(), out = [`<h2>${html(m.name || what)}</h2><p>${html([m.name ? what + '.' : '', tells].filter(Boolean).join(' ') || ' ')}</p>`];
+    for (const l of lit) { const f = Math.max(0, ...l.far); out.push(`<p class="light"><b>${html(LIGHTS.text(l))}</b>${html([LIGHTS.words(l), l.h ? `${Math.round(l.h)} m above the sea` : '', f ? `seen up to ${Math.round(f) || 1} nautical miles away` : ''].filter(Boolean).join(', '))}.${l.cut.length > 1 ? ` The map shows from where you see it ${LIGHTS.colours(l).replace(' and ', ' or ')}.` : ''}</p>`); }
+    if (m.light && m.light.racon) out.push(`<p>Racon${m.light.racon === '?' ? '' : ` ${m.light.racon}`}: it also answers on the radar.</p>`);
+    if (lit.length && r && S.time >= S.t0 - 1e-6 && S.time <= r.arrive + 1e-6) { const b = map.at(r, S.time), [la, lo] = R.plane.toLL(b.x, b.y), k = Math.cos(la * Math.PI / 180), nm = PLANE.apart(la, lo, m.lat, m.lon) / 1852, l = m.light, c = LIGHTS.seen(l, Math.atan2((((m.lon - lo + 540) % 360) - 180) * k, m.lat - la) * 180 / Math.PI), far = c ? Math.min(LIGHTS.range(l, c), LIGHTS.horizon(l.h || 4, 2.5)) : 0; if (nm < 30) out.push(`<p>From your boat at ${hhmm(S.time)}: ${nm.toFixed(1)} nm away, ${!c ? 'and it does not shine that way' : nm > far ? 'too far to see its light' : `and it looks <b>${LIGHTS.NAME[c]}</b>${dark.some(([a, b]) => S.time >= a && S.time <= b) ? '' : ' when it is dark'}`}.</p>`); }
+    return out.join('');
+  }
   map.on('tap', q => {
-    const m = $('menu'), e = q.port ? place(q.port) : pointAt(q), t = known([q.lat, q.lon]); m.innerHTML = `<h2>${html(q.port ? e.name : e.name === MINE ? GEO.text(q.lat, q.lon) : `Near ${e.name}`)}</h2><p>${html(q.port ? [q.port.also, KINDS[q.port.kind] ? big(KINDS[q.port.kind]) : '', world.land(q.port.cc)].filter(Boolean).join(', ') : t ? big(t) : ' ')}</p><div class="pair"><button type="button" data-do="0">Start here</button><button type="button" data-do="1">Finish here</button></div>${S.mode === 'nights' ? '' : '<div class="pair one"><button type="button" data-do="via"><i class="point"></i>Sail by here</button></div>'}<p class="what">Draw a circle here</p><div class="trio">${Object.entries(ZONE).map(([k, w]) => `<button type="button" data-do="${k}"><i class="${k}"></i>${w}</button>`).join('')}</div>`;
+    const m = $('menu'), e = q.port ? place(q.port) : pointAt(q), t = known([q.lat, q.lon]); map.beam(q.mark && q.mark.light && LIGHTS.lit(q.mark) ? q.mark : null); m.innerHTML = `${q.mark ? aboutMark(q.mark) : `<h2>${html(q.port ? e.name : e.name === MINE ? GEO.text(q.lat, q.lon) : `Near ${e.name}`)}</h2><p>${html(q.port ? [q.port.also, KINDS[q.port.kind] ? big(KINDS[q.port.kind]) : '', world.land(q.port.cc)].filter(Boolean).join(', ') : t ? big(t) : ' ')}</p>`}<div class="pair"><button type="button" data-do="0">Start here</button><button type="button" data-do="1">Finish here</button></div>${S.mode === 'nights' ? '' : '<div class="pair one"><button type="button" data-do="via"><i class="point"></i>Sail by here</button></div>'}<p class="what">Draw a circle here</p><div class="trio">${Object.entries(ZONE).map(([k, w]) => `<button type="button" data-do="${k}"><i class="${k}"></i>${w}</button>`).join('')}</div>`;
     m.onclick = z => { const b = z.target.closest('[data-do]'); if (!b) return; shut(); const k = b.dataset.do; if (k === '0' || k === '1') { setEnd(+k, e); S.refit = !!S.mode; again(); } else if (k === 'via') addStop(q); else addZone(k, q); }; openAt(q.x, q.y);
   });
   map.on('down', shut); map.on('view', shut);
@@ -748,15 +757,19 @@
   /* ---------- add-ons ----------
    * Programs in the folder "addons" may read the trip that is on the screen: PLANNER.trip(). They are told when the routes change: PLANNER.onRoutes(there => ...).
    * They change nothing in here, and the planner works just as well without them. addons/sim3d/README.md says what a trip holds. */
+  // the ports on the chart of the trip
+  function harboursOn(c) { const W = c.w * c.cell, H = c.h * c.cell, rim = [[0, 0], [W, 0], [0, H], [W, H], [W / 2, 0], [W / 2, H], [0, H / 2], [W, H / 2]].map(([x, y]) => R.plane.toLL(x, y)), mid = R.plane.toLL(W / 2, H / 2)[1], lon = rim.map(p => mid + ((p[1] - mid + 540) % 360) - 180); return world.inBox(Math.min(...rim.map(p => p[0])), Math.min(...lon), Math.max(...rim.map(p => p[0])), Math.max(...lon)).slice(0, 900).map(p => { const [x, y] = R.plane.toXY(p.lat, p.lon); return { x, y, rank: p.rank }; }).filter(p => p.x > 0 && p.y > 0 && p.x < W && p.y < H); }
   window.PLANNER = {
     onRoutes(f) { addons.push(f); f(S.routes.length > 0); },
+    // lights, buoys and marks around the routes of a trip. A promise, because some of them may still have to come from the internet
+    marks: trip => marks.around(R.plane, trip.routes.map(r => r.points)).catch(e => { console.info('No sea marks: ' + e.message); return []; }),
     trip() {
       const r = S.routes[S.sel]; if (!r) return null; const b = boat.params(), c = R.chart, wx = src.wx, one = q => ({ title: q.name || (q.via || []).slice(0, 3).join(', ') || 'The planned route', points: q.points, modes: q.modes, hours: q.hours, nm: q.nm, tacks: q.tacks, gybes: q.gybes, color: q.color, own: !!q.own, sailOnly: !!q.own && S.mine.rules.includes('sail') }), names = S.names.map((n, i) => n === MINE ? i ? 'the finish' : 'the start' : n);
       // a plan with nights in harbour: only the leg that the time on the timeline lies in
       let k = -1; if (r.legs) { k = r.legs.findIndex(q => S.time <= q.arrive); if (k < 0) k = r.legs.length - 1; } const leg = k < 0 ? null : r.legs[k];
       return { from: leg && k ? r.stays[k - 1].name : names[0], to: leg && k < r.stays.length ? r.stays[k].name : names[1], start: src.start, t0: leg ? leg.arrive - leg.hours : r.log[0][0], zone: R.zone, plane: R.plane.spec, world: !R.home, sample: src.kind === 'archive',
         chart: { w: c.w, h: c.h, cell: c.cell, depth: R.depth, world: !!c.world }, weather: { wind: wx.wind, current: $('tide').checked ? wx.current : wx.still, gust: wx.gust, wave: wx.wave },
-        boat: { name: boat.name(), length: +$('length').value, mast: b.mast, draft: b.draft, engine: b.engine, least: b.least, tack: b.tack, reef1: b.reef1, reef2: b.reef2, percent: b.percent, polar: b.polar }, routes: leg ? [{ ...one(leg), color: r.color }] : S.routes.map(one), selected: leg ? 0 : S.sel, quiet: circles().filter(z => z.kind === 'engine').map(z => ({ x: z.x, y: z.y, r: z.r })) };
+        boat: { name: boat.name(), length: +$('length').value, mast: b.mast, draft: b.draft, engine: b.engine, least: b.least, tack: b.tack, reef1: b.reef1, reef2: b.reef2, percent: b.percent, polar: b.polar }, routes: leg ? [{ ...one(leg), color: r.color }] : S.routes.map(one), selected: leg ? 0 : S.sel, quiet: circles().filter(z => z.kind === 'engine').map(z => ({ x: z.x, y: z.y, r: z.r })), towns: harboursOn(c) };
     }
   };
 
@@ -780,7 +793,7 @@
       ? `<p${stale ? ' class="old"' : ''}>${stale ? `<b>This forecast is ${old} hours old.</b> ` : ''}${src.fine ? 'Wind every kilometre, current with tide every 800 m' : 'Wind and current with tide, the simpler forecast'}: MET Norway, from ${when(0)} to ${when(src.hours - 1)}. ${got ? `Downloaded ${got}. ` : ''}${est ? `The ${est} are estimated. ` : ''}${web ? stale ? 'This page should get a new one about every three hours. Something may have stopped it.' : 'This page gets a new forecast about every three hours. Reload it to see the newest.' : 'Close the app and run Start.bat again for a newer forecast.'}</p>`
       : `<p class="old"><b>Sample forecast.</b> This is MET Norway's real wind and current for 16 to 18 November 2015. The gusts and waves are estimated. ${trouble ? 'Today\'s forecast could not be used: ' + html(trouble) : web ? 'Today\'s forecast has not reached this page yet. Reload it in a while.' : 'Run Start.bat while online to get today\'s forecast.'}</p>`)
       + (far() ? '' : src.tide.length ? '<p>High and low water in Bergen: Kartverket. The stream in the narrow sounds follows the pilot book, Den norske los.</p>' : '<p class="old">No tide table was found, so the stream in the narrow sounds is only as good as the forecast.</p>') + '<p id="margin"></p>';
-    margin(); $('tideText').textContent = R.home ? 'Use in the calculation' : 'Use the sea current (no tide)'; $('credit').textContent = 'Coast © OpenStreetMap, depths © Kartverket. Not for navigation.';
+    margin(); $('tideText').textContent = R.home ? 'Use in the calculation' : 'Use the sea current (no tide)';
   }
 
   await world.ready; if (window.PORTS) await world.readPorts(window.PORTS);
