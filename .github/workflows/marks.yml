@@ -1,5 +1,5 @@
 # Gets the lights, buoys, beacons and perches of the whole world: Norway from the Norwegian Coastal Administration, the rest from OpenStreetMap.
-# Runs by hand, or when its program changes on the branch "marks": it asks the servers of OpenStreetMap for a lot, so not more often than needed.
+# Runs by hand, or when its program changes on the branch "marks". What was fetched is kept for the rest of the week, so a second run only asks for what is missing.
 # The result is put on a branch of its own, "sea-marks". page.yml puts it on the web page. home.js was copied from there to app/data/marks.js.
 name: Sea marks
 
@@ -16,40 +16,57 @@ concurrency:
   group: sea-marks
 
 jobs:
-  build:
-    name: Get the marks
+  # one question for each kind, a few at a time, because the servers of OpenStreetMap are shared by many
+  get:
+    name: Get ${{ matrix.what }}
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        what: [norway, light_major, light_minor, buoy_lateral, beacon_lateral, buoy_cardinal, buoy_special_purpose, beacon_special_purpose, beacon_isolated_danger, beacon_cardinal, buoy_safe_water, buoy_isolated_danger, light, light_float, light_vessel, beacon_safe_water, landmark, pile, platform]
     steps:
       - uses: actions/checkout@v7
-
-      # the answers of the servers are kept for the rest of the week, so that a change in the program does not ask for them again
       - id: week
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
+      - id: kept
+        uses: actions/cache@v6
         with:
           path: keep
-          key: marks-${{ steps.week.outputs.week }}-${{ github.run_id }}
-          restore-keys: marks-${{ steps.week.outputs.week }}-
+          key: marks-3-${{ matrix.what }}-${{ steps.week.outputs.week }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: mkdir -p keep && python3 world/marks.py get ${{ matrix.what }} keep
+      - uses: actions/upload-artifact@v7
+        with:
+          name: keep-${{ matrix.what }}
+          path: keep
+          compression-level: 0
+          retention-days: 1
 
-      - name: Get them
+  build:
+    name: Cut them into squares
+    needs: get
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: keep-*
+          path: keep
+          merge-multiple: true
+      - name: Cut them
         run: |
-          set -o pipefail; mkdir -p out keep
-          python3 world/marks.py out keep 2>&1 | tee out/log.txt
-
-      - uses: actions/cache/save@v6
-        if: always()
-        with:
-          path: keep
-          key: marks-${{ steps.week.outputs.week }}-${{ github.run_id }}
-
+          set -o pipefail; mkdir -p out
+          python3 world/marks.py build out keep 2>&1 | tee out/log.txt
       - name: Put them on their own branch
         run: |
           cd out && date -u +'Built %Y-%m-%d. Norway: © Kystverket (the Norwegian Coastal Administration), NLOD 2.0. The rest of the world: © OpenStreetMap contributors, ODbL.' > README.md
           git init -q -b sea-marks && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Sea marks"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" sea-marks
           echo "::notice title=Sea marks::$(tail -n 1 log.txt)"
-
       - name: What was said
         if: failure()
         run: echo "::error title=Sea marks::$(tail -c 1500 out/log.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"

@@ -1,4 +1,6 @@
-"""Lights, buoys, beacons and perches of the whole world, for the map and the simulator: marks.py <out folder> [<folder that keeps the answers of the servers>]
+"""Lights, buoys, beacons and perches of the whole world, for the map and the simulator:
+  marks.py get <what> <folder>     asks the servers for one kind and keeps the answer. what: norway, or a seamark:type of OpenStreetMap as in TYPES
+  marks.py build <out> <folder>    makes the squares out of the answers
 
 Norway: the Norwegian Coastal Administration (Kystverket), licence NLOD 2.0. Everywhere else: OpenStreetMap contributors, licence ODbL, by the Overpass API.
 Runs on GitHub, see .github/workflows/marks.yml.
@@ -19,7 +21,7 @@ A square: { w: kinds, r: rhythms, m: marks, l: lights }
      flags: 1 a main light, 2 with a floodlight. racon: its Morse letter"""
 import collections, gzip, json, math, os, re, socket, sys, time, urllib.parse, urllib.request
 
-OUT = sys.argv[1]; KEEP = sys.argv[2] if len(sys.argv) > 2 else None; UA = {'User-Agent': 'SailRoutePlanner (github.com/Merqoz/Shippathoptimizer)'}
+DO, WHAT, KEEP = sys.argv[1:4]; OUT = WHAT; UA = {'User-Agent': 'SailRoutePlanner (github.com/Merqoz/Shippathoptimizer)'}
 KYST = 'https://maps.kystverket.cloudgis.no/enterprise/rest/services/PROD/nfs_sistop_ekstern_prod/MapServer'
 HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
 old = socket.getaddrinfo; socket.getaddrinfo = lambda h, p, *a, **k: [x for x in old(h, p, *a, **k) if x[0] == socket.AF_INET] or old(h, p, *a, **k)      # the machines at GitHub have no IPv6
@@ -34,11 +36,11 @@ def web(url, data=None, wait=120, tries=4):
     return None
 
 
-def kept(name, make):
-    f = KEEP and f'{KEEP}/{name}.json.gz'
-    if f and os.path.exists(f): return json.load(gzip.open(f))
-    got = make()
-    if f and got is not None: gzip.open(f, 'wt').write(json.dumps(got, ensure_ascii=False))
+def kept(name, make=None):
+    f = f'{KEEP}/{name}.json.gz'
+    if os.path.exists(f): return json.load(gzip.open(f))
+    got = make() if make and DO == 'get' else None
+    if got is not None: gzip.open(f, 'wt').write(json.dumps(got, ensure_ascii=False))
     return got
 
 
@@ -57,21 +59,28 @@ def kyst(layer, shape=True):
 
 
 def osm(what, box=None, deep=0):
-    q = f'[out:json][timeout:400][maxsize:1000000000];nwr{what}{"(" + ",".join(map(str, box)) + ")" if box else ""};out tags center qt;'
-    for k in range(3 if deep else 2):
+    """The whole world in one question. The servers are often busy: then we wait and try the next one, for a good while. Only when the answer is too large for them we ask for the four quarters"""
+    q = f'[out:json][timeout:400][maxsize:1000000000];nwr{what}{"(" + ",".join(map(str, box)) + ")" if box else ""};out tags center qt;'; heavy = 0
+    for k in range(9 if deep else 15):
         host = HOSTS[(k + deep) % len(HOSTS)]
         try:
             with urllib.request.urlopen(urllib.request.Request(host, urllib.parse.urlencode({'data': q}).encode(), UA), timeout=460) as r: d = json.load(r)
-            if d.get('remark'): raise ValueError(d['remark'][:200])
-            time.sleep(4); return d['elements']
-        except Exception as e: say('  no answer:', host, what, box or '', repr(e)[:160]); time.sleep(15 * (k + 1))
-    if deep > 3: return None
-    s, w, n, e = box or (-80, -180, 84, 180); out = []                                         # too much at once: ask for the four quarters
+            if d.get('remark'): heavy += 1; raise ValueError(d['remark'][:200])
+            time.sleep(3); return d['elements']
+        except Exception as e: say('  no answer:', host, what, box or '', repr(e)[:160])
+        if heavy > 1: break
+        time.sleep(min(90, 12 * (k + 1)))
+    if deep > 2 or not heavy: return None
+    s, w, n, e = box or (-80, -180, 84, 180); out = []
     for b in ((s, w, (s + n) / 2, (w + e) / 2), (s, (w + e) / 2, (s + n) / 2, e), ((s + n) / 2, w, n, (w + e) / 2), ((s + n) / 2, (w + e) / 2, n, e)):
         z = osm(what, b, deep + 1)
         if z is None: return None
         out += z
     return out
+
+
+TYPES = ['light_major', 'light_minor', 'light', 'light_float', 'light_vessel', 'buoy_lateral', 'buoy_cardinal', 'buoy_isolated_danger', 'buoy_safe_water', 'buoy_special_purpose', 'beacon_lateral', 'beacon_cardinal', 'beacon_isolated_danger', 'beacon_safe_water', 'beacon_special_purpose', 'landmark', 'pile', 'platform']
+ask = lambda t: kept('osm-' + t, lambda: osm(f'["seamark:type"="{t}"]' + ('[~"^seamark:light"~"."]' if t in ('landmark', 'pile', 'platform') else '')))
 
 
 # ---------- the rhythm of a light ----------
@@ -231,10 +240,9 @@ def lamps(t):
 
 
 def world(home):
-    out = []; seat = Near(home); count = collections.Counter(); light = '[~"^seamark:light"~"."]'
-    TYPES = ['light_major', 'light_minor', 'light', 'light_float', 'light_vessel', 'buoy_lateral', 'buoy_cardinal', 'buoy_isolated_danger', 'buoy_safe_water', 'buoy_special_purpose', 'beacon_lateral', 'beacon_cardinal', 'beacon_isolated_danger', 'beacon_safe_water', 'beacon_special_purpose', 'landmark', 'pile', 'platform']
+    out = []; seat = Near(home); count = collections.Counter()
     for t in TYPES:
-        rows = kept('osm-' + t, lambda: osm(f'["seamark:type"="{t}"]' + (light if t in ('landmark', 'pile', 'platform') else '')))
+        rows = ask(t)
         if rows is None:
             say('::warning title=Sea marks::No answer for', t)
             if t in ('light_major', 'light_minor', 'buoy_lateral', 'beacon_lateral', 'buoy_cardinal'): sys.exit('The most important marks are missing')
@@ -285,7 +293,10 @@ def write(marks, W, H, cols):
 
 
 tidy = lambda d: json.dumps(d, ensure_ascii=False, separators=(',', ':')).replace('.0,', ',').replace('.0]', ']')
-if KEEP: os.makedirs(KEEP, exist_ok=True)
+os.makedirs(KEEP, exist_ok=True)
+if DO == 'get':
+    if WHAT == 'norway': got = [kyst(3), kyst(4), kyst(7, False), kyst(8), kyst(9), kyst(10)]; sys.exit(0 if all(g is not None for g in got) else 'No answer from Kystverket')
+    got = ask(WHAT); say(WHAT, 'no answer' if got is None else len(got)); sys.exit(0 if got is not None else 1)
 home = norway()
 if home is None: sys.exit('No answer from Kystverket')
 marks = home + world(home); far = [m for m in marks if m['light'] and (m['light']['main'] or max(m['light']['far'] or [0]) >= 10)]; made_at = time.strftime('%Y-%m-%d')
