@@ -1,0 +1,34 @@
+# Gets the ferry lines of the world for the other ships in the simulator, from OpenStreetMap. Runs only when its program changes, or by hand.
+# The result is put on a branch of its own, "ferry-lines". From there it was copied to app/addons/sim3d/data/ferries.js.
+name: Ferry lines
+
+on:
+  push:
+    branches: [main, ships]
+    paths: ['world/ferries.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ferry-lines
+
+jobs:
+  build:
+    name: Get the lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get them
+        run: |
+          set -o pipefail; mkdir -p out
+          python3 world/ferries.py out 2>&1 | tee out/log.txt
+
+      - name: Put them on their own branch
+        if: always()
+        run: |
+          cd out && git init -q -b ferry-lines && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Ferry lines"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ferry-lines
