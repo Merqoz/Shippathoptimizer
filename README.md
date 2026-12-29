@@ -21,6 +21,9 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 - **Signs on the map:** where the engine goes on and off, and where to take a reef or half the foresail.
 - **Your boat:** photo, draft, mast height and polar. It reads a polar from a CSV file or from a picture of the graph.
 - **How sure:** checks each trip against 30 versions of the forecast.
+- **Sail in 3D:** a simulator where you sail the trip in real time, in the wind and waves of the forecast. Five ghost boats sail the five routes beside you. Steer yourself, or let the helmsman do it.
+
+![Your boat and a ghost boat under sail between green hills, with the route painted on the water](docs/simulator.jpg)
 
 ![A route by two own points: a stop of an hour in Mosterhamn, and the engine on to the next point. The timeline below shows the wind, the waves, the current and the sails hour by hour](docs/own-points.png)
 
@@ -31,6 +34,14 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 Outside the frame between Bergen and Haugesund the app knows only the coast. It keeps away from land, but not from shallows, rocks and bridges, and it leaves out the tide.
 
 The full guide is in [README.txt](README.txt).
+
+## The simulator
+
+Plan a trip and press **Sail in 3D** on the map. The arrow keys turn the wheel, Space tacks, and H gives the wheel to the helmsman. He follows the route, comes softly back to it when he is off, tacks when the wind is ahead, and keeps away from shallow water. The five ghosts have the same helmsman. The clock runs from as fast as in nature to 300 times faster.
+
+It is an add-on in a folder of its own, [app/addons/sim3d](app/addons/sim3d/README.md), and the planner works without it. Inside there are two parts that do not mix: an engine without graphics, which knows the wind, the waves and how the boats move, and a 3D view with [three.js](https://threejs.org), which draws what the engine says. It is for fun and practice, not for navigation.
+
+![The parts of the project: the planner, the simulator with its helmsman, engine and 3D view, and what comes next](docs/plan.png)
 
 ## Two ways to use it
 
@@ -56,6 +67,8 @@ Two things must be switched on once, under **Settings**:
 
 It is made by [world.yml](.github/workflows/world.yml), which runs only when something in the folder `world` changes, or by hand. The result is a branch of its own, `world-map`, so that the code stays small. The page and the PC version both read the pieces from the web page.
 
+The heights of the land for the simulator are made in the same way by [heights.yml](.github/workflows/heights.yml), on the branch `land-heights`.
+
 ## The files
 
 | Folder or file | What is in it |
@@ -64,15 +77,16 @@ It is made by [world.yml](.github/workflows/world.yml), which runs only when som
 | `app/data/places.js` | Main fairways, bridges and narrow sounds between Bergen and Haugesund |
 | `app/data/ports.js`, `app/data/world.js` | Ports, names, and the coarse coast of the whole world |
 | `app/data/chart.js` | Depths in squares of 25 m |
+| `app/addons/sim3d` | The simulator, with [its own guide](app/addons/sim3d/README.md) |
 | `app/start.ps1`, `app/fetch.cs` | Get the forecast |
 | `app/polars` | A polar to use as a template |
-| `world` | Makes the map of the world and the list of ports |
+| `world` | Makes the map of the world, the list of ports and the heights of the land |
 | `tests` | Checks that run with Node. Nothing to install: `node tests/known.js` |
 
-`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours.
+`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground.
 
-The others need a downloaded forecast in `app/data`. `forecast.js` checks that the app can read it, `compare.js` compares it with MET Norway's simpler forecast, and `open.js` opens the app in Edge or Chrome and presses **Start now**. `world.js` sails trips out in the world with the finished page, and checks that they stay off the land. After each change GitHub also runs `Start.bat` on a Windows PC.
+The others need a downloaded forecast in `app/data`. `forecast.js` checks that the app can read it, `compare.js` compares it with MET Norway's simpler forecast, and `open.js` opens the app in Edge or Chrome, presses **Start now**, and sails a little in the simulator. `world.js` sails trips out in the world with the finished page, and checks that they stay off the land. After each change GitHub also runs `Start.bat` on a Windows PC.
 
 ## Data
 
-Depths, coastline and tide table: Kartverket, CC BY 4.0. Wind, waves and current there: MET Norway, CC BY 4.0. Wind, waves and sea currents for the rest of the world: © ECMWF, CC BY 4.0. Coast, harbours and marinas: © OpenStreetMap contributors, ODbL. Towns with a port: UN/LOCODE and GeoNames, CC BY 4.0. More in [licences.txt](app/licences.txt).
+Depths, coastline and tide table: Kartverket, CC BY 4.0. Wind, waves and current there: MET Norway, CC BY 4.0. Wind, waves and sea currents for the rest of the world: © ECMWF, CC BY 4.0. Coast, harbours and marinas: © OpenStreetMap contributors, ODbL. Towns with a port: UN/LOCODE and GeoNames, CC BY 4.0. Heights of the land: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. More in [licences.txt](app/licences.txt).

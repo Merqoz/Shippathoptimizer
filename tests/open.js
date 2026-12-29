@@ -6,7 +6,7 @@ const say = (a, b) => console.log('  ' + a.padEnd(10) + String(b).replace(/\s*\n
 let browser;
 async function main() {
   if (!program) throw new Error('No Edge or Chrome found.');
-  browser = spawn(program, ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + home, '--no-first-run', '--window-size=1480,905', ...(process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []), page], { stdio: 'ignore' });
+  browser = spawn(program, ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + home, '--no-first-run', '--window-size=1480,905', '--enable-unsafe-swiftshader', ...(process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []), page], { stdio: 'ignore' });
   const get = async what => (await fetch(`http://127.0.0.1:${PORT}/json${what}`)).json(); let tab; for (let i = 0; i < 80 && !tab; i++) { await wait(500); try { tab = (await get('')).find(t => t.type === 'page' && t.url.startsWith(page.slice(0, 8))); } catch { } } if (!tab) throw new Error('The browser did not open the page.');
   say('Browser', (await get('/version')).Browser);
   const ws = new WebSocket(tab.webSocketDebuggerUrl), open = new Map(); let id = 0; await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('No contact with the page.')); });
@@ -17,6 +17,8 @@ async function main() {
   say('Opened', 'after ' + await until("!!window.ROUTE_APP && !document.getElementById('loading')", 90, 'Opening the app')); say('Forecast', await ask("(s => `${s.kind}, ${s.hours} hours, wind and current ${s.fine ? 'detailed' : 'simple'}, gusts ${s.gustKind}, waves ${s.waveKind}, tide table ${s.tide.length}`)(ROUTE_APP.src)"));
   await ask("document.querySelector('#firstChoice [data-mode=now]').click()"); say('Routes', 'after ' + await until("ROUTE_APP.S.routes.length > 0 && document.getElementById('bar').hidden", 180, 'Finding the routes')); say('', await text('whenText')); say('', (await text('list')).replace(/\s*\n\s*/g, ' ').slice(0, 330));
   say('How sure', 'after ' + await until('ROUTE_APP.S.routes[0].sure !== undefined', 180, 'Checking the versions') + ', versions: ' + await ask('ROUTE_APP.many.kind')); say('', await text('sure')); say('Says', await text('source'));
+  // the simulator, an add-on: does it open and sail? It says so itself, because the page of a folder may not look into it
+  await ask("document.getElementById('sail3d').click()"); try { say('Simulator', 'after ' + await until("(document.getElementById('sim3d') || { dataset: {} }).dataset.state !== undefined", 240, 'Opening the simulator') + ', ' + await ask("(d => d.state + (d.text ? ': ' + d.text : ''))(document.getElementById('sim3d').dataset)")); } catch (e) { say('Simulator', e.message); } await ask("dispatchEvent(new PopStateEvent('popstate'))"); await wait(500);
   // the person's own route: under engine all the way, chosen in the list between the two ports
   const rule = v => ask(`(() => { const s = document.querySelector('#way select'); s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`), row = async () => (await text('list')).replace(/\s*\n\s*/g, ' ').replace(/^.*?Tide /, '').slice(0, 120); await rule('engine'); say('Own route', 'after ' + await until('ROUTE_APP.S.routes.some(r => r.own) && !ROUTE_APP.S.ownJob', 120, 'The route under engine')); say('', await row()); say('Timeline', `${await text('time')} | ${await text('now')}`); await rule('auto');
   // the same out in the world. The finer coast and the wind come from the web page, also when the app runs from a folder

@@ -695,7 +695,7 @@
   window.PLANNER = {
     onRoutes(f) { addons.push(f); f(S.routes.length > 0); },
     trip() {
-      const r = S.routes[S.sel]; if (!r) return null; const b = boat.params(), c = R.chart, wx = src.wx, one = q => ({ title: q.name || '', points: q.points, modes: q.modes, hours: q.hours, nm: q.nm, tacks: q.tacks, gybes: q.gybes, color: q.color, own: !!q.own }), names = S.names.map((n, i) => n === MINE ? i ? 'the finish' : 'the start' : n);
+      const r = S.routes[S.sel]; if (!r) return null; const b = boat.params(), c = R.chart, wx = src.wx, one = q => ({ title: q.name || (q.via || []).slice(0, 3).join(', ') || 'The planned route', points: q.points, modes: q.modes, hours: q.hours, nm: q.nm, tacks: q.tacks, gybes: q.gybes, color: q.color, own: !!q.own }), names = S.names.map((n, i) => n === MINE ? i ? 'the finish' : 'the start' : n);
       // a plan with nights in harbour: only the leg that the time on the timeline lies in
       let k = -1; if (r.legs) { k = r.legs.findIndex(q => S.time <= q.arrive); if (k < 0) k = r.legs.length - 1; } const leg = k < 0 ? null : r.legs[k];
       return { from: leg && k ? r.stays[k - 1].name : names[0], to: leg && k < r.stays.length ? r.stays[k].name : names[1], start: src.start, t0: leg ? leg.arrive - leg.hours : r.log[0][0], zone: R.zone, plane: R.plane.spec, world: !R.home, sample: src.kind === 'archive',

@@ -52,10 +52,10 @@
           #endif
           // light that comes back out of the water: green where the sun shines through the tops
           float top = clamp(vW.y / max(uHigh, 0.25) * 0.8 + 0.35, 0.0, 1.4), through = pow(max(dot(V.xz, -normalize(uSun.xz + 1e-4)), 0.0), 3.0) * (1.0 - V.y); vec3 light = uSunLight * max(uSun.y, 0.05) * 0.32 + (uZenith + uHorizon) * 0.5;
-          vec3 deep = mix(vec3(0.007, 0.046, 0.066), vec3(0.009, 0.054, 0.070), puff * 0.5), green = vec3(0.020, 0.125, 0.115); vec3 body = light * (deep + green * (0.10 + 0.55 * top * top * (0.25 + through)) * clamp(uHigh, 0.15, 1.0)); float shallow = exp(-land / 26.0); body = mix(body, light * vec3(0.06, 0.17, 0.15), shallow * 0.75);
+          vec3 deep = mix(vec3(0.007, 0.046, 0.066), vec3(0.009, 0.054, 0.070), puff * 0.5), green = vec3(0.020, 0.125, 0.115); vec3 body = light * (deep * (1.0 + 1.1 * smoothstep(0.60, 1.0, V.y)) + green * (0.10 + 0.55 * top * top * (0.25 + through)) * clamp(uHigh, 0.15, 1.0)); body *= 1.0 + 2.6 * clamp(dot(lean, normalize(uSun.xz + 1e-4)), -0.22, 0.30) * smoothstep(0.55, 0.95, V.y); float shallow = exp(-land / 26.0); body = mix(body, light * vec3(0.06, 0.17, 0.15), shallow * 0.75);
           vec3 c = mix(body, mirror, F) * (1.0 - 0.16 * puff * (1.0 - F));
           // the glitter of the sun or the moon
-          vec3 H = normalize(V + uSun); float nh = max(dot(N, H), 0.001), s2 = 0.0009 + lost * 1.25, t2 = (1.0 - nh * nh) / (nh * nh), D = exp(-t2 / (2.0 * s2)) / (6.2832 * s2 * nh * nh * nh * nh), Fh = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0); c += uSunLight * min(D * Fh * 0.25 / max(see0, 0.12), 26.0) * step(0.0, uSun.y);
+          vec3 H = normalize(V + uSun); float nh = max(dot(N, H), 0.001), s2 = 0.0009 + lost * 1.25, t2 = (1.0 - nh * nh) / (nh * nh), D = exp(-t2 / (2.0 * s2)) / (6.2832 * s2 * nh * nh * nh * nh), Fh = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0); c += uSunLight * min(D * Fh * 0.25 / max(see0, 0.12), 26.0) * step(0.0, uSun.y) * (1.0 - smoothstep(0.80, 0.98, V.y));
           // foam
           float lace = texture2D(uNoise, vP / 12.8 - way * uClock * 0.012).r * 0.55 + texture2D(uNoise, vP / 3.2 + 0.4).g * 0.45, blow = clamp((wind - 11.0) / 26.0, 0.0, 1.0), soft = smoothstep(0.10, 0.9, px);
           // some of the tops break: the patches run along with the waves. What they leave behind stays in place and dissolves

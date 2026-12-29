@@ -102,6 +102,40 @@ YOUR OWN CIRCLES
   When a circle covers all the water there is, the app finds no way. It tells you when that may be why.
 
 
+THE SIMULATOR
+  Plan a trip and press "Sail in 3D" on the map. You then sail the chosen route yourself, in real time and
+  in the weather of the forecast. Five ghost boats sail along, one on each route that the app found.
+  "Back to the map" brings you back to the planner. It is for fun and practice, not for navigation.
+
+  Steering
+    Left and right arrow    turn the wheel. On a phone: the buttons with the arrows.
+                            Let go, and the boat keeps her course.
+    Tack, or Space          goes through the wind to the other side. With the wind from behind: a gybe.
+    Engine, or E            sails down and engine on, or the other way round
+    Helmsman, or H          a helmsman steers for you, or gives the wheel back. He follows the route, comes
+                            softly back to it when he is off, tacks when the wind is ahead, and keeps away
+                            from shallow water. The five ghosts have the same helmsman.
+  While you steer yourself, the line above the figures tells what he would do, for example "Steer 8° to
+  port", and how far you are from the line.
+
+  Time     1x is as in nature. A trip takes hours, so choose 5x, 20x, 60x or 300x. When you take the wheel
+           the clock slows down to 5x at most.
+  Look     Behind, On deck or From above (or C). Drag to look around, scroll to come closer. Click on a boat
+           in the list to look at her.
+  Daylight stays on all the time. Switch it off for light and dark by the clock of the trip.
+  Guides   the routes on the water, the buoys where you turn, and the signs over the boats.
+  The boats in the list are in order: the one with the least of its way left comes first.
+
+  How true is it?
+    The boats sail as fast as your polar says, so the ghosts need nearly the same time as the plan.
+    Wind, waves and current are those of the forecast. The gusts are made up around it: the dark patches
+    on the water. The waves in fjords are estimated, as in the planner.
+    Between Bergen and Haugesund the coast and the heights of the hills are real. Elsewhere the coast is
+    real, but the hills are made up. Bridges, buoys, buildings and other ships are not there yet.
+    In a plan with night stops you sail the part that the timeline stands on.
+  An older computer or phone may be slow. The picture then gets coarser by itself.
+
+
 INSIDE AND OUTSIDE THE DETAILED CHART
   Between Bergen and Haugesund the app has a detailed chart (the frame on the map): depths, bridges, main
   fairways, the tide in narrow sounds, and wind every kilometre. When both ends lie there, it is used.

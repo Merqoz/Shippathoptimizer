@@ -72,7 +72,7 @@
     const staff = new THREE.Group(); staff.position.set(0, rail(1), along(0.985, F)); hull.add(staff); { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.5, 6), white); o.position.y = 0.72; o.rotation.x = 0.0; staff.add(o); } const cloth2 = new THREE.PlaneGeometry(0.98, 0.70, 10, 3); cloth2.translate(0.49, 1.08, 0); const ensign = new THREE.Mesh(cloth2, mat('#fff', { map: yard.flag, side: THREE.DoubleSide, roughness: 0.9 })); staff.add(ensign); const still = cloth2.attributes.position.array.slice();
     /* lights for the night */ const glow = (color, x, y, z) => { const o = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color })); o.position.set(x, y, z); o.visible = false; hull.add(o); return o; }, lamps = [glow('#FF2A1E', -0.22, rail(0.02) + 0.42, along(0.03, F)), glow('#1EFF66', 0.22, rail(0.02) + 0.42, along(0.03, F)), glow('#FFF6DA', 0, rail(1) + 0.3, along(1, F))];
 
-    let up = -1, side = 1, fill = 1, reef = 0; const yacht = { root, hull, crew, spec, L, F, eye: [half * 0.55, floor + 1.72, along(0.93, F)],
+    let up = -1, side = 1, fill = 1, reef = 0; const yacht = { root, hull, crew, spec, L, F, masthead: [0, M, zm], eye: [half * 0.55, floor + 1.72, along(0.93, F)],
       /* b: the boat of the engine. x, y: her place counted from the middle of the picture */
       update(b, x, y, z, dt, time, far, night) {
         root.position.set(x, z, y); root.rotation.set(b.pitch * RAD, -b.head * RAD, -b.heel * RAD); for (const l of lamps) l.visible = night > 0.3; if (far > 2200) { web.visible = false; } else web.visible = true;

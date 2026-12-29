@@ -14,7 +14,7 @@
     };
     fleet.you = join(trip.boat.name || 'You', trip.routes[sel], { lane: 0, color: '#C2007B' });
     // The ghosts take the routes that the planner found, not one that you drew. When there are fewer than five, the rest sail the same ones again: more strictly along the line, or with more room beside it
-    const found = trip.routes.filter(r => !r.own), routes = found.length ? found : trip.routes; for (let i = 0; i < GHOSTS; i++) { const n = routes.length, r = routes[i % n], again = Math.floor(i / n); join(again ? `${r.title} (${again + 1})` : r.title, r, { lane: LANES[i], room: [300, 150, 600, 100, 450][again], color: again ? MORE[i] : r.color, ghost: true, number: i + 1 }); }
+    const found = trip.routes.filter(r => !r.own), routes = found.length ? found : trip.routes; for (let i = 0; i < GHOSTS; i++) { const n = routes.length, r = routes[i % n], again = Math.floor(i / n); join(again ? `${r.title}, boat ${again + 1}` : r.title, r, { lane: LANES[i], room: [300, 150, 600, 100, 450][again], color: again ? MORE[i] : r.color, ghost: true, number: i + 1 }); }
 
     fleet.sea = c => world.sea(c.boat.x, c.boat.y, fleet.t);
     /* near: a function that says which boats are in view and need their quick motions. The clock may run fast: then the steps are longer. */

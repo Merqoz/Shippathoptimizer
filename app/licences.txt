@@ -10,6 +10,13 @@ Map of the world, lakes, harbours and marinas: © OpenStreetMap contributors, Op
 Wind, gusts, waves and sea currents outside the frame: © ECMWF, open data, CC BY 4.0. https://www.ecmwf.int
   Resampled and rounded for this app. ECMWF is not responsible for how it is used here.
 
+Heights of the land in the simulator: Copernicus DEM GLO-30, in squares of 50 m.
+  © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA;
+  all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability
+  for any use of the Copernicus WorldDEM-30. https://dataspace.copernicus.eu
+
+3D pictures in the simulator: three.js, https://threejs.org, MIT licence, printed further down.
+
 Towns with a port: UN/LOCODE, https://unece.org/trade/uncefact/unlocode, through https://github.com/datasets/un-locode
 Size and time zone of towns: GeoNames, CC BY 4.0. https://www.geonames.org
 Names of seas and islands, and large ports: Natural Earth, public domain. https://www.naturalearthdata.com
@@ -132,3 +139,28 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+----------------------------------------------------------------------
+three.js
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

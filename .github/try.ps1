@@ -31,5 +31,8 @@ Start-Sleep -Seconds 2
 Note 'The app says:'
 & node (Join-Path $root 'tests/open.js') (New-Object System.Uri (Join-Path $folder 'app\index.html')).AbsoluteUri 2>&1 | ForEach-Object { Note $_ }
 
+Note 'The simulator without graphics says:'
+& node (Join-Path $root 'tests/sim3d.js') 2>&1 | Where-Object { "$_" -match 'BAD|arrive|plan|should be' } | ForEach-Object { Note $_ }
+
 if ($env:GITHUB_ACTIONS) { Write-Host ('::notice title=The app on a Windows PC::' + (($log -join "`n") -replace '%', '%25' -replace "`n", '%0A')) }
 exit 0
