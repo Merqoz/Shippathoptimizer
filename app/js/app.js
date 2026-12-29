@@ -116,7 +116,7 @@
   }
 
   /* ---------- state and settings ---------- */
-  const RULES = ['auto', 'sail', 'engine'], good = e => !!e && Number.isFinite(e.lat + e.lon), mineFrom = m => m && Array.isArray(m.stops) && m.stops.every(good) && Array.isArray(m.rules) && m.rules.length === m.stops.length + 1 && m.rules.every(r => RULES.includes(r)) ? { stops: m.stops.map(z => ({ lat: z.lat, lon: z.lon, name: String(z.name || '').slice(0, 40), stay: Math.max(0, Math.min(72, +z.stay || 0)) })), rules: m.rules.slice(), way: Array.isArray(m.way) && m.way.length > 1 ? m.way : null, base: +m.base || 0 } : { stops: [], rules: ['auto'], way: null };
+  const RULES = ['auto', 'sail', 'engine'], good = e => !!e && Number.isFinite(e.lat + e.lon), mineFrom = m => m && Array.isArray(m.stops) && m.stops.every(good) && Array.isArray(m.rules) && m.rules.length === m.stops.length + 1 && m.rules.every(r => RULES.includes(r)) ? { stops: m.stops.map(z => ({ lat: z.lat, lon: z.lon, name: String(z.name || '').slice(0, 40), stay: Math.max(0, Math.min(72, +z.stay || 0)) })), rules: m.rules.slice(), way: Array.isArray(m.way) && m.way.length > 1 ? m.way : null, base: +m.base || 0, straight: !!m.straight } : { stops: [], rules: ['auto'], way: null };
   const S = { span: 'trip', at: null, first: null, hour: 0, mine: mineFrom(store.get('mine', null)), own: null, ownJob: 0, ownFault: null, past: [], mode: null, t0: 0, starts: [], results: [], best: -1, worst: -1, safe: -1, routes: [], sel: 0, time: 0, t1: 1, tick: 0, job: 0, scanJob: 0, planJob: 0, sureJob: 0, regionJob: 0, later: 0, refit: true, ends: [null, null], names: ['', ''], zones: store.get('zones', []).filter(z => z && z.r > 0 && Number.isFinite(z.lat + z.lon)) };
   for (const k of ['count', 'apart', 'limit', 'gust', 'wave', 'zigzag', 'longest', 'night']) $(k).value = store.get(k, $(k).value);
   $('tide').checked = store.get('tide', true);
@@ -274,7 +274,7 @@
   }
   const STAR = '<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.8.7-4.3 4 1.1 5.7-5.1-2.8-5.1 2.8L6 11.8l-4.3-4 5.8-.7z" fill="#fff"/></svg>';
   // " by Mosterhamn (2 h) and Point 2"
-  const byWay = () => { const l = S.mine.stops.map(z => z.name + (z.stay ? ` (stay ${dur(z.stay).replace(/ 0 min$/, '')})` : '')); return l.length ? ' by ' + l.join(', ').replace(/, ([^,]*)$/, ' and $1') : ''; };
+  const byWay = () => { const l = S.mine.stops.filter(z => !S.mine.straight || z.stay || !POINT.test(z.name)).map(z => z.name + (z.stay ? ` (stay ${dur(z.stay).replace(/ 0 min$/, '')})` : '')); return l.length ? ' by ' + l.join(', ').replace(/, ([^,]*)$/, ' and $1') : ''; };
   const addons = [], tellAddons = () => { for (const f of addons) try { f(S.routes.length > 0); } catch (e) { console.error(e); } };
   function listRoutes() {
     const nightly = !!S.routes[0].legs, apps = S.routes.filter(r => !r.own).length; $('colTime').textContent = nightly ? 'Under way' : 'Time'; $('colLast').textContent = nightly ? 'In the dark' : R.home ? 'Tide' : 'Current';
@@ -347,17 +347,17 @@
   }
 
   /* ---------- the person's own route: through their points, with sail or engine between them ----------
-   * S.mine: { stops: [{ lat, lon, name, stay: hours }], rules: one for each stretch, way: the line that was pulled, base: hours on it }. Away from the points the route stays beside
-   * that line, unless they cost much more there than they need to. A point from a click on the map has no line. */
+   * S.mine: { stops: [{ lat, lon, name, stay: hours }], rules: one for each stretch, way: the line that was pulled, base: hours on it, straight }. Away from the points the route stays
+   * beside that line, unless they cost much more there than they need to. A point from a click on the map has no line. straight: drawn by hand, the boat sails straight from point to point */
   const RULE = { auto: 'App decides', sail: 'Sail only', engine: 'Engine' }, OWN = '#1B1F23', POINT = /^Point \d+$/;
-  const mine = () => S.mine.stops.length > 0 || S.mine.rules.some(r => r !== 'auto'), ownParams = t0 => ({ ...params(t0), stops: S.mine.stops.map(z => { const [x, y] = here(z); return { x, y, stay: z.stay || 0 }; }), rules: S.mine.rules.slice(), way: S.mine.way ? S.mine.way.map(p => R.plane.toXY(...p)) : null, base: S.mine.way ? S.mine.base || 0 : 0 });
+  const mine = () => !!S.mine.straight || S.mine.stops.length > 0 || S.mine.rules.some(r => r !== 'auto'), ownParams = t0 => ({ ...params(t0), stops: S.mine.stops.map(z => { const [x, y] = here(z); return { x, y, stay: z.stay || 0 }; }), rules: S.mine.rules.slice(), way: S.mine.way ? S.mine.way.map(p => R.plane.toXY(...p)) : null, base: S.mine.way ? S.mine.base || 0 : 0, straight: !!S.mine.straight });
   const endName = k => S.names[k] === MINE ? k ? 'the finish' : 'the start' : S.names[k], spotName = k => k < 0 ? endName(0) : k < S.mine.stops.length ? S.mine.stops[k].name : endName(1), lineOf = r => r.points.map(p => latlon(...p));
   function planOwn() {
     S.own = null; S.ownFault = null; S.ownJob = 0; if (!mine() || S.mode === 'nights' || !S.mode) { listWay(); return; }
     if (S.mine.rules.includes('engine') && !boat.params().engine) { S.ownFault = { text: 'Your boat has no engine speed. Set it under “My boat”.' }; listWay(); return; }
     const job = S.ownJob = ++S.tick; listWay(); staff(2); question({ cmd: 'own', p: ownParams(S.t0) }, true).then(d => {
       if (job !== S.ownJob) return; S.ownJob = 0;
-      if (!d.legs) { const k = d.stuck; S.ownFault = k === undefined ? { text: d.text || 'This route could not be worked out.' } : { leg: k, text: S.mine.rules[k] === 'sail' ? 'No way under sail at this hour: the stream is too strong.' : 'No way through was found here.' }; dropOwn(); listWay(); return; }
+      if (!d.legs) { const k = d.stuck; S.ownFault = k === undefined ? { text: d.text || 'This route could not be worked out.' } : { leg: k, text: d.text || (S.mine.rules[k] === 'sail' ? 'No way under sail at this hour: the stream is too strong.' : 'No way through was found here.') }; dropOwn(); listWay(); return; }
       S.own = whole(d); listWay(); if ($('bar').hidden && S.routes.length && !S.routes[0].legs) withOwn();
     }); team.forEach(next);
   }
@@ -372,7 +372,7 @@
       for (const q of r.power) { const z = power[power.length - 1]; if (through && z && Math.abs(z.off - q.on) < 1e-6) { z.off = q.off; z.to = q.to; z.asked = z.asked || q.asked; for (const k of ['open', 'wind', 'push']) z[k] = k === 'open' ? z[k] + q[k] : q[k] || z[k]; z.through = [...new Set([...z.through, ...q.through])]; } else power.push({ ...q }); }
       for (const q of r.sails) { const z = sails[sails.length - 1]; if (through && z && q.t0 - z.t1 < 0.05) { z.t1 = q.t0; if (z.reef === q.reef && z.half === q.half) { z.t1 = q.t1; z.most = Math.max(z.most, q.most); continue; } } sails.push({ ...q }); }
     });
-    const o = { log, stays, power, sails, cuts, points, modes, start: S.t0, arrive: L[L.length - 1].arrive, via: all('via'), under: all('under'), name: 'Your route', color: OWN };
+    const o = { log, stays, power, sails, cuts, points, modes, start: S.t0, arrive: L[L.length - 1].arrive, via: all('via'), under: all('under'), name: S.mine.straight ? 'Your drawn route' : 'Your route', color: OWN };
     for (const k of ['hours', 'noCurrent', 'nm', 'tacks', 'gybes', 'upwind', 'calm', 'engine', 'windyHours', 'gustyHours', 'roughHours', 'overHours', 'strain']) o[k] = sum(k); for (const k of ['maxWind', 'maxGust', 'maxWave']) o[k] = most(k);
     o.own = { legs: L, stops: Z.map((z, k) => ({ name: z.name, t: L[k].arrive, off: Math.hypot(d.stops[k][0] - here(z)[0], d.stops[k][1] - here(z)[1]) / 1852 })) }; return o;
   }
@@ -386,7 +386,7 @@
   function change(f, word) { S.past.push(JSON.stringify(S.mine)); if (S.past.length > 40) S.past.shift(); f(S.mine); settle(word); }
   function undo() { const z = S.past.pop(); if (z) { S.mine = JSON.parse(z); settle(''); } hush(); }
   const settleQuietly = () => { store.set('mine', S.mine); showStops(); listWay(); };
-  const showStops = () => map.setStops(S.mode === 'nights' ? [] : S.mine.stops);
+  const showStops = () => { const on = S.mode !== 'nights'; map.ruled = on && !!S.mine.straight; map.setStops(on ? S.mine.stops : []); };
   function settle(word) { S.mine.stops.forEach((z, k) => { if (POINT.test(z.name) || !z.name) z.name = `Point ${k + 1}`; }); store.set('mine', S.mine); showStops(); listWay(); if (word) toast(word, undo); rework(); }
   function rework() {
     if (!S.mode || S.mode === 'nights') return; if (!S.mine.stops.every(z => holds(R, z))) { begin(S.mode); return; }      // a point outside the chart of this trip
@@ -401,32 +401,85 @@
   function addStop(q, on) {
     const e = pointAt(q), z = { lat: e.lat, lon: e.lon, name: e.name === MINE ? '' : e.name, stay: 0, port: e.name !== MINE }, r = on ? S.routes[on.i] || S.first : null, again = r && !r.own && S.mine.stops.length > 0;
     change(m => {
-      if (r && !r.own || !mine()) { m.stops = [z]; m.rules = ['auto', 'auto']; m.way = r && !r.legs ? lineOf(r) : null; m.base = r ? r.hours : 0; }
+      if (r && !r.own || !mine()) { m.stops = [z]; m.rules = ['auto', 'auto']; m.way = r && !r.legs ? lineOf(r) : null; m.base = r ? r.hours : 0; m.straight = false; }
       else { const k = r ? on.leg : stretch(z); m.stops.splice(k, 0, z); m.rules.splice(k, 0, m.rules[k]); }
     }, again ? `Your route now follows route ${on.i + 1}.` : 'Point added. Drag it to move it.');
   }
-  const dropStop = k => change(m => { m.stops.splice(k, 1); const [a] = m.rules.splice(k, 1); if (a !== m.rules[k]) m.rules[k] = 'auto'; if (!m.stops.length && m.rules[0] === 'auto') m.way = null; }, 'Point removed.');
+  const dropStop = k => change(m => { m.stops.splice(k, 1); const [a] = m.rules.splice(k, 1); if (a !== m.rules[k]) m.rules[k] = 'auto'; if (!m.stops.length) { m.straight = false; if (m.rules[0] === 'auto') m.way = null; } }, 'Point removed.');
   const setRule = (k, v) => change(m => { m.rules[k] = v; if (!m.stops.length && v === 'auto') m.way = null; }, '');
   // points that make no sense for new ends of the trip are taken out
   function fitMine() { const m = S.mine, [a, b] = S.ends; m.way = null; if (!m.stops.length || !a || !b) return; const w = [a, ...m.stops, b]; let s = 0; for (let k = 1; k < w.length; k++) s += PLANE.apart(w[k - 1].lat, w[k - 1].lon, w[k].lat, w[k].lon); if (s < 2.5 * PLANE.apart(a.lat, a.lon, b.lat, b.lon) + 60e3) return; S.past.push(JSON.stringify(m)); S.mine = { stops: [], rules: ['auto'], way: null }; store.set('mine', S.mine); if (map) map.setStops([]); listWay(); toast('Your points lie far from this trip, so they were taken out.', undo); }
 
+  /* ----- straight lines by hand ----- */
+  // the course (true) and the distance in nautical miles from one place to another, and the place that lies so far off on that course
+  const pos = e => [e.lat, e.lon], bearing = (a, b) => { let x = PLANE.mercX(b[1]) - PLANE.mercX(a[1]); x -= Math.round(x); return (Math.atan2(x, PLANE.mercY(a[0]) - PLANE.mercY(b[0])) * 180 / Math.PI + 360) % 360; }, off = (a, b) => PLANE.apart(...a, ...b) / 1852;
+  function ahead([lat, lon], course, nm) { const D = Math.PI / 180, d = nm * 1852 / 6371009 / D, c = course * D, la = Math.max(-84, Math.min(84, lat + d * Math.cos(c))), q = Math.abs(la - lat) > 1e-6 ? (la - lat) * D / ((PLANE.mercY(lat) - PLANE.mercY(la)) * 2 * Math.PI) : Math.cos(lat * D); return [la, ((lon + d * Math.sin(c) / q + 540) % 360) - 180]; }
+  // what lies in the way of a straight line: 'out' (a circle to keep out of), 'bar' (a low bridge), 'land', 'shoal' (water that is too shallow), or nothing. Only for places on the chart that is loaded
+  function look(a, b) {
+    const b0 = boat.params(), near = Math.max(300, 12 * R.chart.cell), [p, q] = [a, b].map(z => R.plane.toXY(...z)), L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, end = z => S.ends.some(e => e && Math.abs(e.lat - z[0]) + Math.abs(e.lon - z[1]) < 1e-9), cut = (u, v, z) => { const f = end(z) ? Math.min(0.45, near / L) : 0; return [u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f]; };      // quays and piers beside the port do not count
+    const u = E.under(R.depth, R.chart, cut(p, q, a), cut(q, p, b), R.home && b0.draft > 4 ? 3 : 2, circles().filter(z => z.kind === 'out').map(z => [z.x, z.y, z.r]), R.places.bridges.filter(z => b0.mast + R.places.airGap > z[1]).map(z => [...z[2], ...z[3]])); return u.out >= 0 ? 'out' : u.bar >= 0 ? 'bar' : u.land ? 'land' : u.shoal ? 'shoal' : '';
+  }
+  const DEEPER = () => boat.params().draft > 4 ? 10 : 5, obstacle = q => q.out ? 'Your line goes into a circle to keep out of. The app goes round it.' : q.bar ? `${q.bar} is too low for your mast. The app finds another way.` : q.land ? 'Your line crosses land. The app goes round it.' : q.shoal > 60 ? `${(q.shoal / 1852).toFixed(1)} nm in water under ${DEEPER()} m. Check the official chart.` : '';
+
+  /* Drawing: each click on the map puts a corner, and the boat goes straight from corner to corner. pen: the corners so far; late: something else was changed meanwhile */
+  let pen = null;
+  function draw() {
+    if (pen) { stopPen(); return; } shut(); noAim(); hush(); play(false); pen = { stops: [], late: false }; document.body.classList.add('drawing'); $('pen').hidden = false; $('penType').reset(); map.ruled = false; map.draw(true); penned(); $('chart').scrollIntoView({ block: 'nearest' });
+    const c = $('chart'), hidden = S.ends.some(e => { const [x, y] = map.spot(e.lat, e.lon); return x < 20 || y < $('tools').offsetHeight + 40 || x > c.clientWidth - 20 || y > c.clientHeight - 20; }); if (hidden) trip();
+    // the lines begin and end where the app can start and finish, a little off the quay
+    const seats = () => { question({ cmd: 'ends', p: params(S.t0 || nowH()) }, true).then(d => { if (pen && d.ends) { pen.ends = d.ends.map(q => latlon(...q)); map.setEnds(d.ends.map(([x, y]) => ({ x, y })), S.names); penned(); } }); team.forEach(next); };
+    // a trip that leaves the chart that is loaded: its coast is fetched meanwhile, so that lines over land turn red
+    if (S.ends.every(e => holds(R, e))) seats(); else { const job = S.regionJob = ++S.tick; regionFor(...S.ends, () => {}).then(N => { if (pen && job === S.regionJob) { enter(N); map.setEnds(S.ends, S.names); penned(); seats(); } }).catch(() => {}); }
+  }
+  const penFrom = () => pen.stops.length ? pos(pen.stops[pen.stops.length - 1]) : pen.ends ? pen.ends[0] : pos(S.ends[0]);
+  // what the bar says
+  function penned() {
+    const p = [pen.ends ? pen.ends[0] : pos(S.ends[0]), ...pen.stops.map(pos)], n = pen.stops.length, nm = p.reduce((s, q, k) => s + (k ? off(p[k - 1], q) : 0), 0), bad = p.map((q, k) => k ? look(p[k - 1], q) : ''), red = bad.some(z => z && z !== 'shoal');
+    map.setStops(pen.stops.map((z, k) => ({ ...z, name: z.name || `Point ${k + 1}` }))); $('penBack').disabled = !n; $('penText').innerHTML = n ? `<b>${amount(n, 'corner')}, ${nm < 10 ? nm.toFixed(1) : nm.toFixed(0)} nm.</b> Go on, or ${touch ? 'tap' : 'click'} the finish.` : `<b>${touch ? 'Tap' : 'Click'} where you want to turn.</b> At the end, ${touch ? 'tap' : 'click'} the finish.`;
+    $('penWarn').hidden = !bad.some(Boolean); $('penWarn').textContent = red ? 'Red: land, a low bridge or your own circle. The app goes round there.' : `Amber: water under ${DEEPER()} m. Check the official chart there.`;
+  }
+  // the pen is put down. keep: what was drawn becomes the person's route. Says whether something else was changed meanwhile
+  function cap(keep) {
+    if (!pen) return false; const { stops, late } = pen; pen = null; document.body.classList.remove('drawing'); $('pen').hidden = true; map.draw(false); if (!S.mode) map.setEnds(S.ends, S.names);
+    if (keep) { S.past.push(JSON.stringify(S.mine)); S.mine = { stops, rules: Array(stops.length + 1).fill('auto'), way: null, base: 0, straight: true }; S.mine.stops.forEach((z, k) => { z.name = z.name || `Point ${k + 1}`; }); store.set('mine', S.mine); } showStops(); listWay(); return late;
+  }
+  function drawn() { if (!pen) return; const late = cap(true); if (phone()) setTimeout(() => $('chart').scrollIntoView({ block: 'start' }), 60); if (!S.mode || S.mode === 'nights' || late) begin(S.mode && S.mode !== 'nights' ? S.mode : 'now'); else { settle(''); toast('Your route is drawn. Drag a corner to move it.', undo); } }
+  const stopPen = () => { if (cap()) again(); }, penBack = () => { if (pen && pen.stops.length) { pen.stops.pop(); penned(); } };
+  $('draw').onclick = draw; $('penBack').onclick = penBack; $('penNo').onclick = stopPen; $('penDone').onclick = drawn;
+  $('penType').onsubmit = e => {
+    e.preventDefault(); if (!pen) return; const c = parseFloat($('penCourse').value), d = parseFloat($('penMiles').value); if (!(c >= 0 && c <= 360 && d > 0)) return; const [lat, lon] = ahead(penFrom(), c, d); pen.stops.push({ lat, lon, name: '', stay: 0 }); penned();
+    const [x, y] = map.spot(lat, lon), w = $('chart').clientWidth, h = $('chart').clientHeight; if (x < 30 || y < $('pen').offsetHeight + 70 || x > w - 30 || y > h - 30) map.fit([...S.ends, ...pen.stops].map(pos), phone() ? 26 : 54, [$('tools').offsetHeight + 30, 0, 30, 0]); $('penCourse').select();
+  };
+  for (const b of document.querySelectorAll('[data-line]')) b.onclick = () => { const v = b.dataset.line === 'straight'; if (v !== !!S.mine.straight) change(m => { m.straight = v; m.way = null; m.base = 0; }, ''); };
+
   // the list between "From" and "To"
   function listWay() {
-    const m = S.mine, box = $('way'), n = m.stops.length, r = S.own || (S.ownJob ? null : S.routes.find(q => q.own)), fresh = r && !S.ownFault && S.mode !== 'nights' && r.own.legs.length === n + 1, key = JSON.stringify([m.stops.map(z => [z.name, z.stay]), m.rules, S.names]); box.hidden = !n && (!S.mode || S.mode === 'nights'); $('tripHint').textContent = S.mode === 'nights' && mine() ? 'Your own points are not used in plans with night stops.' : S.mode && S.mode !== 'nights' ? 'Pull the route line on the map to add your own points.' : 'Type the name of any port, or click anywhere on the map.';
+    const m = S.mine, box = $('way'), n = m.stops.length, r = S.own || (S.ownJob ? null : S.routes.find(q => q.own)), fresh = r && !S.ownFault && S.mode !== 'nights' && r.own.legs.length === n + 1, turning = !!m.straight && S.mode !== 'nights', key = JSON.stringify([m.stops.map(z => [z.name, z.stay]), m.rules, S.names, turning]); box.hidden = !n && !m.straight && (!S.mode || S.mode === 'nights'); box.classList.toggle('many', n > 4);
+    $('tripHint').textContent = S.mode === 'nights' && mine() ? 'Your own points are not used in plans with night stops.' : S.mode && S.mode !== 'nights' ? turning ? 'Drag the corners on the map, or pull the line to add one.' : 'Pull the route line on the map to add your own points.' : 'Type the name of any port, or click anywhere on the map.';
+    $('draw').lastElementChild.textContent = pen ? 'Stop drawing' : m.straight ? 'Draw it again' : 'Draw your own route'; $('between').hidden = !!pen || !(n || m.straight) || S.mode === 'nights'; for (const b of document.querySelectorAll('[data-line]')) b.setAttribute('aria-pressed', (b.dataset.line === 'straight') === !!m.straight);
     if (box.dataset.key !== key) {
-      box.dataset.key = key; const leg = k => `<li class="leg" data-k="${k}"><select aria-label="Sail or engine from ${html(spotName(k - 1))} to ${html(spotName(k))}">${RULES.map(v => `<option value="${v}"${v === m.rules[k] ? ' selected' : ''}>${RULE[v]}</option>`).join('')}</select><span></span></li>`;
+      box.dataset.key = key; const leg = k => `<li class="leg" data-k="${k}"><select aria-label="Sail or engine from ${html(spotName(k - 1))} to ${html(spotName(k))}">${RULES.map(v => `<option value="${v}"${v === m.rules[k] ? ' selected' : ''}>${RULE[v]}</option>`).join('')}</select>${turning && k < n ? `<div class="turn" title="Type another course or distance to move ${html(spotName(k))}"><input type="number" class="course" min="0" max="360" step="any" aria-label="Course to ${html(spotName(k))} in degrees">°<input type="number" class="miles" min="0.02" max="2000" step="any" aria-label="Nautical miles to ${html(spotName(k))}">nm</div>` : ''}<span></span><em></em></li>`;
       const stop = (z, k) => `<li class="stop" data-k="${k}"><button type="button" class="find" title="Show it on the map" aria-label="Show ${html(z.name)} on the map"><i class="point"></i></button><input type="text" class="title" maxlength="40" autocomplete="off" spellcheck="false" value="${html(z.name)}" aria-label="Name of point ${k + 1}"><label title="How long you stop there. 0 = only pass by.">stay <input type="number" min="0" max="72" step="0.5" value="${z.stay || 0}" aria-label="Hours to stay at ${html(z.name)}"> h</label><button type="button" class="drop" title="Remove" aria-label="Remove ${html(z.name)}">×</button><small></small></li>`;
       box.innerHTML = leg(0) + m.stops.map((z, k) => stop(z, k) + leg(k + 1)).join('');
     }
+    const ends = [S.ends[0], ...m.stops, S.ends[1]];
     for (const l of box.children) {
-      const k = +l.dataset.k, bad = S.ownFault && S.ownFault.leg === k; if (l.className.startsWith('leg')) { const q = fresh ? r.own.legs[k] : null; l.className = `leg ${m.rules[k]}${bad ? ' bad' : ''}`; l.querySelector('span').textContent = bad ? S.ownFault.text : q ? `${brief(q.hours)}, ${q.nm < 10 ? q.nm.toFixed(1) : q.nm.toFixed(0)} nm` : S.ownJob ? 'working it out' : ''; }
-      else { const q = fresh ? r.own.stops[k] : null; l.querySelector('small').textContent = q ? `${when(q.t)}${q.off > 0.12 ? `. The route passes ${q.off.toFixed(1)} nm away: it is too shallow or too near land there` : ''}` : ''; }
+      const k = +l.dataset.k, bad = S.ownFault && S.ownFault.leg === k; if (l.className.startsWith('leg')) {
+        const q = fresh ? r.own.legs[k] : null, [a, b] = q && q.line ? q.line.map(p => latlon(...p)) : [ends[k], ends[k + 1]].map(e => e ? pos(e) : [0, 0]), c = turning ? Math.round(bearing(a, b)) % 360 : 0, d = turning ? off(a, b) : 0, far = d < 10 ? d.toFixed(1) : d.toFixed(0);
+        l.className = `leg ${m.rules[k]}${bad ? ' bad' : ''}`; if (turning && k < n) { const [e, f] = l.querySelectorAll('.turn input'); if (document.activeElement !== e) e.value = String(c).padStart(3, '0'); if (document.activeElement !== f) f.value = far; }
+        const time = q ? brief(q.hours) : S.ownJob ? 'working it out' : ''; l.querySelector('span').textContent = bad ? S.ownFault.text : turning ? k < n ? time : `${String(c).padStart(3, '0')}°  ${far} nm  ${time}`.trim() : q ? `${time}, ${q.nm < 10 ? q.nm.toFixed(1) : q.nm.toFixed(0)} nm` : time; l.querySelector('em').textContent = q && q.look && !bad ? obstacle(q.look) : '';
+      } else { const q = fresh ? r.own.stops[k] : null; l.querySelector('small').textContent = q ? `${when(q.t)}${q.off > 0.12 ? `. The route passes ${q.off.toFixed(1)} nm away: ${turning ? 'the boat cannot get there' : 'it is too shallow or too near land there'}` : ''}` : ''; }
     }
     $('wayFault').hidden = !(S.ownFault && S.ownFault.leg === undefined); $('wayFault').textContent = S.ownFault && S.ownFault.leg === undefined ? S.ownFault.text : '';
   }
-  $('way').addEventListener('change', e => { const l = e.target.closest('li'), k = l && +l.dataset.k; if (!l) return; if (e.target.tagName === 'SELECT') setRule(k, e.target.value); else if (e.target.type === 'number') { const v = Math.max(0, Math.min(72, parseFloat(e.target.value) || 0)); e.target.value = v; change(m => { m.stops[k].stay = v; }, ''); } else rename(k, e.target.value); });
+  $('way').addEventListener('change', e => { const l = e.target.closest('li'), k = l && +l.dataset.k; if (!l) return; if (e.target.tagName === 'SELECT') setRule(k, e.target.value); else if (e.target.closest('.turn')) steer(k, l); else if (e.target.type === 'number') { const v = Math.max(0, Math.min(72, parseFloat(e.target.value) || 0)); e.target.value = v; change(m => { m.stops[k].stay = v; }, ''); } else rename(k, e.target.value); });
   $('way').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
   $('way').addEventListener('click', e => { const l = e.target.closest('li.stop'), k = l && +l.dataset.k; if (!l) return; if (e.target.closest('.drop')) dropStop(k); else if (e.target.closest('.find')) { const z = S.mine.stops[k]; map.fit([[z.lat, z.lon]], 60, undefined, Math.max(0.012, map.metre(z.lat))); } });
+  // another course or distance on a straight line moves the point at its end
+  function steer(k, l) {
+    const [c, d] = [...l.querySelectorAll('.turn input')].map(e => parseFloat(e.value)); if (!(c >= 0 && c <= 360 && d > 0)) { listWay(); return; } const r = S.own || S.routes.find(q => q.own), g = r && r.own.legs[k], from = g && g.line && r.own.legs.length === S.mine.rules.length ? latlon(...g.line[0]) : pos(k ? S.mine.stops[k - 1] : S.ends[0]), [lat, lon] = ahead(from, c, d);
+    change(m => { const z = m.stops[k]; if (z.port) { z.name = ''; delete z.port; } Object.assign(z, { lat, lon }); }, 'Point moved.');
+  }
   // a new name changes nothing in the calculation
   function rename(k, v) { S.mine.stops[k].name = v.trim().slice(0, 40) || `Point ${k + 1}`; store.set('mine', S.mine); const r = S.routes.find(q => q.own) || S.own; if (r && r.own.stops[k]) { r.own.stops[k].name = S.mine.stops[k].name; let n = 0; S.mine.stops.forEach((z, i) => { if (z.stay > 0 && r.stays[n]) { if (i === k) r.stays[n].name = z.name; n++; } }); } showStops(); listWay(); if (S.routes.some(q => q.own)) { listRoutes(); pick(S.sel); } }
 
@@ -555,6 +608,7 @@
   // the first button says when the trip starts, if that is not now
   const startWord = () => { $('nowWord').textContent = S.at === null ? 'Start now' : `Start ${hhmm((S.at - src.start) / 36e5)}`; $('nowWord').title = S.at === null ? '' : 'Click to start now instead'; };
   async function begin(mode) {
+    if (pen) cap(pen.stops.length > 0);
     S.mode = mode; S.later = S.planJob = S.job = S.scanJob = S.sureJob = 0; queue = []; turnsLeft = []; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode); const nightly = mode === 'nights', job = S.regionJob = ++S.tick, [a, b] = S.ends;
     document.body.classList.remove('first'); listWay(); showStops(); const via = nightly ? [] : S.mine.stops; $('nightRow').hidden = $('planBox').hidden = !nightly; $('apartBox').hidden = nightly; $('versus').hidden = true;
     if (PLANE.apart(a.lat, a.lon, b.lat, b.lon) < 200) { empty(); fail('Start and finish are the same place. Choose another.'); return; }
@@ -610,7 +664,7 @@
 
   /* ---------- chart ---------- */
   const limitOf = k => ({ wind: val('limit'), gust: val('gust'), wave: val('wave') }[k] || 0);
-  map = makeMap($('base'), $('over'), E, { flow: $('flow'), ground: $('land'), limit: limitOf, busy: () => !$('bar').hidden || queue.length > 0, PLANE, LAND: LANDS, world, home: { ...HOME, coast }, places: P, hhmm, covers: () => [...document.querySelectorAll('#tools .set, .view, #credit, #key:not([hidden])')].map(e => e.getBoundingClientRect()) });
+  map = makeMap($('base'), $('over'), E, { flow: $('flow'), ground: $('land'), limit: limitOf, look, busy: () => !$('bar').hidden || queue.length > 0, PLANE, LAND: LANDS, world, home: { ...HOME, coast }, places: P, hhmm, covers: () => [...document.querySelectorAll('#tools .set, .view, #credit, #key:not([hidden])')].map(e => e.getBoundingClientRect()) });
   const DEEP = ['Land', 'Under 5 m', '5 to 10 m', '10 to 20 m', '20 to 50 m', '50 to 100 m', '100 to 200 m', 'Over 200 m'];
   // what is known about a place: depth, wind, current. p: [lat, lon]
   function known([a, b]) {
@@ -644,15 +698,17 @@
   map.on('line', (on, q) => {
     const r = S.routes[on.i] || S.first; if (!r) return; const own = r.own, k = own ? on.leg : 0, leg = own ? own.legs[k] : r, m = $('menu'), now = own ? S.mine.rules[k] : 'auto'; if (r.legs || own && own.legs.length !== S.mine.rules.length) return;
     m.innerHTML = `<h2>${html(big(own ? spotName(k - 1) : endName(0)))} to ${html(own ? spotName(k) : endName(1))}</h2><p>${dur(leg.hours)}, ${leg.nm.toFixed(leg.nm < 10 ? 1 : 0)} nautical miles${leg.engine > 0.02 ? `, engine on for ${dur(leg.engine)}` : ', no engine'}.</p><div class="trio" role="group" aria-label="Sail or engine on this stretch">${RULES.map(v => `<button type="button" data-do="${v}" aria-pressed="${v === now}">${RULE[v]}</button>`).join('')}</div><div class="pair one"><button type="button" data-do="add"><i class="point"></i>Add a point here</button></div>`;
-    m.onclick = z => { const b = z.target.closest('[data-do]'), v = b && b.dataset.do; if (!b) return; shut(); if (v === 'add') addStop(q, on); else if (v !== now) change(s => { if (!own) { s.stops = []; s.rules = [v]; s.way = lineOf(r); s.base = r.hours; } else { s.rules[k] = v; if (!s.stops.length && v === 'auto') s.way = null; } }, ''); }; openAt(q.x, q.y);
+    m.onclick = z => { const b = z.target.closest('[data-do]'), v = b && b.dataset.do; if (!b) return; shut(); if (v === 'add') addStop(q, on); else if (v !== now) change(s => { if (!own) { s.stops = []; s.rules = [v]; s.way = lineOf(r); s.base = r.hours; s.straight = false; } else { s.rules[k] = v; if (!s.stops.length && v === 'auto') s.way = null; } }, ''); }; openAt(q.x, q.y);
   });
+  map.on('draw', (what, q) => { if (!pen) return; if (what === 'done') drawn(); else if (what === 'back') penBack(); else { const e = q.port ? place(q.port) : { ...q, name: MINE }; pen.stops.push({ lat: e.lat, lon: e.lon, name: e.name === MINE ? '' : e.name, stay: 0, ...(e.name === MINE ? {} : { port: true }) }); penned(); } });
   map.on('stop', (k, how, q) => {
+    if (pen) { if (how === 'done' && pen.stops[k]) { const e = q.port ? place(q.port) : { ...q, name: MINE }; pen.stops[k] = { lat: e.lat, lon: e.lon, name: e.name === MINE ? '' : e.name, stay: 0, ...(e.name === MINE ? {} : { port: true }) }; } penned(); return; }
     const z = S.mine.stops[k]; if (!z) return; if (how === 'done') { const e = pointAt(q); change(m => { const s = m.stops[k], auto = POINT.test(s.name) || s.port; Object.assign(s, { lat: e.lat, lon: e.lon }); if (e.name !== MINE) { s.name = e.name; s.port = true; } else if (auto) { s.name = ''; delete s.port; } }, 'Point moved.'); return; }
     const m = $('menu'), r = S.routes.find(g => g.own), at = r && r.own.stops[k]; m.innerHTML = `<h2>${html(z.name)}</h2><p>${at ? `You pass it ${when(at.t)}. ` : ''}Drag it on the map to move it.</p><label class="entry">Name <input type="text" maxlength="40" value="${html(z.name)}"></label><label class="entry">Stay <span><input type="number" min="0" max="72" step="0.5" value="${z.stay || 0}"> hours</span></label><div class="pair one"><button type="button" data-do="drop">Remove the point</button></div>`;
     m.onclick = e => { if (e.target.closest('[data-do=drop]')) { shut(); dropStop(k); } }; m.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.target.blur(); shut(); } };
     const [name, stay] = m.querySelectorAll('input'); name.onchange = () => { rename(k, name.value); m.querySelector('h2').textContent = z.name; }; stay.onchange = () => { const v = Math.max(0, Math.min(72, parseFloat(stay.value) || 0)); stay.value = v; change(s => { s.stops[k].stay = v; }, ''); }; openAt(q.x, q.y);
   });
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && S.past.length) { e.preventDefault(); undo(); } });
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && (pen || S.past.length)) { e.preventDefault(); if (pen) penBack(); else undo(); } });
 
   /* ---------- the person's own circles ---------- */
   const ZONE = { motor: 'Engine on', engine: 'Engine off', out: 'Keep out' }, ZONED = { motor: 'The engine is on in this circle.', engine: 'The boat only sails in this circle.', out: 'No route goes into this circle.' }, NICE = [0.1, 0.2, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 30, 50, 100, 200], miles = z => { const n = z.r / 1852; return +(n < 1 ? n.toFixed(2) : n < 20 ? n.toFixed(1) : n.toFixed(0)); };
@@ -676,16 +732,16 @@
   const layered = document.querySelectorAll('[data-layer]'), keyed = () => { const k = map.show.official ? null : map.show.layer; $('key').hidden = !k; if (k) $('key').innerHTML = SKY.key(k, limitOf(k)); };
   function layer(k) { map.layer(k); store.set('layer', k); for (const b of layered) b.setAttribute('aria-pressed', b.dataset.layer === k); keyed(); }
   for (const b of layered) b.onclick = () => layer(map.show.layer === b.dataset.layer ? null : b.dataset.layer); layer(store.get('layer', 'wind'));
-  const phone = () => innerWidth <= 860, top = () => $('tools').offsetHeight + 16;
+  const phone = () => innerWidth <= 860, top = () => $('tools').offsetHeight + (pen ? 66 : 16);
   function trip() {
-    const p = map.area, all = S.ends.map(e => [e.lat, e.lon]), go = low => map.fit(p.length ? p : all, phone() ? 26 : 54, [top(), 0, low, 0]); go(phone() ? 88 : 40);
+    const p = map.area, all = S.ends.map(e => [e.lat, e.lon]), go = low => map.fit(p.length ? p : all, phone() ? 26 : 54, [top(), 0, low, 0]); go(phone() ? pen ? 30 : 88 : 40);
     if (phone() || $('key').hidden) return; const k = $('key').getBoundingClientRect(), c = $('chart').getBoundingClientRect(); if (all.some(q => { const [x, y] = map.spot(...q); return x > k.left - c.left - 100 && y > k.top - c.top - 18; })) go(112);      // no port under the key to the colours
   }
   $('in').onclick = () => map.zoom(1.5); $('out').onclick = () => map.zoom(1 / 1.5); $('fit').onclick = trip; $('all').onclick = map.whole;
   const panels = () => { const w = document.body.classList.contains('wide'), b = document.body.classList.contains('noboat'); $('wide').setAttribute('aria-pressed', w); $('wide').lastElementChild.textContent = w ? 'Show the panels' : 'Only the map'; $('boatOn').setAttribute('aria-pressed', !w && !b); $('boatOn').hidden = w; strip(); };
   $('wide').onclick = () => { document.body.classList.toggle('wide'); panels(); };
   $('boatOn').onclick = () => { document.body.classList.toggle('noboat'); store.set('noboat', document.body.classList.contains('noboat')); panels(); };
-  document.body.classList.toggle('noboat', store.get('noboat', innerWidth < 1400)); panels(); addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (map.armed) noAim(); else if (!$('menu').hidden) shut(); else if (document.body.classList.contains('wide')) $('wide').click(); });
+  document.body.classList.toggle('noboat', store.get('noboat', innerWidth < 1400)); panels(); addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (pen) { if (pen.stops.length) penBack(); else stopPen(); } else if (map.armed) noAim(); else if (!$('menu').hidden) shut(); else if (document.body.classList.contains('wide')) $('wide').click(); });
   const row = e => e.target.closest('tbody[data-i]');
   $('list').addEventListener('click', e => { const r = row(e); if (r) pick(+r.dataset.i); }); $('list').addEventListener('keydown', e => { const r = row(e); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(+r.dataset.i); } }); $('list').addEventListener('pointerover', e => { const r = row(e); map.hover(r ? +r.dataset.i : -1); }); $('list').addEventListener('pointerleave', () => map.hover(-1));
 
@@ -705,7 +761,7 @@
   };
 
   /* ---------- controls ---------- */
-  let wait; const again = () => { clearTimeout(wait); if (!S.mode) { S.refit = false; strip(); setTime(S.time); trip(); return; } wait = setTimeout(() => begin(S.mode), 350); };
+  let wait; const again = () => { clearTimeout(wait); if (pen) { pen.late = true; pen.ends = null; map.setEnds(S.ends, S.names); penned(); return; } if (!S.mode) { S.refit = false; strip(); setTime(S.time); trip(); return; } wait = setTimeout(() => begin(S.mode), 350); };
   for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => { S.at = null; S.refit = true; startWord(); begin(b.dataset.mode); };
   $('swap').onclick = () => { const [a, b] = S.ends, m = S.mine; S.ends = [b, a]; S.names = [b.name, a.name]; m.stops.reverse(); m.rules.reverse(); if (m.way) m.way.reverse(); const way = m.way; S.past = S.past.map(t => { const z = JSON.parse(t); z.stops.reverse(); z.rules.reverse(); if (z.way) z.way.reverse(); return JSON.stringify(z); }); setEnd(0, b); setEnd(1, a); m.way = way; settleQuietly(); again(); };
   for (const k of ['count', 'apart']) $(k).onchange = () => { $(k).value = val(k); store.set(k, val(k)); if (S.mode === 'nights') return again(); if (S.mode === 'best' && S.best < 0) return; clearTimeout(wait); wait = setTimeout(() => plan(S.t0), 200); };

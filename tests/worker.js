@@ -1,0 +1,7 @@
+// The background worker of the app in Node, on the detailed chart with the sample day. ask({ cmd, ... }) gives its answers.
+const L = require('./setup.js'), fs = require('fs'), path = require('path'), { E, P, xy, chart, polar } = L, PLANE = require('../app/js/plane.js')(require('../app/js/geo.js')), LAND = require('../app/js/land.js')(PLANE);
+const heard = []; global.postMessage = d => heard.push(d); global.onmessage = null; (0, eval)('(' + fs.readFileSync(path.join(__dirname, '../app/js/worker.js'), 'utf8').replace(/^\/\*[\s\S]*?\*\/\s*/, '') + ')')(E);
+const ask = m => { heard.length = 0; global.onmessage({ data: m }); return heard.slice(); }, boat = { polar, percent: 85, tack: 60, engine: 5.5, least: 3, reef1: 18, reef2: 24, room: 300, mast: 17, draft: 1.9 }, harbour = n => xy(P.harbours.find(h => h[0] === n).slice(1));
+ask({ cmd: 'init', chart: { w: chart.w, h: chart.h, cell: chart.cell, islands: chart.islands, depth: LAND.pack(chart.depth) }, places: { airGap: P.airGap, fairways: P.fairways.map(f => [f[1], f[2].map(xy)]), bridges: P.bridges.map(b => [b[0], b[1], xy(b[2]), xy(b[3])]), passages: L.passages, sounds: P.streams.filter(s => s.kn >= 2).map(s => [900, s.line.map(xy)]) }, wx: L.rich(), mast: 17, draft: 1.9 });
+const params = (a, b, t0, more = {}) => ({ from: harbour(a), to: harbour(b), zones: [], t0, limit: 25, gust: 35, wave: 2.5, zigzag: 5, tide: true, count: 5, apart: 25, dock: [true, true], ...boat, ...more });
+module.exports = { ...L, ask, params, harbour, PLANE };

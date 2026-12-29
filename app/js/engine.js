@@ -14,6 +14,7 @@
  *  5. scanStart    does the same for the best route only. The app runs it for each start hour of the day.
  *  6. trial        times a finished route in another version of the wind forecast, to see how sure the answer is.
  *  7. reach        quick times from one harbour to many, to compare trips with nights in harbour (js/nights.js).
+ *  8. drawn        sails exactly along a line that a person has drawn, and tacks along it where it is too close to the wind.
  *
  * Any chart will do: { w, h, cell, depth }. The distances below are for squares of 25 m; with larger squares they grow along (g.scale).
  *
@@ -705,6 +706,67 @@ function makeEngine() {
     return { log, power, sails: trim(g, o, log), hours: t - o.t0, arrive: t, nm, tacks, gybes, upwind: up, calm, engine, maxWind: maxW, maxGust: maxG, maxWave: maxH, windyHours: windy, gustyHours: gusty, roughHours: rough, overHours: over, strain, ok: log.hard < 0.03 * nm * NM };
   }
 
+  /* ---------- a line that a person has drawn ---------- */
+
+  /* What lies under a straight line: metres over land and over water that is too shallow, the first place on land, the number of the closed circle it goes through and of the
+   * low bridge it goes under (-1 = none). depth: one class for each square of the chart c. deep: the lowest class that is deep enough. out: [[x, y, radius]], bars: [[x0, y0, x1, y1]] */
+  function under(depth, c, [xa, ya], [xb, yb], deep = 2, out = [], bars = []) {
+    const L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.ceil(L / (c.cell * 0.5))), d = L / n; let land = 0, shoal = 0, at = null;
+    for (let i = 0; i <= n; i++) { const x = xa + (xb - xa) * i / n, y = ya + (yb - ya) * i / n; if (x < 0 || y < 0 || x >= c.w * c.cell || y >= c.h * c.cell) continue; const k = depth[(y / c.cell | 0) * c.w + (x / c.cell | 0)]; if (!k) { land += d; at = at || [x, y]; } else if (k < deep) shoal += d; }
+    const side = (px, py, qx, qy, x, y) => (qx - px) * (y - py) - (qy - py) * (x - px), cross = ([a, b, e, f]) => side(xa, ya, xb, yb, a, b) * side(xa, ya, xb, yb, e, f) < 0 && side(a, b, e, f, xa, ya) * side(a, b, e, f, xb, yb) < 0;
+    return { land, shoal, at, out: out.findIndex(z => hushed([z], xa, ya, xb, yb)), bar: bars.findIndex(cross) };
+  }
+
+  const ROOM = [400, 4000];                                            // metres to each side of the line that the boat may use to tack along it: a tenth of the stretch, between these two
+  /* Sails exactly along the line from a to b. o as for alternatives, o.last: how the stretch before was sailed. On each piece of the line she sails with the wind from port (0) or from
+   * starboard (1), runs the engine (2) by the same rules as on the app's own routes, or tacks along the line (3) where it is too close to the wind. The quickest order of these is found
+   * piece by piece, with the time that each change costs. Then the boards of the tacking parts are laid. */
+  function drawn(g, wx, pol, [xa, ya], [xb, yb], o) {
+    o = { ...o, extra: crowd(o.room, g.cell), engine: o.engine || 0, least: o.engine ? o.least || 0 : 0 }; if (!o.engine) o.only = false; if (!o.engine || !o.loud || !o.loud.length) o.loud = null; const cur = o.still ? wx.still : wx.current; o.where = motorWater(g, o, cur);
+    const L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.min(1500, Math.ceil(L / (120 * g.scale)))), d = L / n / NM, course = (Math.atan2(xb - xa, ya - yb) * DEG + 360) % 360, sn = Math.sin(course * RAD), cs = Math.cos(course * RAD), F = g.fine, size = FINE * g.cell, tack = o.tack === undefined ? TACK_H : o.tack, spot = i => [xa + (xb - xa) * i / n, ya + (yb - ya) * i / n];
+    const lost = (p, m) => p === undefined || p === m ? 0 : p === 3 || m === 3 ? p === 2 || m === 2 ? ENGINE_H : 0 : turn(p, m, o), four = [0, 1, 2, 3];
+    // what the sails give along the line here, tacks included. After a step()
+    const gives = slow => { const t2 = Math.min(now.tws * 2, 99.99), si = t2 | 0; return underSail(pol, si, t2 - si, now.twd - course, su * cs - sv * sn, now.along, slow); };
+    let C = four.map(m => lost(o.last, m)), T = C.map(c => o.t0 + c); const from = [], at = [T];
+    for (let i = 0; i < n; i++) {
+      const [x, y] = spot(i + 0.5), w = o.where(x, y), slow = 1 + boards(F.width[(y / size | 0) * F.nx + (x / size | 0)]) * tack, c2 = four.map(() => Infinity), t2 = four.map(() => 0), p2 = four.map(() => 0);
+      for (const anyway of [false, true]) {
+        for (const m of four) {
+          let c = Infinity, t = 0, p = 0; for (const q of four) { const z = lost(q, m); if (C[q] + z < c) { c = C[q] + z; t = T[q] + z; p = q; } } if (c === Infinity) continue; let sog = 0, pay = 0;
+          if (m < 2) { if (w === 2 && !anyway || !step(wx, pol, cur, x, y, t, course, m, o.engine, anyway) && !anyway) continue; sog = now.sog; }
+          else if (m === 2) {
+            if (!o.engine || !w && !anyway || !step(wx, pol, cur, x, y, t, course, 2, o.engine, anyway) && !anyway) continue; sog = now.sog; if (w === 3) { const give = gives(slow); pay = d / Math.min(sog, give > KEEP * o.least || give * HELPS > sog ? 0.8 * Math.max(0.3, give) : o.least); }
+          } else { if (w === 2 || anyway || step(wx, pol, cur, x, y, t, course, 0, 0) || step(wx, pol, cur, x, y, t, course, 1, 0)) continue; sog = gives(slow); if (!(sog > 0.3)) continue; }
+          c2[m] = c + (pay || d / sog); t2[m] = t + d / sog; p2[m] = p;
+        }
+        if (c2.some(c => c < Infinity)) break;                         // nothing goes here, because the stream is too strong: then she makes the best of it
+      }
+      C = c2; T = t2; from.push(p2); at.push(t2);
+    }
+    let m = four.reduce((a, b) => C[b] < C[a] ? b : a); const how = new Array(n); for (let i = n - 1; i >= 0; i--) { how[i] = m; m = from[i][m]; }
+
+    const G = { ...g, need: Math.min(g.need, Math.ceil(50 / g.cell * 3) + 1) }, wet = (x, y, a, b) => clearLine(G, x, y, a, b), hop = 60 * g.scale;
+    // the boards from p to q along the line
+    const beat = (p, q, t) => {
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]), wide = Math.max(3 * g.cell, Math.min(ROOM[1], Math.max(ROOM[0], 0.1 * len))), out = [], off = (x, y) => (x - p[0]) * cs + (y - p[1]) * sn; let [x, y] = p, m = -1, board = 0, closed = 0;
+      // over the ground, close to the wind that comes from side k: metres east and south in an hour
+      const close = k => { sample(wx.wind, x, y, t); const wu = su, wv = sv; sample(cur, x, y, t); const ru = wu - su, rv = wv - sv, i = Math.min(Math.hypot(ru, rv) * 2, 99.99) | 0, h = (Math.atan2(-ru, -rv) * DEG + (k ? -1 : 1) * pol.upa[i]) * RAD, v = pol.upv[i]; return [(v * Math.sin(h) + su) * NM, -(v * Math.cos(h) + sv) * NM]; }, gain = v => v[0] * sn - v[1] * cs;
+      m = gain(close(0)) >= gain(close(1)) ? 0 : 1; const give = () => [...out, [q, o.engine && o.where(...q) ? 2 : m]];
+      for (let k = 0; k < 6000; k++) {
+        const dx = q[0] - x, dy = q[1] - y, D = Math.hypot(dx, dy); if (D < hop) return [...out, [q, m]]; const to = (Math.atan2(dx, -dy) * DEG + 360) % 360;
+        // can she reach the end now, on this side or on the other one?
+        for (const z of [m, 1 - m]) if ((z === m || board > 2 * hop || !out.length) && step(wx, pol, cur, x, y, t, to, z, 0) && wet(x, y, ...q)) { if (z !== m && board) out.push([[x, y], m]); return [...out, [q, z]]; }
+        const v = close(m), s = Math.hypot(...v), nx = x + v[0] / s * hop, ny = y + v[1] / s * hop, far = Math.abs(off(nx, ny)) > wide && Math.abs(off(nx, ny)) > Math.abs(off(x, y)), shut = !wet(x, y, x + v[0] / s * 4 * hop, y + v[1] / s * 4 * hop);
+        if (gain(v) <= 0 && gain(close(1 - m)) <= 0) return give();    // the stream is stronger than she is
+        if (far || shut) { if (board < 2 * hop) { if (++closed > 3) return give(); } else closed = 0; if (board) out.push([[x, y], m]); m = 1 - m; t += tack; board = 0; if (!far) { const u = close(m), l = Math.hypot(...u); if (!wet(x, y, x + u[0] / l * 3 * hop, y + u[1] / l * 3 * hop)) return give(); } continue; }
+        x = nx; y = ny; t += hop / s; board += hop;
+      }
+      return give();
+    };
+    const points = [[xa, ya]], modes = []; for (let i = 0; i < n;) { let j = i; while (j < n && how[j] === how[i]) j++; const q = j === n ? [xb, yb] : spot(j), t = i ? at[i][how[i - 1]] + lost(how[i - 1], how[i]) : at[0][how[0]]; for (const [z, m] of how[i] < 3 ? [[q, how[i]]] : beat(points[points.length - 1], q, t)) { points.push(z); modes.push(m); } i = j; }
+    return { points, modes, cost: Math.min(...C), ...sail(g, wx, pol, points, modes, o) };
+  }
+
   /* ---------- how much sail ---------- */
 
   // The wind felt on board, from one line of a log: the wind and the boat's own speed together.
@@ -988,7 +1050,7 @@ function makeEngine() {
     return [c.hours, over, strain];
   }
 
-  return { version, besides, trial, sharedWater, pinned, hushed, hush, turn, distTo, scalar, felt, trim, thrust, underSail, unpackDepth, buildGraph, nearestNode, clearLine, unpackField, makeWeather, read, parsePolar, makePolar, step: (...a) => step(...a) && { ...now }, search, trace,
+  return { version, besides, trial, under, drawn, sharedWater, pinned, hushed, hush, turn, distTo, scalar, felt, trim, thrust, underSail, unpackDepth, buildGraph, nearestNode, clearLine, unpackField, makeWeather, read, parsePolar, makePolar, step: (...a) => step(...a) && { ...now }, search, trace,
     motorWater, refine, tidy, polish, sail, laneFor, apart, between, passed, corridor, crowd, alternatives, scanStart, reach, MOVES, TACK_H };
 }
 if (typeof module !== 'undefined') module.exports = makeEngine;
