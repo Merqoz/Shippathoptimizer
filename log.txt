@@ -1,0 +1,262 @@
+(59, 4, 61, 7) 481 from https://overpass-api.de/api/interpreter
+(57, 4, 60, 10) 479 from https://overpass-api.de/api/interpreter
+(57, 10, 60, 16) 295 from https://overpass-api.de/api/interpreter
+(57, 16, 60, 22) 510 from https://overpass-api.de/api/interpreter
+(57, 22, 60, 28) 69 from https://overpass-api.de/api/interpreter
+(60, 4, 63, 10) 352 from https://overpass-api.de/api/interpreter
+(60, 10, 63, 16) 25 from https://overpass-api.de/api/interpreter
+(60, 16, 63, 22) 178 from https://overpass-api.de/api/interpreter
+(60, 22, 63, 28) 318 from https://overpass-api.de/api/interpreter
+(63, 10, 66, 16) 197 from https://overpass-api.de/api/interpreter
+(63, 16, 66, 22) 13 from https://overpass-api.de/api/interpreter
+(63, 22, 66, 28) 15 from https://overpass-api.de/api/interpreter
+(66, 10, 69, 16) 369 from https://overpass-api.de/api/interpreter
+(66, 16, 69, 22) 62 from https://overpass-api.de/api/interpreter
+(66, 22, 69, 28) 11 from https://overpass-api.de/api/interpreter
+(69, 10, 72, 16) 0 from https://overpass-api.de/api/interpreter
+  no answer: https://overpass-api.de/api/interpreter <HTTPError 429: 'Too Many Requests'>
+(69, 16, 72, 22) 96 from https://overpass.private.coffee/api/interpreter
+(69, 22, 72, 28) 30 from https://overpass-api.de/api/interpreter
+(69, 28, 72, 34) 8 from https://overpass-api.de/api/interpreter
+(49, -12, 53, -6) 41 from https://overpass-api.de/api/interpreter
+(49, -6, 53, 0) 207 from https://overpass-api.de/api/interpreter
+(49, 0, 53, 6) 579 from https://overpass-api.de/api/interpreter
+  no answer: https://overpass-api.de/api/interpreter <HTTPError 429: 'Too Many Requests'>
+  no answer: https://overpass.private.coffee/api/interpreter <HTTPError 504: 'Gateway Timeout'>
+  no answer: https://overpass.kumi.systems/api/interpreter <HTTPError 504: 'Gateway Timeout'>
+(49, 6, 53, 12) 351 from https://overpass-api.de/api/interpreter
+(49, 12, 53, 18) 213 from https://overpass-api.de/api/interpreter
+(49, 18, 53, 24) 62 from https://overpass-api.de/api/interpreter
+(53, -12, 57, -6) 87 from https://overpass-api.de/api/interpreter
+(53, -6, 57, 0) 120 from https://overpass-api.de/api/interpreter
+(53, 0, 57, 6) 47 from https://overpass-api.de/api/interpreter
+(53, 6, 57, 12) 423 from https://overpass-api.de/api/interpreter
+(53, 12, 57, 18) 238 from https://overpass-api.de/api/interpreter
+(53, 18, 57, 24) 112 from https://overpass-api.de/api/interpreter
+(34, -10, 39, -3) 74 from https://overpass-api.de/api/interpreter
+(34, -3, 39, 4) 47 from https://overpass-api.de/api/interpreter
+(34, 4, 39, 11) 18 from https://overpass-api.de/api/interpreter
+(34, 11, 39, 18) 86 from https://overpass-api.de/api/interpreter
+(34, 18, 39, 25) 296 from https://overpass-api.de/api/interpreter
+(34, 25, 39, 32) 278 from https://overpass-api.de/api/interpreter
+(34, 32, 39, 39) 15 from https://overpass-api.de/api/interpreter
+(39, -10, 44, -3) 49 from https://overpass-api.de/api/interpreter
+(39, -3, 44, 4) 116 from https://overpass-api.de/api/interpreter
+(39, 4, 44, 11) 165 from https://overpass-api.de/api/interpreter
+(39, 11, 44, 18) 198 from https://overpass-api.de/api/interpreter
+(39, 18, 44, 25) 145 from https://overpass-api.de/api/interpreter
+(39, 25, 44, 32) 151 from https://overpass-api.de/api/interpreter
+(39, 32, 44, 39) 11 from https://overpass-api.de/api/interpreter
+(44, -10, 49, -3) 49 from https://overpass-api.de/api/interpreter
+(44, -3, 49, 4) 191 from https://overpass-api.de/api/interpreter
+(44, 4, 49, 11) 1005 from https://overpass-api.de/api/interpreter
+(44, 11, 49, 18) 628 from https://overpass-api.de/api/interpreter
+(44, 18, 49, 25) 99 from https://overpass-api.de/api/interpreter
+(44, 25, 49, 32) 84 from https://overpass-api.de/api/interpreter
+(44, 32, 49, 39) 45 from https://overpass-api.de/api/interpreter
+(62, -25, 67, -13) 28 from https://overpass-api.de/api/interpreter
+(61, -8, 63, -6) 11 from https://overpass-api.de/api/interpreter
+(57, -8, 61, 0) 66 from https://overpass-api.de/api/interpreter
+(27, -19, 34, -12) 31 from https://overpass-api.de/api/interpreter
+parts left out: []
+9003 ways
+5432 lines, 968 with cars, 1225 with a speed, 66211 points, 217 kB and names 45 kB
+198 between Bergen and Haugesund:
+   car   40.9 nm  0.0 kn  [58.972, 5.74] [59.339, 5.962]
+   foot   6.6 nm  0.0 kn Hellesøy - Sulo [60.662, 4.79] [60.712, 4.736]
+   car   28.5 nm  0.0 kn Haugesund - Utsira [59.312, 4.885] [59.297, 4.893]
+   foot   0.9 nm  0.0 kn  [60.394, 5.068] [60.381, 5.059]
+   foot   1.0 nm  0.0 kn Litlekalsøy - Møkster [60.044, 5.094] [60.06, 5.096]
+   foot   4.0 nm  0.0 kn Møkster - Hufthamar [60.06, 5.096] [60.105, 5.184]
+   foot   2.7 nm  0.0 kn Møkster - Storebø [60.06, 5.096] [60.075, 5.174]
+   foot   1.2 nm  0.0 kn  [60.678, 5.113] [60.692, 5.097]
+   foot   2.0 nm  0.0 kn Lundøy - Litlekalsøy [60.027, 5.142] [60.044, 5.094]
+   foot   1.2 nm  0.0 kn Eidesvik - Espevær [59.591, 5.155] [59.595, 5.185]
+   foot   0.8 nm  0.0 kn Lerøy - Klokkarvik [60.223, 5.158] [60.233, 5.17]
+   foot   2.5 nm  0.0 kn Bjelkarøy - Lerøy [60.233, 5.17] [60.242, 5.221]
+   foot   1.8 nm  0.0 kn  [59.399, 5.172] [59.375, 5.208]
+   foot  10.5 nm  0.0 kn  [59.377, 5.173] [59.413, 5.242]
+   foot   0.4 nm  0.0 kn  [59.377, 5.173] [59.378, 5.16]
+   foot   0.5 nm  0.0 kn  [59.377, 5.173] [59.378, 5.189]
+   foot   1.9 nm  0.0 kn Bekkjarvik - Hufthamar [60.075, 5.174] [60.105, 5.184]
+   foot   2.0 nm  0.0 kn Bekkjarvik/Møkster - Storebø [60.075, 5.174] [60.095, 5.221]
+   foot   1.2 nm  0.0 kn Bekkjarvik - Litlekalsøy - Møkster - Hufthamar [60.105, 5.184] [60.123, 5.2]
+   foot   1.0 nm  0.0 kn  [59.378, 5.189] [59.374, 5.217]
+   foot   0.4 nm  0.0 kn Storebø - Hufthamar [60.118, 5.196] [60.123, 5.2]
+   foot   3.5 nm  0.0 kn Bekkjarvik - Litlekalsøy [60.018, 5.196] [60.044, 5.094]
+   foot   3.6 nm  0.0 kn Bekkjarvik - Hufthamar/Storebø [60.018, 5.196] [60.075, 5.174]
+   foot   1.9 nm  0.0 kn Bekkjarvik - Lundøy [60.018, 5.196] [60.027, 5.142]
+   foot  10.7 nm  0.0 kn Hufthammar - Flesland [60.123, 5.2] [60.292, 5.205]
+   foot   1.5 nm  0.0 kn Hufthammar - Sandtorv [60.123, 5.2] [60.146, 5.205]
+   foot   0.9 nm  0.0 kn Bekkjarvik - Litlekalsøy - Møkster - Hufthamar [60.008, 5.203] [60.018, 5.196]
+   foot   1.0 nm  0.0 kn  [59.392, 5.205] [59.378, 5.189]
+   foot   1.8 nm  0.0 kn  [59.392, 5.205] [59.413, 5.242]
+   foot   1.8 nm  0.0 kn Sandtorv - Storebø [60.146, 5.205] [60.118, 5.196]
+   foot  17.5 nm  0.0 kn Flesland–Os [60.292, 5.205] [60.183, 5.469]
+   foot   1.2 nm  0.0 kn  [59.374, 5.217] [59.392, 5.205]
+   foot   1.8 nm  0.0 kn Sandtorv - Storebø - Hufthamar [60.095, 5.221] [60.118, 5.196]
+   foot   1.1 nm  0.0 kn Bjelkarøy - Hjellestad [60.242, 5.221] [60.256, 5.24]
+   foot  32.2 nm  0.0 kn  [60.48, 5.251] [60.939, 4.9]
+   foot   4.4 nm  0.0 kn  [60.48, 5.251] [60.542, 5.287]
+   foot   0.5 nm  0.0 kn  [59.413, 5.254] [59.412, 5.268]
+   foot  23.0 nm  0.0 kn Rubbestadneset - Hufthamar [59.816, 5.275] [60.123, 5.2]
+   foot  12.8 nm  0.0 kn Rubbestadneset - Bekkjarvik [59.816, 5.275] [60.008, 5.203]
+   foot   3.5 nm 10.5 kn Husavik - Sandvikvåg [60.017, 5.279] [59.968, 5.335]
+   car    7.1 nm 12.0 kn Hufthammar - Krokeide [60.224, 5.291] [60.123, 5.201]
+   car  298.8 nm 25.0 kn Hirtshals - Stavanger [60.392, 5.307] [57.596, 9.976]
+   foot   9.9 nm  0.0 kn  [60.401, 5.308] [60.292, 5.205]
+   foot   2.4 nm  0.0 kn  [60.401, 5.308] [60.407, 5.227]
+   foot   5.1 nm  0.0 kn  [60.401, 5.308] [60.48, 5.251]
+   foot   0.6 nm  0.0 kn  [60.401, 5.308] [60.408, 5.321]
+   foot   0.7 nm  0.0 kn Beffen Sandsviksruten [60.413, 5.311] [60.401, 5.308]
+   car    3.2 nm  0.0 kn Buavåg - Langevåg [59.598, 5.318] [59.608, 5.236]
+   foot   0.6 nm  0.0 kn Beffen Sandsviksruten [60.408, 5.319] [60.417, 5.312]
+   foot   0.5 nm  0.0 kn  [60.397, 5.32] [60.401, 5.308]
+   foot   0.5 nm  0.0 kn Snarveien til Akvariet [60.395, 5.325] [60.399, 5.311]
+   car   11.5 nm 15.5 kn Halhjem - Sandvikvåg [59.968, 5.334] [60.146, 5.426]
+   foot   0.5 nm  5.5 kn Buena - Lysøen [60.213, 5.37] [60.218, 5.383]
+   car    1.2 nm  6.0 kn Breistein–Valestrandsfossen [60.505, 5.427] [60.49, 5.4]
+   car    7.6 nm 11.5 kn Skjersholmane - Ranavik [59.75, 5.466] [59.813, 5.656]
+   foot  20.9 nm  0.0 kn Reksteren - Våge [60.183, 5.469] [60.183, 5.469]
+   car    9.3 nm 37.5 kn Os–Malkenes [60.183, 5.469] [60.077, 5.687]
+   foot  11.1 nm  0.0 kn Leirvik - Rubbestadneset [59.781, 5.502] [59.816, 5.275]
+   foot  28.9 nm  0.0 kn Leirvik - Sunde - Skånevik - Ølen [59.781, 5.502] [59.606, 5.807]
+   foot   1.2 nm  0.0 kn Jektavik - Hodnanes [59.886, 5.521] [59.89, 5.558]
+   foot   1.9 nm  0.0 kn Jektavik - Nordhuglo [59.886, 5.521] [59.867, 5.564]
+   car    6.7 nm 11.5 kn Halhjem - Våge [60.047, 5.524] [60.146, 5.427]
+   car    1.9 nm  9.5 kn Hatvik - Venjaneset [60.209, 5.537] [60.206, 5.593]
+   foot   1.4 nm  0.0 kn Hodnanes - Nordhuglo [59.89, 5.558] [59.867, 5.564]
+   car    5.9 nm 10.0 kn Utbjoa - Sydnes [59.679, 5.615] [59.733, 5.738]
+   foot   0.9 nm  0.0 kn  [59.349, 5.63] [59.352, 5.614]
+   foot   2.8 nm  0.0 kn  [59.818, 5.642] [59.82, 5.554]
+   foot   4.5 nm  0.0 kn Sunnhordlandsruta [59.746, 5.673] [59.815, 5.627]
+   foot  15.2 nm 26.0 kn Malkenes – (Snilstveitøy) - Rosendal [60.077, 5.687] [59.987, 6.007]
+   foot   0.6 nm  7.0 kn Borgundøy - Fjelbergøy [59.731, 5.695] [59.738, 5.708]
+   foot   1.4 nm  8.5 kn Fjelbergøy - Sydnes [59.738, 5.708] [59.733, 5.738]
+   foot   1.0 nm  0.0 kn Sunnhordlandsruta [59.721, 5.751] [59.723, 5.72]
+   foot  21.0 nm  0.0 kn Ølen - Utbjoa - Leirvik [59.606, 5.807] [59.781, 5.502]
+   car    3.9 nm  0.0 kn Judaberg - Helgøy [59.229, 5.854] [59.17, 5.878]
+   car    3.9 nm  0.0 kn Judaberg - Helgøy [59.229, 5.854] [59.17, 5.878]
+   car    3.9 nm  0.0 kn Judaberg - Helgøy [59.229, 5.854] [59.17, 5.878]
+   car    3.9 nm  0.0 kn Judaberg - Helgøy [59.229, 5.854] [59.17, 5.878]
+   car    1.3 nm  0.0 kn Helgøy - Nord-Hidle [59.229, 5.854] [59.241, 5.886]
+   car    1.3 nm  0.0 kn Helgøy - Nord-Hidle [59.229, 5.854] [59.241, 5.886]
+   car    1.3 nm  0.0 kn Helgøy - Nord-Hidle [59.229, 5.854] [59.241, 5.886]
+   car    1.3 nm  0.0 kn Helgøy - Nord-Hidle [59.229, 5.854] [59.241, 5.886]
+   foot   2.5 nm  0.0 kn  [59.229, 5.855] [59.23, 5.932]
+   foot   2.9 nm  0.0 kn  [59.229, 5.855] [59.235, 5.938]
+   foot   3.2 nm  0.0 kn  [59.229, 5.855] [59.18, 5.887]
+   foot   1.3 nm  0.0 kn  [59.229, 5.855] [59.241, 5.887]
+   foot   1.0 nm  0.0 kn  [59.229, 5.855] [59.24, 5.875]
+   foot   1.9 nm  0.0 kn  [59.504, 5.858] [59.473, 5.87]
+   foot   2.4 nm  0.0 kn  [59.542, 5.867] [59.504, 5.858]
+   foot   4.8 nm  0.0 kn  [59.339, 5.868] [59.261, 5.887]
+   foot   0.5 nm  0.0 kn  [59.339, 5.868] [59.345, 5.858]
+   foot   3.2 nm  0.0 kn  [59.473, 5.87] [59.422, 5.895]
+   foot   3.1 nm  0.0 kn  [59.473, 5.87] [59.504, 5.858]
+   foot   0.7 nm  0.0 kn  [59.24, 5.875] [59.25, 5.888]
+   foot   2.8 nm  0.0 kn  [59.17, 5.878] [59.205, 5.925]
+   foot   2.8 nm  0.0 kn  [59.17, 5.878] [59.205, 5.925]
+   car    4.4 nm  0.0 kn Eidssund - Judaberg [59.17, 5.878] [59.235, 5.938]
+   car    2.8 nm  0.0 kn Judaberg - Halsnøy [59.17, 5.878] [59.205, 5.925]
+   car   13.3 nm  0.0 kn  [59.26, 5.884] [59.047, 5.828]
+   foot   1.2 nm  0.0 kn  [59.26, 5.884] [59.241, 5.887]
+   foot   0.9 nm  0.0 kn  [59.242, 5.886] [59.239, 5.913]
+   car    6.5 nm  0.0 kn Nedstrand - Nord-Hidle [59.241, 5.886] [59.345, 5.858]
+   car    4.7 nm  0.0 kn Judaberg - Nord-Hidle [59.241, 5.886] [59.17, 5.878]
+   car    6.7 nm  0.0 kn  [59.241, 5.886] [59.345, 5.858]
+   car    6.5 nm  0.0 kn Nedstrand - Nord-Hidle [59.241, 5.886] [59.345, 5.858]
+   car    6.5 nm  0.0 kn Nedstrand - Nord-Hidle [59.241, 5.886] [59.345, 5.858]
+   car    6.5 nm  0.0 kn Nedstrand - Nord-Hidle [59.241, 5.886] [59.345, 5.858]
+   foot   0.5 nm  0.0 kn  [59.241, 5.887] [59.25, 5.888]
+   foot   0.7 nm  0.0 kn  [59.258, 5.887] [59.249, 5.901]
+   foot   0.5 nm  0.0 kn  [59.25, 5.888] [59.258, 5.887]
+   foot   0.6 nm  0.0 kn  [59.337, 5.892] [59.336, 5.873]
+   foot   1.4 nm  0.0 kn  [59.272, 5.893] [59.249, 5.901]
+   foot   1.2 nm  0.0 kn  [59.422, 5.895] [59.402, 5.905]
+   foot   5.1 nm  0.0 kn Skånevik-Sydnes [59.742, 5.901] [59.723, 5.742]
+   foot   0.7 nm  0.0 kn  [59.249, 5.901] [59.239, 5.913]
+   foot   2.3 nm  0.0 kn  [59.192, 5.905] [59.227, 5.928]
+   foot   0.9 nm  0.0 kn  [59.192, 5.905] [59.205, 5.917]
+   foot   1.5 nm  0.0 kn  [59.402, 5.905] [59.377, 5.913]
+   foot   1.9 nm  0.0 kn  [59.402, 5.905] [59.422, 5.895]
+   foot   2.7 nm  0.0 kn  [59.235, 5.907] [59.191, 5.896]
+   foot   0.9 nm  0.0 kn  [59.235, 5.907] [59.249, 5.901]
+   foot   0.7 nm  0.0 kn  [59.246, 5.909] [59.235, 5.907]
+   foot   2.6 nm  0.0 kn  [59.377, 5.913] [59.337, 5.892]
+   foot   0.9 nm  0.0 kn  [59.239, 5.913] [59.23, 5.932]
+   foot   0.4 nm  0.0 kn  [59.239, 5.913] [59.246, 5.909]
+   foot   0.8 nm  0.0 kn  [59.205, 5.917] [59.214, 5.936]
+   foot   0.6 nm  0.0 kn  [59.204, 5.918] [59.214, 5.918]
+   foot   1.4 nm  0.0 kn  [59.277, 5.919] [59.261, 5.887]
+   foot   1.9 nm  0.0 kn  [59.277, 5.919] [59.246, 5.909]
+   foot   2.2 nm  9.0 kn Varaldsøy - Gjermundshamn [60.062, 5.92] [60.087, 5.973]
+   car    3.3 nm 10.0 kn Årsnes - Gjermundshamn [60.062, 5.92] [60.054, 6.02]
+   foot   2.5 nm  0.0 kn  [59.206, 5.924] [59.228, 5.857]
+   foot   1.9 nm  0.0 kn  [59.205, 5.925] [59.235, 5.938]
+   foot   1.9 nm  0.0 kn  [59.205, 5.925] [59.235, 5.938]
+   foot   1.3 nm  0.0 kn  [59.205, 5.925] [59.227, 5.928]
+   foot   0.6 nm  0.0 kn  [59.205, 5.925] [59.214, 5.936]
+   car    1.9 nm  0.0 kn Eidssund - Halsnøy [59.205, 5.925] [59.235, 5.938]
+   foot   2.2 nm  0.0 kn  [59.228, 5.929] [59.224, 5.991]
+   car    3.3 nm 10.0 kn Utåker - Skånevik [59.733, 5.933] [59.783, 5.904]
+   foot   1.8 nm  0.0 kn  [59.214, 5.936] [59.224, 5.991]
+   foot   8.6 nm  0.0 kn  [59.235, 5.938] [59.335, 6.034]
+   car    2.9 nm  0.0 kn Eidssund - Helgøy [59.235, 5.938] [59.229, 5.854]
+   car    2.2 nm  0.0 kn Eidssund - Nord-Hidle [59.235, 5.938] [59.241, 5.886]
+   foot   5.4 nm  0.0 kn  [59.162, 5.947] [59.235, 5.907]
+   foot   4.2 nm  0.0 kn  [59.341, 5.958] [59.277, 5.919]
+   car    3.9 nm  0.0 kn Hebnes - Nedstrand [59.354, 5.962] [59.345, 5.858]
+   car    3.9 nm  0.0 kn Hebnes - Nedstrand [59.354, 5.962] [59.345, 5.858]
+   car    3.9 nm  0.0 kn Hebnes - Nedstrand [59.354, 5.962] [59.345, 5.858]
+   car    3.9 nm  0.0 kn Hebnes - Nedstrand [59.354, 5.962] [59.345, 5.858]
+   car    5.8 nm  0.0 kn Jelsa - Foldøy [59.339, 5.962] [59.339, 5.962]
+   car    0.9 nm  0.0 kn Hebnes - Foldøy [59.339, 5.962] [59.354, 5.962]
+   car    0.9 nm  0.0 kn Hebnes - Foldøy [59.339, 5.962] [59.354, 5.962]
+   car    0.9 nm  0.0 kn Hebnes - Foldøy [59.339, 5.962] [59.354, 5.962]
+   car    0.9 nm  0.0 kn Hebnes - Foldøy [59.339, 5.962] [59.354, 5.962]
+   foot   2.2 nm  0.0 kn  [59.353, 5.962] [59.339, 5.903]
+   foot   2.5 nm  0.0 kn  [59.353, 5.962] [59.377, 5.913]
+   foot   1.9 nm  0.0 kn  [59.339, 5.962] [59.339, 5.903]
+   foot   2.8 nm  0.0 kn  [59.339, 5.962] [59.335, 6.034]
+   foot   0.9 nm  0.0 kn  [59.339, 5.962] [59.353, 5.962]
+   foot   0.9 nm  0.0 kn  [59.339, 5.962] [59.353, 5.962]
+   car    1.9 nm  7.5 kn Utåker - Matre [59.795, 5.963] [59.783, 5.904]
+   foot   4.2 nm 10.0 kn Skånevik - Matre [59.795, 5.963] [59.733, 5.933]
+   foot   3.5 nm  0.0 kn  [59.159, 5.97] [59.206, 5.919]
+   foot   3.1 nm  9.5 kn Varaldsøy - Årsnes [60.087, 5.973] [60.054, 6.02]
+   foot   3.4 nm  0.0 kn  [59.224, 5.991] [59.247, 6.093]
+   foot   1.5 nm  0.0 kn  [59.339, 5.999] [59.353, 5.962]
+   foot   1.2 nm  0.0 kn  [59.339, 5.999] [59.339, 5.962]
+   foot   0.8 nm  0.0 kn  [59.331, 6.018] [59.339, 5.999]
+   foot   0.5 nm  0.0 kn  [59.331, 6.018] [59.33, 6.034]
+   foot   5.1 nm  0.0 kn  [59.33, 6.034] [59.336, 5.873]
+   foot   4.8 nm  0.0 kn  [59.33, 6.034] [59.277, 5.919]
+   foot   3.6 nm  0.0 kn  [59.33, 6.034] [59.286, 6.113]
+   foot   2.8 nm  0.0 kn  [59.373, 6.034] [59.353, 5.962]
+   foot   2.8 nm  0.0 kn  [59.373, 6.034] [59.331, 6.018]
+   car    8.3 nm  0.0 kn  [59.179, 6.064] [59.229, 5.854]
+   foot   1.1 nm  0.0 kn  [59.2, 6.072] [59.188, 6.062]
+   foot   0.5 nm  0.0 kn  [59.2, 6.072] [59.193, 6.063]
+   foot   2.4 nm  0.0 kn  [59.403, 6.083] [59.373, 6.034]
+   foot   2.3 nm  0.0 kn  [59.247, 6.093] [59.262, 6.16]
+   foot   0.7 nm  0.0 kn  [59.247, 6.093] [59.256, 6.107]
+   foot   0.4 nm  0.0 kn  [59.247, 6.093] [59.253, 6.096]
+   foot   0.9 nm  0.0 kn  [59.406, 6.094] [59.403, 6.083]
+   car    2.2 nm  0.0 kn Nesvik - Skipavik [59.253, 6.095] [59.262, 6.159]
+   car    2.2 nm  0.0 kn Nesvik - Skipavik [59.253, 6.095] [59.261, 6.159]
+   foot   2.2 nm  0.0 kn  [59.253, 6.096] [59.262, 6.16]
+   foot   2.2 nm  0.0 kn  [59.253, 6.096] [59.219, 6.099]
+   foot   0.4 nm  0.0 kn  [59.253, 6.096] [59.256, 6.107]
+   foot   1.3 nm  0.0 kn  [59.322, 6.098] [59.301, 6.108]
+   foot   0.8 nm  0.0 kn  [59.322, 6.098] [59.333, 6.1]
+   foot   1.4 nm  0.0 kn  [59.219, 6.099] [59.2, 6.072]
+   foot   2.4 nm  0.0 kn  [59.219, 6.099] [59.234, 6.164]
+   foot   1.3 nm  0.0 kn  [59.227, 6.105] [59.236, 6.073]
+   foot   1.1 nm  0.0 kn  [59.312, 6.129] [59.322, 6.098]
+   foot   4.1 nm  0.0 kn  [59.236, 6.155] [59.23, 6.025]
+   foot   2.4 nm  0.0 kn  [59.234, 6.164] [59.253, 6.096]
+   car    2.5 nm  0.0 kn Hjelmeland - Skipavik [59.234, 6.166] [59.253, 6.095]
+   foot  12.6 nm  0.0 kn  [59.485, 6.214] [59.353, 5.962]
+   foot   5.9 nm  0.0 kn  [59.467, 6.219] [59.406, 6.094]
+   car  173.0 nm  0.0 kn Hurtigruten [61.602, 5.026] [61.602, 5.026]
