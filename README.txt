@@ -89,6 +89,27 @@ YOUR OWN POINTS
   Plans with night stops do not use your points. Give a point some hours to stay instead.
 
 
+DRAW YOUR OWN ROUTE
+  Press "Draw your own route" below the two ports. Each click on the map puts a corner, and the boat goes
+  straight from corner to corner. Click the finish, or press "Done", when you are there. On a phone: tap.
+    The line to the pointer tells the course (from true north) and the distance.
+    You can also type a course and a distance, and press "Add".
+    Drag a corner to move it. "Undo", or Esc, takes the last corner back. "Cancel" keeps the old route.
+    Red      land, a bridge that is too low for your mast, or your own "Keep out" circle.
+             The app goes round there, as near your line as it can.
+    Amber    water under 5 m. The app sails there because you say so. Check the official chart.
+
+  "Your drawn route" then stands at the top of the list, with the routes of the app below. The app works
+  out the time on your line with the wind, the waves and the current. Where the line is too close to the
+  wind, the boat tacks beside it, at most a tenth of the line's length away. The dotted line on the map
+  is what you drew.
+  In the list between "From" and "To" you see course, distance and time for each line. Type another course
+  or distance there, and the corner at its end moves. For each line you can also choose sail or engine.
+    Straight lines        the boat keeps to your lines
+    App finds the way     the boat still passes your corners, but the app finds the best way between them
+  "Best time" works for a drawn route too, and so does "Sail in 3D".
+
+
 YOUR OWN CIRCLES
   Click on the map and choose what the circle is for:
     Engine on    The engine is on inside it. Use it for narrow or busy water, or to charge the battery.
@@ -112,11 +133,13 @@ THE SIMULATOR
                             Let go, and the boat keeps her course.
     Tack, or Space          goes through the wind to the other side. With the wind from behind: a gybe.
     Engine, or E            sails down and engine on, or the other way round
+    Slow, or S              lets the sails flap, or takes speed off the engine, so that a ship can pass.
+                            Press it again to go on.
     Helmsman, or H          a helmsman steers for you, or gives the wheel back. He follows the route, comes
                             softly back to it when he is off, tacks when the wind is ahead, and keeps away
                             from shallow water. When an island is in between, he goes round it. When there
-                            is too little wind to sail, he starts the engine. The five ghosts have the
-                            same helmsman.
+                            is too little wind to sail, or no room to tack, he starts the engine. The five
+                            ghosts have the same helmsman.
   While you steer yourself, the line above the figures tells what he would do, for example "Steer 8° to
   port", and how far you are from the line.
 
@@ -125,15 +148,44 @@ THE SIMULATOR
   Look     Behind, On deck or From above (or C). Drag to look around, scroll to come closer. Click on a boat
            in the list to look at her.
   Daylight stays on all the time. Switch it off for light and dark by the clock of the trip.
+  Ships    the other ships, on or off.
   Guides   the routes on the water, the buoys where you turn, and the signs over the boats.
   The boats in the list are in order: the one with the least of its way left comes first.
+
+  Other ships, and who gives way
+    Car ferries, cargo ships, tankers, fast boats, fishing boats, motor boats and other sailing boats are at
+    sea too. They are made up. But in most of Europe the ferries sail on their real lines.
+    When you and a ship come too close, a card tells who she is, where she is, who keeps clear, which
+    rule says so, and what to do. The small picture is seen from above, with your bow up. The lines show
+    where both of you are in three minutes. "Look at her" turns the picture to her.
+      Red      you keep clear. Turn early and clearly, rather behind her than in front of her, or slow down.
+      Green    she keeps clear of you. Hold your course and speed, so that she knows what you do.
+      Brown    both must do something.
+    The rules, in short:
+      Rule 12  two sailing boats: the one with the wind from port keeps clear. With the wind from the same
+               side, the one nearest to the wind does.
+      Rule 13  whoever overtakes keeps clear.
+      Rule 14  head-on with the engine on: both turn to starboard.
+      Rule 15  crossing with the engine on: keep clear of a ship that comes from your starboard side.
+      Rule 18  a ship with the engine on keeps clear of a sailing boat. Both keep clear of a boat that is
+               fishing. With your engine on you are a motor boat, also when the sails are up.
+      Rule 9   in a narrow channel sailing boats and small boats must not be in the way of a big ship.
+      Rule 44  in Norway, in narrow or busy water and in harbours, small boats keep clear of ferries and
+               other bigger ships, also when you sail.
+    The other ships follow the same rules, and so do the helmsman and the ghosts. A sign over a ship tells
+    what she says with her horn: 1 short = I turn to starboard, 2 short = I turn to port, 5 short = I do
+    not think that you keep clear.
+    On the small map, the line in front of a ship shows where she is in six minutes.
+    In the dark the ships carry lights: red to port, green to starboard, white in the mast and astern.
 
   How true is it?
     The boats sail as fast as your polar says, so the ghosts need nearly the same time as the plan.
     Wind, waves and current are those of the forecast. The gusts are made up around it: the dark patches
     on the water. The waves in fjords are estimated, as in the planner.
     Between Bergen and Haugesund the coast and the heights of the hills are real. Elsewhere the coast is
-    real, but the hills are made up. Bridges, buoys, buildings and other ships are not there yet.
+    real, but the hills are made up. Bridges, buoys and buildings are not there yet.
+    The other ships are not the real ones that are out there now, and the ferries do not follow a timetable.
+    A real helmsman also uses his eyes, the radio and good sense. Learn the rules from the official text.
     In a plan with night stops you sail the part that the timeline stands on.
   An older computer or phone may be slow. The picture then gets coarser by itself.
   If it says that the browser cannot draw 3D pictures: open the settings of the browser, go to System, switch
@@ -277,7 +329,7 @@ HOW THE BEST ROUTE IS CHOSEN
 
 
 WHAT THE APP DOES NOT KNOW
-  Other boats and who gives way, closures and notices, and speed limits.
+  Real ships (those in the simulator are made up), closures and notices, and speed limits.
   Waves do not slow the boat down in the calculation. They only count against your limit.
   Steep waves where wind and tide meet are not in it either.
   Depths, rocks and bridges outside the frame between Bergen and Haugesund.
@@ -294,6 +346,7 @@ CHANGE IT YOURSELF
   app\js\timeline.js    the timeline at the bottom
   app\js\nights.js      how plans with night stops are compared
   app\js\sun.js         when it is dark
+  app\addons\sim3d      the simulator, with a guide of its own (README.md)
   app\js\graph.js       reading a polar from a picture
   app\start.ps1         the download. MET Norway asks for a contact address: put your e-mail near the top.
   app\fetch.cs          reads the detailed forecast. Windows compiles it at each start.

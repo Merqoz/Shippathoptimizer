@@ -58,6 +58,7 @@
       depth(x, y) { const i = Math.floor(x / chart.cell), j = Math.floor(y / chart.cell); return i < 0 || j < 0 || i >= chart.w || j >= chart.h ? 0 : chart.depth[j * chart.w + i]; },      // 0 is land, 1 is less than 5 m
       toShoal: distance(chart, chart.world ? 1 : 2), toLand: distance(chart, 1)
     };
+    let deep = null; Object.defineProperty(world, 'toDeep', { get: () => deep || (deep = chart.world ? world.toLand : distance(chart, 3)) });      // metres to water of less than 10 m, for ships. Outside the detailed chart: to land
     return world;
   };
   Object.assign(SIM, { RAD, DEG, MS, NOISE: N, wrap, clamp, mix, random, patches, readPatch: read });

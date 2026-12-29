@@ -3,7 +3,7 @@
 Depths, coastline and the online sea chart: Kartverket (Norwegian Mapping Authority), CC BY 4.0.
   The depths were simplified to 25 m squares for this app. Not for navigation. https://www.kartverket.no
 
-Map of the world, lakes, harbours and marinas: © OpenStreetMap contributors, Open Database License.
+Map of the world, lakes, harbours, marinas and ferry lines: © OpenStreetMap contributors, Open Database License.
   Simplified to 14 m. https://www.openstreetmap.org/copyright
   Coast: https://osmdata.openstreetmap.de. Large lakes that few people sail on: https://github.com/simonepri/geo-maps
 

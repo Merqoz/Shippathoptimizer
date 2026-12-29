@@ -4,7 +4,7 @@
   const { RAD, clamp } = SIM;
 
   /* ---------- the wake: a band behind the boat that lies on the waves and fades ---------- */
-  SIM.makeWake = function (THREE, air, sea, width) {
+  SIM.makeWake = function (THREE, air, sea, width, { gap = 1.9, long = 105 } = {}) {
     const R = 56, C = 5, n = R * C, pos = new Float32Array(n * 3), info = new Float32Array(n * 2), idx = []; for (let r = 0; r + 1 < R; r++) for (let c = 0; c + 1 < C; c++) { const a = r * C + c; idx.push(a, a + C, a + 1, a + 1, a + C, a + C + 1); }
     const g = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage), I = new THREE.BufferAttribute(info, 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', P); g.setAttribute('info', I); g.setIndex(idx);
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, uniforms: { ...air.uniforms, ...sea.waves, uOff: { value: new THREE.Vector2() } },
@@ -18,9 +18,9 @@
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -1; const trail = [];
     return { mesh, clear() { trail.length = 0; },
       // x, y: the stern on the chart; ox, oy: the middle of the picture; speed in m/s
-      update(x, y, head, speed, ox, oy) {
-        const last = trail[0]; if (last && Math.hypot(x - last[0], y - last[1]) > 260) trail.length = 0; if (!trail.length || Math.hypot(x - trail[0][0], y - trail[0][1]) > 1.9) trail.unshift([x, y, speed]); if (trail.length > R - 1) trail.length = R - 1; mesh.visible = trail.length > 2; if (!mesh.visible) return;
-        const bx = trail[0][0], by = trail[0][1]; m.uniforms.uOff.value.set(bx - ox, by - oy); let run = 0; for (let r = 0; r < R; r++) { const q = r ? trail[Math.min(trail.length - 1, r - 1)] : [x, y, speed], w = r ? trail[Math.min(trail.length - 1, r)] : trail[0], dx = q[0] - w[0], dy = q[1] - w[1], l = Math.hypot(dx, dy); if (l > 0.01 && r < trail.length) { run += l; } const ux = l > 0.05 ? dx / l : Math.sin(head * RAD), uy = l > 0.05 ? dy / l : -Math.cos(head * RAD), wide = width * (0.42 + 0.030 * run), age = r >= trail.length ? 1 : clamp(run / 105 + (1 - clamp(q[2] / 1.6, 0, 1)), 0, 1); for (let c = 0; c < C; c++) { const s = c / (C - 1) * 2 - 1, k = r * C + c; pos[3 * k] = q[0] - bx - uy * wide * s; pos[3 * k + 2] = q[1] - by + ux * wide * s; info[2 * k] = s; info[2 * k + 1] = age; } }
+      update(x, y, head, speed, ox, oy, w0 = width) {
+        const last = trail[0]; if (last && Math.hypot(x - last[0], y - last[1]) > 137 * gap) trail.length = 0; if (!trail.length || Math.hypot(x - trail[0][0], y - trail[0][1]) > gap) trail.unshift([x, y, speed]); if (trail.length > R - 1) trail.length = R - 1; mesh.visible = trail.length > 2; if (!mesh.visible) return;
+        const bx = trail[0][0], by = trail[0][1]; m.uniforms.uOff.value.set(bx - ox, by - oy); let run = 0; for (let r = 0; r < R; r++) { const q = r ? trail[Math.min(trail.length - 1, r - 1)] : [x, y, speed], w = r ? trail[Math.min(trail.length - 1, r)] : trail[0], dx = q[0] - w[0], dy = q[1] - w[1], l = Math.hypot(dx, dy); if (l > 0.01 && r < trail.length) { run += l; } const ux = l > 0.05 ? dx / l : Math.sin(head * RAD), uy = l > 0.05 ? dy / l : -Math.cos(head * RAD), wide = w0 * (0.42 + 3.15 * run / long), age = r >= trail.length ? 1 : clamp(run / long + (1 - clamp(q[2] / 1.6, 0, 1)), 0, 1); for (let c = 0; c < C; c++) { const s = c / (C - 1) * 2 - 1, k = r * C + c; pos[3 * k] = q[0] - bx - uy * wide * s; pos[3 * k + 2] = q[1] - by + ux * wide * s; info[2 * k] = s; info[2 * k + 1] = age; } }
         P.needsUpdate = I.needsUpdate = true;
       } };
   };

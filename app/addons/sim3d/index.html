@@ -20,10 +20,12 @@
   <div id="trip"><b id="tripName"></b><span id="when"></span></div>
 </header>
 
+<aside id="meet" role="status" aria-label="The ship that you meet" hidden><canvas id="plot" role="img" aria-label="Where the ship is, seen from your boat"></canvas><div><b id="meetWho"></b><span id="meetWhere"></span></div><p id="meetAct"></p><p id="meetWhy"></p><p id="meetDo"></p><button type="button" id="meetLook">Look at her</button></aside>
+
 <div id="right">
 <div id="views">
   <div class="set" role="group" aria-label="Look from"><button type="button" data-eye="behind" aria-pressed="true">Behind</button><button type="button" data-eye="deck" aria-pressed="false">On deck</button><button type="button" data-eye="above" aria-pressed="false">From above</button></div>
-  <div class="set" role="group" aria-label="Show"><button type="button" id="day" aria-pressed="true" title="Daylight all the time. Off: light and dark by the clock of the trip">Daylight</button><button type="button" id="guide" aria-pressed="true" title="Routes on the water, buoys and signs">Guides</button><button type="button" id="full" title="Use the whole screen">Full screen</button></div>
+  <div class="set" role="group" aria-label="Show"><button type="button" id="day" aria-pressed="true" title="Daylight all the time. Off: light and dark by the clock of the trip">Daylight</button><button type="button" id="ships" aria-pressed="true" title="Other ships: ferries, cargo ships, fishing boats and small boats">Ships</button><button type="button" id="guide" aria-pressed="true" title="Routes on the water, buoys and signs">Guides</button><button type="button" id="full" title="Use the whole screen">Full screen</button></div>
 </div>
 
 <aside id="fleet" aria-label="The boats"><table><colgroup><col style="width:40px"><col><col style="width:62px"><col style="width:62px"></colgroup><thead><tr><th scope="col" colspan="2">Boat</th><th scope="col">To go</th><th scope="col" title="How far the boat is ahead of you or behind you, in time">Time</th></tr></thead><tbody id="order"></tbody></table></aside>
@@ -45,6 +47,7 @@
     <button type="button" id="auto" aria-pressed="true"><b>Helmsman steers</b><span>Click to steer yourself</span></button>
     <button type="button" id="tack" title="Space">Tack</button>
     <button type="button" id="engine" aria-pressed="false" title="E">Engine</button>
+    <button type="button" id="slow" aria-pressed="false" title="S. Lets the sails flap, or takes speed off the engine, so that a ship can pass">Slow</button>
     <button type="button" id="starboard" class="steer" aria-label="Steer to starboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
   </div>
 </section>
@@ -61,6 +64,8 @@
 <script src="engine/waves.js"></script>
 <script src="engine/boat.js"></script>
 <script src="engine/way.js"></script>
+<script src="engine/rules.js"></script>
+<script src="engine/traffic.js"></script>
 <script src="engine/helm.js"></script>
 <script src="engine/fleet.js"></script>
 <!-- the 3D view -->
@@ -70,6 +75,7 @@
 <script src="view/land.js"></script>
 <script src="view/yacht.js"></script>
 <script src="view/marks.js"></script>
+<script src="view/ships.js"></script>
 <script src="view/camera.js"></script>
 <script src="view/chart.js"></script>
 <script src="sample.js"></script>

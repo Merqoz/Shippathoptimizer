@@ -19,7 +19,7 @@
     const L = spec.length, big = Math.pow(L / 10.7, 0.5), out = [0, 0, 0], clear = Math.max(45, world.chart.cell * 1.5), b = {
       spec, x: 0, y: 0, head: 0, u: 0, turn: 0, rudder: 0, blade: 0, engine: false, reef: 0, half: false, auto: true,
       heel: 0, roll: 0, pitch: 0, nod: 0, rise: 0, lift: 0, sheet: 20, side: 1, luff: 0,
-      sog: 0, cog: 0, stw: 0, tws: 0, twd: 0, twa: 0, aws: 0, awa: 0, slide: 0, current: [0, 0], aground: 0, calls: 0, sailed: 0, changed: -99, events: []
+      slow: 0, ease: 0, hits: 0, sog: 0, cog: 0, stw: 0, tws: 0, twd: 0, twa: 0, aws: 0, awa: 0, slide: 0, current: [0, 0], aground: 0, calls: 0, sailed: 0, changed: -99, events: []
     };
     b.place = (x, y, head, speed = 0) => { Object.assign(b, { x, y, head: (head + 360) % 360, u: speed * MS, turn: 0, heel: 0, roll: 0, pitch: 0, nod: 0, aground: 0, back: [x, y] }); };
 
@@ -33,7 +33,8 @@
       const ahead = wu * -Math.sin(b.head * RAD) + wv * -Math.cos(b.head * RAD); let goal;
       if (b.engine) goal = E.thrust(spec.engine, ahead);
       else if (b.moored) goal = 0; else { goal = polarSpeed(spec.pol, wind, angle); const right = b.wanted === undefined ? b.reef : b.wanted, d = b.reef - right; if (d > 0) goal *= 1 - 0.09 * d; else if (d < 0) goal *= 1 + 0.05 * d; }
-      goal = Math.max(0, goal) * MS; b.u += (goal * goal - b.u * Math.abs(b.u)) / (GLIDE * big) * dt; if (goal < 0.05 && b.u < 0.05) b.u *= 1 - Math.min(1, dt / 8);
+      goal = Math.max(0, goal) * MS * (1 - Math.max(b.slow, b.ease));                    // slow: the helmsman eases the sheets, or takes speed off the engine, to let a ship pass. ease: you do
+      b.u += (goal * goal - b.u * Math.abs(b.u)) / (GLIDE * big) * dt; if (goal < 0.05 && b.u < 0.05) b.u *= 1 - Math.min(1, dt / 8);
       b.luff += ((!b.engine && angle < 28 ? 1 - angle / 34 : 0) - b.luff) * Math.min(1, dt / 0.7);
 
       // ---- turning

@@ -7,8 +7,10 @@
   'use strict';
   const REACH = 120;                                                                             // squares to each side
 
-  SIM.wayBack = function (world, x, y, P, first = 0) {
-    const cell = world.chart.cell, step = Math.max(75, cell * 2), keep = world.chart.world ? cell * 0.8 : 60, n = 2 * REACH + 1, far = new Float32Array(n * n).fill(Infinity), from = new Int32Array(n * n).fill(-1), x0 = x - REACH * step, y0 = y - REACH * step, room = new Float32Array(n * n).fill(-1);
+  // on a chart with large squares she keeps a square more from the land, where that is possible
+  SIM.wayBack = (world, x, y, P, first = 0) => (world.chart.world ? find(world, x, y, P, first, world.chart.cell * 1.7) : null) || find(world, x, y, P, first, world.chart.world ? world.chart.cell * 0.8 : 60);
+  function find(world, x, y, P, first, keep) {
+    const cell = world.chart.cell, step = Math.max(75, cell * 2), n = 2 * REACH + 1, far = new Float32Array(n * n).fill(Infinity), from = new Int32Array(n * n).fill(-1), x0 = x - REACH * step, y0 = y - REACH * step, room = new Float32Array(n * n).fill(-1);
     const deep = i => room[i] < 0 ? (room[i] = world.toShoal(x0 + (i % n) * step, y0 + Math.floor(i / n) * step)) : room[i], start = REACH * n + REACH;
     // the queue: a list for every 20 m of way
     const lists = [], put = (i, d) => { const k = Math.floor(d / 20); (lists[k] || (lists[k] = [])).push(i); }; far[start] = 0; put(start, 0);
@@ -25,5 +27,5 @@
     const clear = ([ax, ay], [bx, by]) => { const L = Math.hypot(bx - ax, by - ay), m = Math.ceil(L / Math.max(25, cell * 0.7)); for (let k = 1; k <= m; k++) if (world.toShoal(ax + (bx - ax) * k / m, ay + (by - ay) * k / m) < keep * 0.75) return false; return true; }, out = [path[0]];
     for (let i = 0; i < path.length - 1;) { let k = path.length - 1; while (k > i + 1 && !clear(path[i], path[k])) k--; out.push(path[k]); i = k; }
     return { points: out, leg };
-  };
+  }
 })(typeof window === 'undefined' ? (global.SIM = global.SIM || {}) : (window.SIM = window.SIM || {}));

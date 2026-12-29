@@ -11,6 +11,7 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 ## What it does
 
 - **Any port:** type a name, or click anywhere on a map of the whole world.
+- **Draw your own route:** click the corners on the map, or type course and distance. The app works out the time on your line, tacks where the wind is ahead, and goes round land.
 - **Your own points:** pull the route line to a place you want to sail by, and choose sail or engine for each stretch.
 - **Your own circles:** areas where the engine is on, where it stays off, or where no route may go.
 - **Weather on the map:** wind, gusts, waves and current in colours, with moving streaks and arrows.
@@ -22,8 +23,11 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 - **Your boat:** photo, draft, mast height and polar. It reads a polar from a CSV file or from a picture of the graph.
 - **How sure:** checks each trip against 30 versions of the forecast.
 - **Sail in 3D:** a simulator where you sail the trip in real time, in the wind and waves of the forecast. Five ghost boats sail the five routes beside you. Steer yourself, or let the helmsman do it.
+- **Other ships in 3D:** car ferries on their real lines, cargo ships, fishing boats and small boats. A card tells who keeps clear, which rule says so, and what to do.
 
-![Your boat and a ghost boat under sail between green hills, with the route painted on the water](docs/simulator.jpg)
+![Your boat with the ghost boats around it, and two car ferries ahead. A card says that you keep clear of the nearest ferry](docs/simulator.jpg)
+
+![Drawing a route by hand: four corners on the map from Haugesund to the west of Austevoll, and a line to the pointer with its course and distance](docs/draw.png)
 
 ![A route by two own points: a stop of an hour in Mosterhamn, and the engine on to the next point. The timeline below shows the wind, the waves, the current and the sails hour by hour](docs/own-points.png)
 
@@ -39,9 +43,11 @@ The full guide is in [README.txt](README.txt).
 
 Plan a trip and press **Sail in 3D** on the map. The arrow keys turn the wheel, Space tacks, and H gives the wheel to the helmsman. He follows the route, comes softly back to it when he is off, tacks when the wind is ahead, and keeps away from shallow water. The five ghosts have the same helmsman. The clock runs from as fast as in nature to 300 times faster.
 
+Other ships are at sea too, made up but on real ferry lines and in real fairways. When you and a ship come too close, a card tells who keeps clear, by which rule, and what to do. The ships, the ghosts and the helmsman all follow the same rules: the international ones (COLREG), and in Norway rule 44, by which small boats keep clear of ferries and other bigger ships in narrow water.
+
 It is an add-on in a folder of its own, [app/addons/sim3d](app/addons/sim3d/README.md), and the planner works without it. Inside there are two parts that do not mix: an engine without graphics, which knows the wind, the waves and how the boats move, and a 3D view with [three.js](https://threejs.org), which draws what the engine says. It is for fun and practice, not for navigation.
 
-![The parts of the project: the planner, the simulator with its helmsman, engine and 3D view, and what comes next](docs/plan.png)
+![The parts of the project: the planner, the simulator with its helmsman, engine, other ships and 3D view, and what can come later](docs/plan.png)
 
 ## Two ways to use it
 
@@ -67,7 +73,7 @@ Two things must be switched on once, under **Settings**:
 
 It is made by [world.yml](.github/workflows/world.yml), which runs only when something in the folder `world` changes, or by hand. The result is a branch of its own, `world-map`, so that the code stays small. The page and the PC version both read the pieces from the web page.
 
-The heights of the land for the simulator are made in the same way by [heights.yml](.github/workflows/heights.yml), on the branch `land-heights`.
+The heights of the land for the simulator are made in the same way by [heights.yml](.github/workflows/heights.yml), on the branch `land-heights`, and the ferry lines of Europe by [ferries.yml](.github/workflows/ferries.yml), on the branch `ferry-lines`.
 
 ## The files
 
@@ -80,13 +86,13 @@ The heights of the land for the simulator are made in the same way by [heights.y
 | `app/addons/sim3d` | The simulator, with [its own guide](app/addons/sim3d/README.md) |
 | `app/start.ps1`, `app/fetch.cs` | Get the forecast |
 | `app/polars` | A polar to use as a template |
-| `world` | Makes the map of the world, the list of ports and the heights of the land |
+| `world` | Makes the map of the world, the list of ports, the heights of the land and the ferry lines |
 | `tests` | Checks that run with Node. Nothing to install: `node tests/known.js` |
 
-`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground. `fleets.js` does the same on 270 trips, with winds from every side, and takes a quarter of an hour.
+`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground. `fleets.js` does the same on 270 trips, with winds from every side, and takes a quarter of an hour. `rules.js` checks who gives way at sea, `traffic.js` lets the six boats sail among the other ships, `drawn.js` checks routes that are drawn by hand, and `sailed.js` lets the boats sail such routes.
 
 The others need a downloaded forecast in `app/data`. `forecast.js` checks that the app can read it, `compare.js` compares it with MET Norway's simpler forecast, and `open.js` opens the app in Edge or Chrome, presses **Start now**, and lets the six boats of the simulator sail the whole trip. `world.js` sails trips out in the world with the finished page, and checks that they stay off the land. After each change GitHub also runs `Start.bat` on a Windows PC.
 
 ## Data
 
-Depths, coastline and tide table: Kartverket, CC BY 4.0. Wind, waves and current there: MET Norway, CC BY 4.0. Wind, waves and sea currents for the rest of the world: © ECMWF, CC BY 4.0. Coast, harbours and marinas: © OpenStreetMap contributors, ODbL. Towns with a port: UN/LOCODE and GeoNames, CC BY 4.0. Heights of the land: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. More in [licences.txt](app/licences.txt).
+Depths, coastline and tide table: Kartverket, CC BY 4.0. Wind, waves and current there: MET Norway, CC BY 4.0. Wind, waves and sea currents for the rest of the world: © ECMWF, CC BY 4.0. Coast, harbours, marinas and ferry lines: © OpenStreetMap contributors, ODbL. Towns with a port: UN/LOCODE and GeoNames, CC BY 4.0. Heights of the land: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. More in [licences.txt](app/licences.txt).

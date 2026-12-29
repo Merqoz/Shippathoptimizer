@@ -1,10 +1,10 @@
 /* Trips out in the world, worked out in Node the way the page does it (js/region.js and js/worker.js), with the coast and the forecast from a folder.
  *   node tests/world.js <page folder> ["Oslo>Göteborg;Palma de Mallorca>Ibiza"]
  * The folder is the finished web page: it has world/coast and world/wind. Says how each trip went, how much of each route lies on land on the real coast,
- * and how the six boats of the simulator manage: do they arrive when the plan says? */
+ * and how the six boats of the simulator manage among the other ships: do they arrive when the plan says, without touching ground or a ship? */
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), PAGE = path.resolve(process.argv[2] || 'page'), A = path.join(PAGE, 'js') + '/';
 const PLANE = require(A + 'plane.js')(require(A + 'geo.js')), LAND = require(A + 'land.js')(PLANE), makeEngine = require(A + 'engine.js'), regionMain = require(A + 'region.js'), makeWorld = require(A + 'world.js'), E = makeEngine();
-const SIM = global.SIM = {}; for (const f of ['world', 'waves', 'boat', 'way', 'helm', 'fleet']) require(path.join(PAGE, 'addons/sim3d/engine', f + '.js'));
+const SIM = global.SIM = {}; for (const f of ['world', 'waves', 'boat', 'way', 'rules', 'traffic', 'helm', 'fleet']) require(path.join(PAGE, 'addons/sim3d/engine', f + '.js'));
 const b64 = s => new Uint8Array(Buffer.from(s, 'base64')), un = s => new Uint8Array(zlib.gunzipSync(Buffer.from(s, 'base64'))), ms = t => (Number(process.hrtime.bigint() - t) / 1e9).toFixed(1) + ' s';
 global.window = global; for (const f of ['world', 'ports']) (0, eval)(fs.readFileSync(path.join(PAGE, 'data', f + '.js'), 'utf8'));
 global.fetch = async u => { const f = path.join(PAGE, 'world', u.replace('http://page/', '').split('?')[0]); if (!fs.existsSync(f)) return { ok: false, status: 404 }; const b = fs.readFileSync(f); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
@@ -22,6 +22,7 @@ const grids = new Map(), index = un(WORLD.index); function onLand(lat, lon) {
 }
 
 (async () => {
+  (0, eval)(fs.readFileSync(path.join(PAGE, 'addons/sim3d/data/ferries.js'), 'utf8'));
   const world = makeWorld({ PLANE, LAND, base: 'http://page/', bytes: b64, unzip: async s => un(s) }); await world.readPorts(window.PORTS); let bad = 0;
   for (const trip of (process.argv[3] || 'Oslo>Göteborg').split(';')) {
     const [a, b] = trip.split('>').map(q => world.search(q, null, 1)[0]); if (!a || !b) { console.log(trip, 'not in the list of ports'); bad++; continue; } const ends = [a, b].map(p => [p.lat, p.lon]); let t = process.hrtime.bigint();
@@ -32,8 +33,8 @@ const grids = new Map(), index = un(WORLD.index); function onLand(lat, lon) {
       const o = say({ cmd: 'routes', job: 1, p: { from: P.toXY(...ends[0]), to: P.toXY(...ends[1]), t0: Math.max(0, (Date.now() - w.start) / 36e5), limit: 25, gust: 35, wave: 2.5, zigzag: 5, tide: true, count: 3, apart: 25, dock: [true, true], zones: [], ...BOAT } }); if (!o.routes || !o.routes.length) throw new Error(o.text || 'No route was found.');
       const dry = o.routes.map(q => { let on = 0, all = 0; for (let k = 1; k < q.points.length; k++) { const [xa, ya] = q.points[k - 1], [xb, yb] = q.points[k], m = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / 80)); for (let i = 0; i < m; i++) { all++; if (onLand(...P.toLL(xa + (xb - xa) * i / m, ya + (yb - ya) * i / m))) on++; } } return 100 * on / all; }), off = [0, 1].map(i => PLANE.apart(...ends[i], ...P.toLL(...o.ends[i])) / 1852);
       console.log(`${trip}: ${(r.metres / 1852).toFixed(0)} nm by water, squares of ${r.cell} m. Chart and wind ${t1}, routes ${ms(t)}. Ends moved ${off.map(v => v.toFixed(1)).join(' and ')} nm. ${o.routes.map((q, i) => `${q.hours.toFixed(1)} h, ${q.nm.toFixed(0)} nm, ${q.tacks + q.gybes} turns, wind to ${q.maxWind.toFixed(0)} kn${dry[i] > 0.05 ? `, ${dry[i].toFixed(1)} % ON LAND` : ''}`).join(' | ')}`);
-      const f = SIM.makeFleet(E, { t0: o.routes[0].log ? o.routes[0].log[0][0] : 0, start: w.start, chart: { w: r.w, h: r.h, cell: r.cell, depth: r.depth, world: true }, weather: { wind: wx.wind, current: wx.current, gust: wx.gust, wave: wx.wave }, boat: { length: 10.7, ...BOAT }, routes: o.routes.map((q, i) => ({ title: 'Route ' + (i + 1), points: q.points, modes: q.modes, hours: q.hours, nm: q.nm })) }), T = Date.now(); let ground = 0; while (f.crew.some(c => c.done === null) && f.s < 200 * 3600 && Date.now() - T < 60000) { f.advance(10, 300); for (const [, n] of f.news.splice(0)) if (n === 'aground') ground++; }
-      const there = f.crew.filter(c => c.done !== null), late = there.map(c => (c.done / 3600 / c.route.hours - 1) * 100); console.log(`   the simulator: ${there.length} of ${f.crew.length} boats arrive, ${ground} times aground, against the plan ${Math.min(...late).toFixed(1)} to ${Math.max(...late).toFixed(1)} %`); if (dry.some(v => v > 1) || there.length < f.crew.length) bad++;
+      const f = SIM.makeFleet(E, { t0: o.routes[0].log ? o.routes[0].log[0][0] : 0, start: w.start, chart: { w: r.w, h: r.h, cell: r.cell, depth: r.depth, world: true }, weather: { wind: wx.wind, current: wx.current, gust: wx.gust, wave: wx.wave }, boat: { length: 10.7, ...BOAT }, routes: o.routes.map((q, i) => ({ title: 'Route ' + (i + 1), points: q.points, modes: q.modes, hours: q.hours, nm: q.nm })) }), T = Date.now(), [la, lo] = ends[0], norway = la > 57.9 && lo > 4 && (lo < 11.2 || la > 63.2 && lo < 31.5); f.ships(true, await SIM.readFerries(FERRIES, P, r.w * r.cell, r.h * r.cell), norway); let ground = 0; while (f.crew.some(c => c.done === null) && f.s < 200 * 3600 && Date.now() - T < 60000) { f.advance(10, 300); for (const [, n] of f.news.splice(0)) if (n === 'aground') ground++; }
+      const there = f.crew.filter(c => c.done !== null), late = there.map(c => (c.done / 3600 / c.route.hours - 1) * 100); console.log(`   the simulator: ${there.length} of ${f.crew.length} boats arrive, ${ground} times aground, ${f.crew.reduce((n, c) => n + c.boat.hits, 0)} touch one of the ${f.traffic.ships.length} other ships, against the plan ${Math.min(...late).toFixed(1)} to ${Math.max(...late).toFixed(1)} %`); if (dry.some(v => v > 1) || there.length < f.crew.length) bad++;
     } catch (e) { console.log(`${trip}: ${e.message}`); bad++; }
   }
   process.exitCode = bad ? 1 : 0;

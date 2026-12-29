@@ -16,16 +16,20 @@
     // The ghosts take the routes that the planner found, not one that you drew. When there are fewer than five, the rest sail the same ones again: more strictly along the line, or with more room beside it
     const found = trip.routes.filter(r => !r.own), routes = found.length ? found : trip.routes; for (let i = 0; i < GHOSTS; i++) { const n = routes.length, r = routes[i % n], again = Math.floor(i / n); join(again ? `${r.title}, boat ${again + 1}` : r.title, r, { lane: LANES[i], room: [300, 150, 600, 100, 450][again], color: again ? MORE[i] : r.color, ghost: true, number: i + 1 }); }
 
+    // the other ships, on or off. lines: real ferry lines (SIM.readFerries), norway: the trip is in Norwegian waters
+    fleet.traffic = null; fleet.ships = (on, lines = o.lines, norway = o.norway) => { if (on && !fleet.traffic) fleet.traffic = SIM.makeTraffic(world, trip, E, { boats: fleet.crew.map(c => c.boat), pol, lines, norway, seed: o.seed }); fleet.busy = !!on; if (!on) for (const c of fleet.crew) if (c.boat.meets) c.boat.meets.length = 0; }; if (o.ships) fleet.ships(true);
+    // a boat and a ship touch: she loses her way and drifts clear of the hull
+    const touch = c => { for (const m of c.boat.meets) { if (m.dist > 260) continue; const z = m.ship, b = c.boat; if (fleet.traffic.gap(z, b) > 0) continue; if (b.hitBy !== z || fleet.s - b.hitAt > 90) { b.hits++; fleet.news.push([c, 'hit', z]); } b.hitBy = z; b.hitAt = fleet.s; const a = z.head * SIM.RAD, side = Math.sign((b.x - z.x) * Math.cos(a) + (b.y - z.y) * Math.sin(a)) || 1; b.u *= 0.2; b.x += Math.cos(a) * side * 3; b.y += Math.sin(a) * side * 3; } };
     fleet.sea = c => world.sea(c.boat.x, c.boat.y, fleet.t);
     /* near: a function that says which boats are in view and need their quick motions. The clock may run fast: then the steps are longer. */
     fleet.advance = (seconds, pace = 1, near = () => false) => {
       const most = pace <= 2 ? 1 / 20 : pace <= 12 ? 1 / 10 : pace <= 40 ? 0.15 : pace <= 120 ? 0.25 : 0.5, n = Math.max(1, Math.ceil(seconds / most - 1e-9)), dt = seconds / n;
       for (let k = 0; k < n; k++) {
         fleet.s += dt; fleet.t = fleet.t0 + fleet.s / 3600; const lead = fleet.you.boat; world.tick(dt, lead.x, lead.y, fleet.t);
-        for (const c of fleet.crew) {
+        if (fleet.busy) fleet.traffic.step(dt, fleet.t); for (const c of fleet.crew) {
           if (c.done !== null && c.ghost) continue; c.helm.think(dt, fleet.t); c.helm.act(dt); c.boat.step(dt, fleet.t, dt <= 0.2 && near(c));
           if (c.helm.done && c.done === null) { c.done = fleet.s; Object.assign(c.boat, { moored: true, engine: false, u: 0, sog: 0, stw: 0, heel: 0, roll: 0, luff: 0 }); fleet.news.push([c, 'arrived']); } while (c.boat.events.length) fleet.news.push([c, c.boat.events.shift()]);
-          const z = c.track[c.track.length - 1]; if (!z || Math.hypot(c.boat.x - z[0], c.boat.y - z[1]) > 25) c.track.push([c.boat.x, c.boat.y, fleet.s]);
+          if (fleet.busy && c.done === null && c.boat.meets.length) touch(c); const z = c.track[c.track.length - 1]; if (!z || Math.hypot(c.boat.x - z[0], c.boat.y - z[1]) > 25) c.track.push([c.boat.x, c.boat.y, fleet.s]);
         }
       }
     };
