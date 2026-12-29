@@ -81,7 +81,7 @@ MORSE = dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ', '.- -... -.-. -.. . ..-. --. ....
 
 def made(kind, group, period):
     """light and dark in turn, for a rhythm that is only known by its letters"""
-    n = [int(x) for x in re.findall(r'\d+', group)] or [1]; P = period or 0
+    n = [int(x) for x in re.findall(r'\d+', group) if 0 < int(x) < 21][:4] or [1]; P = period or 0
     if kind in ('F', 'Al', ''): return [], P
     if kind == 'Iso': P = P or 4; return [P / 2, P / 2], P
     if kind.startswith('Mo'):
@@ -243,7 +243,9 @@ def world(home):
         for e in rows:
             at = (e['lat'], e['lon']) if 'lat' in e else (e['center']['lat'], e['center']['lon']) if 'center' in e else None; g = e.get('tags') or {}
             if not at or g.get('ref:kystverket') or seat.find(at, 120): count['in the Norwegian list'] += 1; continue
-            q, flood = lamps(g); get = lambda k: g.get(f'seamark:{t}:{k}') or ''; name = g.get('seamark:name') or g.get('name') or ''
+            try: q, flood = lamps(g)
+            except Exception as x: count['a light that cannot be read'] += 1; say('  ', repr(x)[:80], {k: v for k, v in g.items() if ':light' in k}); q, flood = [], False
+            get = lambda k: g.get(f'seamark:{t}:{k}') or ''; name = g.get('seamark:name') or g.get('name') or ''
             if name.isdigit() and len(name) > 4: name = ''
             c, form = get('category'), get('shape'); s = {'port': 'port', 'starboard': 'stbd', 'preferred_channel_port': 'port', 'preferred_channel_starboard': 'stbd'}.get(c, c if c in ('north', 'east', 'south', 'west') else ''); s = 'danger' if 'isolated' in t else 'safe' if 'safe' in t else 'special' if 'special' in t else s; paint = tones(get('colour')) or ('' if s in ('port', 'stbd') else CARD.get(s, ''))
             if t.startswith('buoy'): kind = FORM.get(form, {'port': 'can', 'stbd': 'cone', 'safe': 'ball'}.get(s, 'pillar'))
