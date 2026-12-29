@@ -200,8 +200,8 @@ function makeMap(base, over, E, info) {
   }
 
   /* ----- lights, buoys and marks, with the symbols of a sea chart ----- */
-  // The official chart shows all of its own from here inwards: then the pointer still tells what each one is, but nothing is drawn over them
-  const OFFICIAL = 10.7, seat = m => put(m.X + Math.round(V.x - m.X), m.Y);
+  // On the official chart its own marks shrink with the picture. Nearer than this they are larger than on paper: then the pointer still tells what each one is, but nothing is drawn over them
+  const OFFICIAL = 13.2, seat = m => put(m.X + Math.round(V.x - m.X), m.Y);
   function seamarks() {
     seen2 = []; if (!show.marks) return; const [N, W] = under(0, 0), S = under(0, h)[0], mpp = 1 / metre(); for (const list of marks.inView(S, W, N, W + w / V.k * 360, mpp)) for (const m of list) { if (m.from > V.k) break; const [x, y] = seat(m); if (x > -30 && y > -30 && x < w + 30 && y < h + 30) seen2.push({ m, x, y }); }
     seen2.sort((a, b) => b.m.rank - a.m.rank); if (show.official && Zoom() > OFFICIAL) return; for (let k = Math.min(seen2.length, 1400) - 1; k >= 0; k--) marks.draw(ox, seen2[k].m, seen2[k].x, seen2[k].y, mpp, dpr);
