@@ -1,4 +1,4 @@
-# Gets the ferry lines of the world for the other ships in the simulator, from OpenStreetMap. Runs only when its program changes, or by hand.
+# Gets the ferry lines of Europe for the other ships in the simulator, from OpenStreetMap. Runs only when its program changes, or by hand.
 # The result is put on a branch of its own, "ferry-lines". From there it was copied to app/addons/sim3d/data/ferries.js.
 name: Ferry lines
 
@@ -18,7 +18,7 @@ jobs:
   build:
     name: Get the lines
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
 

@@ -1,27 +1,28 @@
-"""Ferry lines of the whole world for the other ships in the simulator: ferries.py <out folder>
+"""Ferry lines of Europe for the other ships in the simulator: ferries.py <out folder>
 
 From OpenStreetMap (c) OpenStreetMap contributors, by the Overpass API. Runs on GitHub, see .github/workflows/ferries.yml.
 
 ferries.js: window.FERRIES = { n, source, date, data, names }. data: gzip, base64, numbers of 7 bits in a byte, the 8th bit when more follow. For each line, in the order of its first point:
 1 when it carries cars, else 0; speed in half knots (0 = not known); number of points; then latitude and longitude of each point in 1/10000 degree, as the difference from the point
 before (the first one from the first point of the line before), folded (0, -1, 1, -2 ... become 0, 1, 2, 3 ...). names: gzip, base64, one name in a line of its own."""
-import base64, gzip, json, math, re, sys, time, urllib.parse, urllib.request
+import base64, gzip, json, math, re, socket, sys, time, urllib.parse, urllib.request
 
 OUT = sys.argv[1]; HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
-# the coasts of Norway and Denmark have the most lines, so the world is asked for in parts: south, west, north, east
-PARTS = [(57, -30, 82, 40), (48, -30, 57, 40), (30, -30, 48, 60), (-60, -30, 30, 60), (-60, 60, 80, 120), (-60, 120, 80, 180), (-60, -180, 80, -100), (-60, -100, 80, -30), (57, 40, 82, 60), (48, 40, 57, 60)]
+# asked for in small parts, first the one that the detailed chart lies in. Hardly any ferry sails where the last list has no box
+PARTS = [(59, 4, 61, 7)] + [(a, o, a + 3, o + 6) for a in range(57, 72, 3) for o in range(4 if a < 63 else 10, 32 if a > 66 else 28, 6)] + [(a, o, a + 4, o + 6) for a in range(49, 57, 4) for o in range(-12, 24, 6)] + [(a, o, a + 5, o + 7) for a in range(34, 49, 5) for o in range(-10, 39, 7)] + [(62, -25, 67, -13), (61, -8, 63, -6), (57, -8, 61, 0), (27, -19, 34, -12)]
+old = socket.getaddrinfo; socket.getaddrinfo = lambda h, p, *a, **k: [x for x in old(h, p, *a, **k) if x[0] == socket.AF_INET] or old(h, p, *a, **k)      # the machines at GitHub have no IPv6
 
 
 def ask(box):
-    q = f'[out:json][timeout:300][maxsize:900000000];(way["route"="ferry"]({",".join(map(str, box))});relation["route"="ferry"]({",".join(map(str, box))});way(r)({",".join(map(str, box))}););out tags geom qt;'
-    for k in range(6):
+    q = f'[out:json][timeout:120];way["route"="ferry"]({",".join(map(str, box))});out tags geom qt;'
+    for k in range(5):
         host = HOSTS[k % len(HOSTS)]
         try:
-            with urllib.request.urlopen(urllib.request.Request(host, urllib.parse.urlencode({'data': q}).encode(), {'User-Agent': 'SailRoutePlanner (github.com/Merqoz/Shippathoptimizer)'}), timeout=400) as r: d = json.load(r)
+            with urllib.request.urlopen(urllib.request.Request(host, urllib.parse.urlencode({'data': q}).encode(), {'User-Agent': 'SailRoutePlanner (github.com/Merqoz/Shippathoptimizer)'}), timeout=150) as r: d = json.load(r)
             if d.get('remark'): raise ValueError(d['remark'][:200])
             print(box, len(d['elements']), 'from', host, flush=True); return d['elements']
-        except Exception as e: print('  no answer:', host, repr(e)[:200], flush=True); time.sleep(20 * (k + 1))
-    raise SystemExit(f'no lines for {box}')
+        except Exception as e: print('  no answer:', host, repr(e)[:160], flush=True); time.sleep(6 * (k + 1))
+    print('LEFT OUT', box, flush=True); return None
 
 
 def apart(a, b): p, q = math.sin(math.radians(b[0] - a[0]) / 2), math.sin(math.radians(b[1] - a[1]) / 2); return 12742018 * math.asin(math.sqrt(p * p + math.cos(math.radians(a[0])) * math.cos(math.radians(b[0])) * q * q))
@@ -46,11 +47,17 @@ def hours(s):
 
 
 # one way each. Those of a line in several pieces are put together where they meet end to end, so that a ferry does not turn round in open sea
-ways = {}
+ways = {}; began = time.time(); missing = []
 for box in PARTS:
-    for e in ask(box):
+    got = ask(box) if time.time() - began < 1900 else None
+    if got is None:
+        missing.append(box)
+        if box == PARTS[0]: sys.exit('no lines for the detailed chart')
+        continue
+    for e in got:
         if e['type'] == 'way' and len(e.get('geometry') or []) > 1: ways[e['id']] = e
-    time.sleep(8)
+    time.sleep(2)
+print('parts left out:', missing)
 print(len(ways), 'ways', flush=True); lines = []
 for e in ways.values():
     t = e.get('tags') or {}; p = [(g['lat'], g['lon']) for g in e['geometry'] if g]
@@ -90,7 +97,7 @@ for q, car, v, _, _ in rows:
         x, y = round(x * 1e4), round(y * 1e4); num(fold(x - a)); num(fold(y - c)); a, c = x, y
         if not k: la, lo = x, y
 pack = lambda s: base64.b64encode(gzip.compress(bytes(s), 9, mtime=0)).decode(); data, names = pack(b), pack('\n'.join(r[3] for r in rows).encode())
-with open(OUT + '/ferries.js', 'w') as f: f.write(f'// Ferry lines of the world, (c) OpenStreetMap contributors, openstreetmap.org/copyright. Made by world/ferries.py\nwindow.FERRIES={{n:{len(rows)},source:"(c) OpenStreetMap contributors",date:"{time.strftime("%Y-%m-%d")}",data:"{data}",names:"{names}"}};\n')
+with open(OUT + '/ferries.js', 'w') as f: f.write(f'// Ferry lines of Europe, (c) OpenStreetMap contributors, openstreetmap.org/copyright. Made by world/ferries.py\nwindow.FERRIES={{n:{len(rows)},source:"(c) OpenStreetMap contributors",date:"{time.strftime("%Y-%m-%d")}",data:"{data}",names:"{names}"}};\n')
 print(len(rows), 'lines,', sum(r[1] for r in rows), 'with cars,', sum(1 for r in rows if r[2]), 'with a speed,', sum(len(r[0]) for r in rows), 'points,', len(data) // 1024, 'kB and names', len(names) // 1024, 'kB')
 home = [r for r in rows if any(59.2 < a < 60.7 and 4.6 < c < 6.1 for a, c in r[0])]; print(len(home), 'between Bergen and Haugesund:')
 for q, car, v, n, long in home: print('  ', 'car ' if car else 'foot', f'{long / 1852:5.1f} nm', f'{v / 2:4.1f} kn', n, [round(x, 3) for x in q[0]], [round(x, 3) for x in q[-1]])
