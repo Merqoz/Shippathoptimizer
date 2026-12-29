@@ -1,5 +1,5 @@
 // The simulator without graphics: the waves, the boat and the helmsman against what is known beforehand. node tests/sim3d.js
-const path = require('path'), A = path.join(__dirname, '../app/addons/sim3d/engine/'); for (const f of ['world', 'waves', 'boat', 'helm', 'fleet']) require(A + f + '.js');
+const path = require('path'), A = path.join(__dirname, '../app/addons/sim3d/engine/'); for (const f of ['world', 'waves', 'boat', 'way', 'helm', 'fleet']) require(A + f + '.js');
 const L = require('./setup.js'), { E, polar, chart } = L, SIM = global.SIM; let bad = 0;
 const show = (name, got, lo, hi, unit = '') => { const ok = got >= lo - 1e-9 && got <= hi + 1e-9; if (!ok) bad++; console.log((ok ? 'ok  ' : 'BAD ') + name.padEnd(66), got.toFixed(2), unit, `(${lo.toFixed(2)} to ${hi.toFixed(2)})`); };
 

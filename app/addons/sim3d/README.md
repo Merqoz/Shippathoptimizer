@@ -17,6 +17,7 @@ It is an add-on: the planner loads only `addon.js`, and works just as well witho
 - `waves.js` twenty waves on top of each other. The view draws exactly these, and the boats ride on them.
 - `boat.js` speed from your polar, picking up speed and slowing down, rudder, heel, drift, reefs, running aground.
 - `helm.js` the helmsman: follows a route, steers softly back when he is off, tacks when the wind is ahead, keeps away from shallow water.
+- `way.js` the shortest way by water back to the route, round islands and shallows. The helmsman asks for it when he cannot steer straight back.
 - `fleet.js` all boats and the clock.
 
 ### view/
@@ -48,4 +49,4 @@ Left and right (or A and D) steer. Space tacks. H: helmsman on or off. E: engine
 
 ## Checks
 
-`node tests/sim3d.js` lets six boats sail three trips without graphics: all must arrive, none may run aground, and each must need the time that the planner says, give or take 5 %.
+`node tests/sim3d.js` lets six boats sail three trips without graphics: all must arrive, none may run aground, and each must need the time that the planner says, give or take 5 %. `node tests/open.js` does the same in Edge or Chrome, with the weather of the day.

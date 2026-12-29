@@ -114,7 +114,8 @@ THE SIMULATOR
     Engine, or E            sails down and engine on, or the other way round
     Helmsman, or H          a helmsman steers for you, or gives the wheel back. He follows the route, comes
                             softly back to it when he is off, tacks when the wind is ahead, and keeps away
-                            from shallow water. The five ghosts have the same helmsman.
+                            from shallow water. When an island is in between, he goes round it. The five
+                            ghosts have the same helmsman.
   While you steer yourself, the line above the figures tells what he would do, for example "Steer 8° to
   port", and how far you are from the line.
 
@@ -134,6 +135,8 @@ THE SIMULATOR
     real, but the hills are made up. Bridges, buoys, buildings and other ships are not there yet.
     In a plan with night stops you sail the part that the timeline stands on.
   An older computer or phone may be slow. The picture then gets coarser by itself.
+  If it says that the browser cannot draw 3D pictures: open the settings of the browser, go to System, switch
+  on graphics acceleration, and start the browser again.
 
 
 INSIDE AND OUTSIDE THE DETAILED CHART

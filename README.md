@@ -83,7 +83,7 @@ The heights of the land for the simulator are made in the same way by [heights.y
 | `world` | Makes the map of the world, the list of ports and the heights of the land |
 | `tests` | Checks that run with Node. Nothing to install: `node tests/known.js` |
 
-`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground.
+`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground. `fleets.js` does the same on 270 trips, with winds from every side, and takes a quarter of an hour.
 
 The others need a downloaded forecast in `app/data`. `forecast.js` checks that the app can read it, `compare.js` compares it with MET Norway's simpler forecast, and `open.js` opens the app in Edge or Chrome, presses **Start now**, and lets the six boats of the simulator sail the whole trip. `world.js` sails trips out in the world with the finished page, and checks that they stay off the land. After each change GitHub also runs `Start.bat` on a Windows PC.
 

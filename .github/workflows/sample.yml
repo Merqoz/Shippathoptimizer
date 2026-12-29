@@ -1,4 +1,4 @@
-# One real world forecast, on a branch of its own, "test-wind", for the tests. Runs only by hand or when this file changes.
+# One real world forecast, and the detailed forecast that is on the web page now, on a branch of their own, "test-wind", for the tests. Runs only by hand or when this file changes.
 name: Wind for the tests
 
 on:
@@ -25,5 +25,6 @@ jobs:
           if len(b) < 160: open('coast.bin', 'wb').write(gzip.compress(bytes([170]) * 200))      # no map yet: every piece
           P
           run=$(python3 .github/wind.py find); python3 .github/wind.py cut "$run" out coast.bin
+          curl -fsS --max-time 60 "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/data/live.js" -o out/live.js || rm -f out/live.js
           cd out && git init -q -b test-wind && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Wind for the tests"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" test-wind
