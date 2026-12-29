@@ -1,0 +1,21 @@
+Norway: 23045 {'hib': 2472, 'pole': 3276, 'house': 1774, 'spar': 1671, 'tower': 106, 'barrel': 11, 'pillar': 147, 'cone': 29, 'can': 27, 'perch': 12293, 'cairn': 972, 'beacon': 235, 'ball': 32}
+OpenStreetMap, light_major 4702
+OpenStreetMap, light_minor 25572
+OpenStreetMap, light 258
+OpenStreetMap, light_float 88
+OpenStreetMap, light_vessel 15
+OpenStreetMap, buoy_lateral 64983
+OpenStreetMap, buoy_cardinal 11637
+OpenStreetMap, buoy_isolated_danger 707
+OpenStreetMap, buoy_safe_water 1257
+OpenStreetMap, buoy_special_purpose 17218
+OpenStreetMap, beacon_lateral 32650
+OpenStreetMap, beacon_cardinal 1713
+OpenStreetMap, beacon_isolated_danger 14680
+OpenStreetMap, beacon_safe_water 272
+OpenStreetMap, beacon_special_purpose 17857
+OpenStreetMap, landmark 3373
+OpenStreetMap, pile 1619
+OpenStreetMap, platform 757
+The rest of the world: 172516 {'tower': 5176, 'more': 392, 'pole': 18542, 'house': 3479, 'float': 237, 'pillar': 21939, 'cone': 12125, 'can': 12371, 'spar': 41664, 'ball': 4157, 'barrel': 1489, 'pile': 26415, 'beacon': 2615, 'perch': 19006, 'cairn': 2241, 'platform': 668} left out: {'a light without a rhythm': 1876, 'in the Norwegian list': 23069, 'landmark': 1724, 'twice': 565}
+195561 marks, 76628 with a light, 8832 seen from 10 miles or more; 2332 and 138 squares, 7895 kB; the largest (220, (92, 141)) kB; home.js 338 kB
