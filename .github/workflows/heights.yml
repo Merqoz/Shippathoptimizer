@@ -1,0 +1,34 @@
+# Gets the heights of the land between Bergen and Haugesund for the simulator. Runs only when its program changes, or by hand.
+# The result is put on a branch of its own, "land-heights". From there it was copied to app/addons/sim3d/data/heights.js.
+name: Land heights
+
+on:
+  push:
+    branches: [main, sim3d]
+    paths: ['world/heights.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: land-heights
+
+jobs:
+  build:
+    name: Get the heights
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get them
+        run: |
+          set -o pipefail; mkdir -p out; pip install --quiet numpy rasterio
+          python3 world/heights.py out 2>&1 | tee out/log.txt
+
+      - name: Put them on their own branch
+        if: always()
+        run: |
+          cd out && git init -q -b land-heights && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Land heights"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" land-heights
