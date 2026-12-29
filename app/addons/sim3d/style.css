@@ -7,7 +7,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 :focus-visible { outline: 3px solid var(--tide); outline-offset: 2px; } #scene:focus { outline: none; }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; } #scene.hold { cursor: grabbing; }
 
-#loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff; border: 1px solid var(--ink); padding: 18px 26px; text-align: center; display: grid; gap: 2px; min-width: 240px; z-index: 9; } #loading b { font-size: 20px; } #loading span { color: var(--soft); } #loading small { font-size: 12px; color: var(--soft); max-width: 250px; margin-top: 8px; }
+#loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff; border: 1px solid var(--ink); padding: 18px 26px; text-align: center; display: grid; justify-items: center; gap: 2px; width: max-content; min-width: 240px; max-width: min(430px, calc(100% - 24px)); z-index: 9; } #loading b { font-size: 20px; } #loading span { color: var(--soft); } #loading small { font-size: 12px; color: var(--soft); max-width: 250px; margin-top: 8px; } #loading button { margin-top: 14px; background: #fff; border: 1px solid var(--ink); padding: 8px 16px; font-weight: 650; }
 body.wait > :not(#scene):not(#loading) { visibility: hidden; } body:not(.wait) #loading { display: none; }
 
 .set { display: flex; background: #fff; border: 1px solid var(--ink); }

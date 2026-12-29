@@ -5,19 +5,20 @@
   'use strict';
   const $ = id => document.getElementById(id), { RAD, wrap, clamp } = SIM, E = makeEngine(), PLANE = makePlane(GEO), inside = window.parent !== window, touch = matchMedia('(pointer: coarse)').matches, tell = t => { $('loadingText').textContent = t; }, rest = () => new Promise(r => setTimeout(r, 15));
   const store = { get(k, d) { try { const v = localStorage.getItem('sim3d.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('sim3d.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
-  const stop = text => { $('loading').querySelector('b').textContent = 'The simulator cannot start'; tell(text); if (inside) parent.postMessage({ sim3d: 'failed', text }, '*'); };
-  $('back').hidden = !inside; $('back').onclick = () => parent.postMessage({ sim3d: 'close' }, '*');
+  const stop = (text, head = 'The simulator cannot start') => { document.body.classList.add('wait'); $('loading').querySelector('b').textContent = head; tell(text); $('source').hidden = true; $('leave').hidden = !inside; if (inside) { $('leave').focus(); parent.postMessage({ sim3d: 'failed', text }, '*'); } };
+  $('back').hidden = !inside; $('back').onclick = $('leave').onclick = () => parent.postMessage({ sim3d: 'close' }, '*'); setTimeout(() => { if (document.body.classList.contains('wait')) $('leave').hidden = !inside; }, 6000);      // a way out also when it does not start
 
   try {
     /* ---------- the trip ---------- */
     tell('Waiting for the trip'); let trip;
     if (inside) trip = await new Promise((ok, no) => { addEventListener('message', e => { if (e.source === parent && e.data && e.data.sim3d === 'trip') ok(e.data.trip); }); parent.postMessage({ sim3d: 'ready' }, '*'); setTimeout(() => no(new Error('The planner did not send a trip. Close this and try again.')), 20000); }); else trip = await SIM.sampleTrip(E);
-    const canvas = $('scene'); if (!document.createElement('canvas').getContext('webgl2')) return stop('This browser cannot draw 3D pictures (WebGL 2). Try a newer Chrome, Edge, Firefox or Safari.');
+    const canvas = $('scene'); if (!document.createElement('canvas').getContext('webgl2')) return stop('This browser cannot draw 3D pictures just now. It often helps to switch on graphics acceleration in the settings of the browser, under System, and to start the browser again. Or try another browser.');
     tell('Launching the boats'); await rest(); const fleet = SIM.makeFleet(E, trip), { world, waves, you } = fleet, plane = PLANE.make(trip.plane), [lat, lon] = plane.toLL(you.boat.x, you.boat.y);
     tell('Building the coast'); await rest(); let heights = null; if (trip.plane[0] === 'utm') { try { await SIM.load('data/heights.js'); heights = await SIM.readHeights(window.HEIGHTS); window.HEIGHTS = null; } catch (e) { console.warn(e.message); } }
 
     /* ---------- the picture ---------- */
     const fine = !touch && !/[?&]low\b/.test(location.search), gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); let dots = Math.min(devicePixelRatio || 1, fine ? 1.5 : 1.35); gl.setPixelRatio(dots); gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 0.92; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap;
+    canvas.addEventListener('webglcontextlost', () => stop('The graphics of this computer were restarted. Go back to the map and open the simulator again.', 'The picture stopped'));
     const scene = new THREE.Scene(), air = SIM.makeAir(THREE), sea = SIM.makeSea(THREE, air, waves, fine), ground = SIM.makeGround(world, heights), month = new Date(trip.start + trip.t0 * 36e5).getMonth(), land = SIM.makeLand(THREE, air, ground, world.chart, fine ? 38000 : 22000, month), shore = SIM.makeShore(THREE, world, ground), eye = SIM.makeEye(THREE, canvas, waves), yard = SIM.makeYard(THREE, air);
     sea.uniforms.uShore.value = shore.texture; sea.gusts(world.noise); scene.add(air.dome, sea.mesh, land.root);
     const sun = new THREE.DirectionalLight('#fff', Math.PI), sky = new THREE.HemisphereLight('#fff', '#fff', Math.PI); sun.castShadow = true; sun.shadow.mapSize.set(fine ? 2048 : 1024, fine ? 2048 : 1024); const wide = trip.boat.mast * 0.95; Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: 1, far: 160 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target, sky);
