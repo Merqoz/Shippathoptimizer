@@ -1,10 +1,12 @@
-# Gets the lights, buoys and marks. For now only a first look at the sources. The result is put on a branch of its own, "sea-marks".
+# Gets the lights, buoys, beacons and perches of the whole world: Norway from the Norwegian Coastal Administration, the rest from OpenStreetMap.
+# Runs by hand, or when its program changes on the branch "marks": it asks the servers of OpenStreetMap for a lot, so not more often than needed.
+# The result is put on a branch of its own, "sea-marks". page.yml puts it on the web page. home.js was copied from there to app/data/marks.js.
 name: Sea marks
 
 on:
   push:
     branches: [marks]
-    paths: ['world/marks*.py', '.github/workflows/marks.yml']
+    paths: ['world/marks.py', '.github/workflows/marks.yml']
   workflow_dispatch:
 
 permissions:
@@ -17,17 +19,37 @@ jobs:
   build:
     name: Get the marks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
 
+      # the answers of the servers are kept for the rest of the week, so that a change in the program does not ask for them again
+      - id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with:
+          path: keep
+          key: marks-${{ steps.week.outputs.week }}-${{ github.run_id }}
+          restore-keys: marks-${{ steps.week.outputs.week }}-
+
       - name: Get them
         run: |
-          set -o pipefail; mkdir -p out
-          python3 world/marks_probe.py out 2>&1 | tee out/log.txt
+          set -o pipefail; mkdir -p out keep
+          python3 world/marks.py out keep 2>&1 | tee out/log.txt
+
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: keep
+          key: marks-${{ steps.week.outputs.week }}-${{ github.run_id }}
 
       - name: Put them on their own branch
-        if: always()
         run: |
-          cd out && git init -q -b sea-marks && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Sea marks"
+          cd out && date -u +'Built %Y-%m-%d. Norway: © Kystverket (the Norwegian Coastal Administration), NLOD 2.0. The rest of the world: © OpenStreetMap contributors, ODbL.' > README.md
+          git init -q -b sea-marks && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Sea marks"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" sea-marks
+          echo "::notice title=Sea marks::$(tail -n 1 log.txt)"
+
+      - name: What was said
+        if: failure()
+        run: echo "::error title=Sea marks::$(tail -c 1500 out/log.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
