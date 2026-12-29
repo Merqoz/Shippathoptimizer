@@ -100,8 +100,8 @@
   }
 
   /* ---------- clock and words ---------- */
-  // the clock of the place where the trip starts
-  const words = zone => { const fmt = o => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: zone || undefined, hourCycle: 'h23', ...o }); } catch { return new Intl.DateTimeFormat('en-GB', { hourCycle: 'h23', ...o }); } }; return { t: fmt({ hour: '2-digit', minute: '2-digit' }), d: fmt({ weekday: 'short', day: 'numeric' }), w: fmt({ weekday: 'short' }), full: fmt({ weekday: 'short', day: 'numeric', month: 'short' }), year: fmt({ day: 'numeric', month: 'long', year: 'numeric' }) }; };
+  // the clock of the place where the trip starts. Some browsers write a comma after the day of the week: that goes
+  const plain = f => ({ format: d => f.format(d).replace(/,/g, '') }), words = zone => { const fmt = o => { try { return plain(new Intl.DateTimeFormat('en-GB', { timeZone: zone || undefined, hourCycle: 'h23', ...o })); } catch { return plain(new Intl.DateTimeFormat('en-GB', { hourCycle: 'h23', ...o })); } }; return { t: fmt({ hour: '2-digit', minute: '2-digit' }), d: fmt({ weekday: 'short', day: 'numeric' }), w: fmt({ weekday: 'short' }), full: fmt({ weekday: 'short', day: 'numeric', month: 'short' }), year: fmt({ day: 'numeric', month: 'long', year: 'numeric' }) }; };
   let F = words(HOME.zone);
   const at = t => new Date(Math.round((src.start + t * 36e5) / 6e4) * 6e4), hhmm = t => F.t.format(at(t)), day = t => F.d.format(at(t)), when = t => hhmm(t) + ' ' + F.w.format(at(t));
   const dur = h => { const m = Math.round(h * 60); return h >= 71.5 ? `${Math.floor((h + 0.5) / 24)} days ${Math.floor((h + 0.5) % 24)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m + ' min'; };
@@ -577,7 +577,7 @@
     const W = world.wind, ms = src.start + t * 36e5, v = W && W.wind(e.lat, e.lon, ms), c = v && W.current(e.lat, e.lon, ms); return v ? { wind: Math.hypot(...v), from: (Math.atan2(-v[0], -v[1]) * 180 / Math.PI + 360) % 360, gust: W.gust(e.lat, e.lon, ms), wave: null, current: c && Math.hypot(...c), push: null } : null;
   }
   function skyAt([x, y], t) { const [u, v] = E.read(src.wx.wind, x, y, t), [a, b] = E.read(src.wx.current, x, y, t); return { wind: Math.hypot(u, v), from: trueDir(x, y, Math.atan2(-u, -v) * 180 / Math.PI), gust: E.scalar(src.wx.gust, x, y, t), wave: E.scalar(src.wx.wave, x, y, t), current: Math.hypot(a, b), push: null }; }
-  const LONG = z => ({ wide: new Intl.DateTimeFormat('en-GB', { timeZone: z || undefined, weekday: 'long', day: 'numeric', month: 'long' }), mid: new Intl.DateTimeFormat('en-GB', { timeZone: z || undefined, weekday: 'long', day: 'numeric' }) }); let named = {}; const dates = () => { const z = R.zone || ''; if (named.z !== z) { try { named = { z, ...LONG(z) }; } catch { named = { z, ...LONG('') }; } } return named; };
+  const LONG = z => ({ wide: plain(new Intl.DateTimeFormat('en-GB', { timeZone: z || undefined, weekday: 'long', day: 'numeric', month: 'long' })), mid: plain(new Intl.DateTimeFormat('en-GB', { timeZone: z || undefined, weekday: 'long', day: 'numeric' })) }); let named = {}; const dates = () => { const z = R.zone || ''; if (named.z !== z) { try { named = { z, ...LONG(z) }; } catch { named = { z, ...LONG('') }; } } return named; };
   function strip() {
     const r = shown(), all = !r || S.span === 'all', now = src.kind === 'world' || src.kind === 'live' ? nowH() : null, t0 = nowH(), a = all ? Math.min(t0, r ? S.t0 : t0) : S.t0, b = all ? Math.max(src.hours - 1, r ? S.t1 : 0) : S.t1, slim = document.body.classList.contains('wide'), e = S.ends[0], blind = !r && !(e && within(e)), blank = !!e && blind && src.kind === 'archive', note = r ? '' : !e ? 'Choose where to start, and see the weather there hour by hour.' : blank ? `The weather in ${endName(0)} comes with the trip.` : blind && !world.wind ? 'Getting the wind for the whole world.' : '';
     if (blind && e && !blank) world.closer(e.lat, e.lon, e.lat, e.lon, true);
@@ -695,12 +695,12 @@
   window.PLANNER = {
     onRoutes(f) { addons.push(f); f(S.routes.length > 0); },
     trip() {
-      const r = S.routes[S.sel]; if (!r) return null; const b = boat.params(), c = R.chart, wx = src.wx, one = q => ({ title: q.name || (q.via || []).slice(0, 3).join(', ') || 'The planned route', points: q.points, modes: q.modes, hours: q.hours, nm: q.nm, tacks: q.tacks, gybes: q.gybes, color: q.color, own: !!q.own }), names = S.names.map((n, i) => n === MINE ? i ? 'the finish' : 'the start' : n);
+      const r = S.routes[S.sel]; if (!r) return null; const b = boat.params(), c = R.chart, wx = src.wx, one = q => ({ title: q.name || (q.via || []).slice(0, 3).join(', ') || 'The planned route', points: q.points, modes: q.modes, hours: q.hours, nm: q.nm, tacks: q.tacks, gybes: q.gybes, color: q.color, own: !!q.own, sailOnly: !!q.own && S.mine.rules.includes('sail') }), names = S.names.map((n, i) => n === MINE ? i ? 'the finish' : 'the start' : n);
       // a plan with nights in harbour: only the leg that the time on the timeline lies in
       let k = -1; if (r.legs) { k = r.legs.findIndex(q => S.time <= q.arrive); if (k < 0) k = r.legs.length - 1; } const leg = k < 0 ? null : r.legs[k];
       return { from: leg && k ? r.stays[k - 1].name : names[0], to: leg && k < r.stays.length ? r.stays[k].name : names[1], start: src.start, t0: leg ? leg.arrive - leg.hours : r.log[0][0], zone: R.zone, plane: R.plane.spec, world: !R.home, sample: src.kind === 'archive',
         chart: { w: c.w, h: c.h, cell: c.cell, depth: R.depth, world: !!c.world }, weather: { wind: wx.wind, current: $('tide').checked ? wx.current : wx.still, gust: wx.gust, wave: wx.wave },
-        boat: { name: boat.name(), length: +$('length').value, mast: b.mast, draft: b.draft, engine: b.engine, tack: b.tack, reef1: b.reef1, reef2: b.reef2, percent: b.percent, polar: b.polar }, routes: leg ? [{ ...one(leg), color: r.color }] : S.routes.map(one), selected: leg ? 0 : S.sel };
+        boat: { name: boat.name(), length: +$('length').value, mast: b.mast, draft: b.draft, engine: b.engine, least: b.least, tack: b.tack, reef1: b.reef1, reef2: b.reef2, percent: b.percent, polar: b.polar }, routes: leg ? [{ ...one(leg), color: r.color }] : S.routes.map(one), selected: leg ? 0 : S.sel, quiet: circles().filter(z => z.kind === 'engine').map(z => ({ x: z.x, y: z.y, r: z.r })) };
     }
   };
 

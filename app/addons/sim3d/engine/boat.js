@@ -16,7 +16,7 @@
 
   /* spec: { length, mast, draft, engine (kn), pol: polar made by the planner's engine, reef1, reef2 (kn of wind felt on board) } */
   SIM.makeBoat = function (E, world, waves, spec) {
-    const L = spec.length, big = Math.pow(L / 10.7, 0.5), out = [0, 0, 0], b = {
+    const L = spec.length, big = Math.pow(L / 10.7, 0.5), out = [0, 0, 0], clear = Math.max(45, world.chart.cell * 1.5), b = {
       spec, x: 0, y: 0, head: 0, u: 0, turn: 0, rudder: 0, blade: 0, engine: false, reef: 0, half: false, auto: true,
       heel: 0, roll: 0, pitch: 0, nod: 0, rise: 0, lift: 0, sheet: 20, side: 1, luff: 0,
       sog: 0, cog: 0, stw: 0, tws: 0, twd: 0, twa: 0, aws: 0, awa: 0, slide: 0, current: [0, 0], aground: 0, calls: 0, sailed: 0, changed: -99, events: []
@@ -44,10 +44,10 @@
       // ---- where she goes
       const lee = b.engine ? 0 : leeway(angle) * (side ? -1 : 1) * Math.min(1, b.u / 0.8), a = (b.head + lee) * RAD; let gu = b.u * Math.sin(a) + cu * MS, gv = b.u * Math.cos(a) + cv * MS; if (b.aground || b.moored) gu = gv = 0;
       b.slide = lee; const nx = b.x + gu * dt, ny = b.y - gv * dt;
-      if (b.aground) {                                                       // three seconds on the ground, then she is pulled back to where the water was deep enough
-        b.u = 0; b.wait += dt; const [px, py] = b.back, d = Math.hypot(px - b.x, py - b.y); if (b.wait > 3) { const m = Math.min(1, 2.5 * dt / Math.max(0.1, d)); b.x += (px - b.x) * m; b.y += (py - b.y) * m; if (d < 4) b.aground = 0; }
-      } else if (world.depth(nx, ny) < 1) { b.aground = 1; b.wait = 0; b.events.push('aground'); }
-      else { b.x = nx; b.y = ny; b.sailed += Math.hypot(gu, gv) * dt; if (world.toShoal(nx, ny) > 45) b.back = [nx, ny]; }
+      if (b.aground) {                                                       // three seconds on the ground, then she is pulled back to where the water was deep enough, with the bow to open water
+        b.u = 0; b.turn = 0; b.wait += dt; const [px, py] = b.back, d = Math.hypot(px - b.x, py - b.y); if (b.wait > 3) { b.head = (b.head + clamp(wrap(b.free - b.head), -40 * dt, 40 * dt) + 360) % 360; const m = Math.min(1, 2.5 * dt / Math.max(0.1, d)); b.x += (px - b.x) * m; b.y += (py - b.y) * m; if (d < 4 && (Math.abs(wrap(b.free - b.head)) < 5 || b.wait > 60)) b.aground = 0; }
+      } else if (world.depth(nx, ny) < 1) { b.aground = 1; b.wait = 0; b.events.push('aground'); let most = -1; const [px, py] = b.back; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; let room = 0; for (let m = 1; m <= 5; m++) { const w = world.toShoal(px + Math.sin(a) * m * clear, py - Math.cos(a) * m * clear); if (w <= 0) break; room += Math.min(w, 4 * clear); } if (room > most) { most = room; b.free = k * 22.5; } } }
+      else { b.x = nx; b.y = ny; b.sailed += Math.hypot(gu, gv) * dt; if (world.toShoal(nx, ny) > clear) b.back = [nx, ny]; }
       b.sog = Math.hypot(gu, gv) / MS; if (b.sog > 0.2) b.cog = (Math.atan2(gu, gv) * DEG + 360) % 360; b.stw = b.u / MS;
       const au = wu - gu / MS, av = wv - gv / MS; b.aws = Math.hypot(au, av); b.awa = wrap(Math.atan2(-au, -av) * DEG - b.head);
 

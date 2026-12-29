@@ -114,8 +114,9 @@ THE SIMULATOR
     Engine, or E            sails down and engine on, or the other way round
     Helmsman, or H          a helmsman steers for you, or gives the wheel back. He follows the route, comes
                             softly back to it when he is off, tacks when the wind is ahead, and keeps away
-                            from shallow water. When an island is in between, he goes round it. The five
-                            ghosts have the same helmsman.
+                            from shallow water. When an island is in between, he goes round it. When there
+                            is too little wind to sail, he starts the engine. The five ghosts have the
+                            same helmsman.
   While you steer yourself, the line above the figures tells what he would do, for example "Steer 8° to
   port", and how far you are from the line.
 

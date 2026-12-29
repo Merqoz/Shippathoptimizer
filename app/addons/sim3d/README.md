@@ -16,7 +16,7 @@ It is an add-on: the planner loads only `addon.js`, and works just as well witho
 - `world.js` reads wind, gusts, current and waves from the forecast at any place and time, lets gusts travel over the water, and knows how far it is to land and shallows.
 - `waves.js` twenty waves on top of each other. The view draws exactly these, and the boats ride on them.
 - `boat.js` speed from your polar, picking up speed and slowing down, rudder, heel, drift, reefs, running aground.
-- `helm.js` the helmsman: follows a route, steers softly back when he is off, tacks when the wind is ahead, keeps away from shallow water.
+- `helm.js` the helmsman: follows a route, steers softly back when he is off, tacks when the wind is ahead, keeps away from shallow water, and starts the engine when there is hardly any wind.
 - `way.js` the shortest way by water back to the route, round islands and shallows. The helmsman asks for it when he cannot steer straight back.
 - `fleet.js` all boats and the clock.
 
@@ -40,8 +40,9 @@ The planner answers `PLANNER.trip()` with one object, and `addon.js` sends it to
 | `plane` | the flat map: `['utm', west, north]` for the detailed chart, or `['around', lat, lon, width, height]` (see `js/plane.js`) |
 | `chart` | `{ w, h, cell, depth, world }`: squares of `cell` metres with a depth class. 0 is land, 1 is less than 5 m |
 | `weather` | `{ wind, current, gust, wave }`: fields as in `js/engine.js` |
-| `boat` | name, length, mast, draft, engine speed, reefs, polar and how much of it she reaches |
-| `routes`, `selected` | each route: `points` (metres), `modes` (0 and 1: wind from port and starboard, 2: engine), `hours`, `nm`, `title`, `color`, `own` |
+| `boat` | name, length, mast, draft, engine speed, `least` (the engine starts when the sails give less, in knots), reefs, polar and how much of it she reaches |
+| `routes`, `selected` | each route: `points` (metres), `modes` (0 and 1: wind from port and starboard, 2: engine), `hours`, `nm`, `title`, `color`, `own`, `sailOnly` (never the engine because of weak wind) |
+| `quiet` | circles `{ x, y, r }` where the helmsman may not start the engine |
 
 ## Keys
 
@@ -49,4 +50,4 @@ Left and right (or A and D) steer. Space tacks. H: helmsman on or off. E: engine
 
 ## Checks
 
-`node tests/sim3d.js` lets six boats sail three trips without graphics: all must arrive, none may run aground, and each must need the time that the planner says, give or take 5 %. `node tests/open.js` does the same in Edge or Chrome, with the weather of the day.
+`node tests/sim3d.js` lets six boats sail three trips without graphics: all must arrive, none may run aground, and each must need the time that the planner says, give or take 5 %. `node tests/fleets.js` does the same on 270 trips with winds from every side, `node tests/world.js` out in the world, and `node tests/open.js` in Edge or Chrome with the weather of the day.

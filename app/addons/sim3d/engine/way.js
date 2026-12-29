@@ -2,7 +2,7 @@
  *
  *   SIM.wayBack(world, x, y, points, first) gives { points: [[x, y], ...], leg }: the corners of the way, the last one lies on that leg of the route. null: there is no way
  *
- * It spreads out over a net of squares around the boat, and joins the route where the whole trip gets shortest. The wind is not looked at. */
+ * It spreads out over a net of squares around the boat, and joins the route at a slant: near by, but rather ahead than behind. The wind is not looked at. */
 (function (SIM) {
   'use strict';
   const REACH = 120;                                                                             // squares to each side
@@ -17,7 +17,7 @@
 
     // where to join
     const sum = [0]; for (let k = 1; k < P.length; k++) sum.push(sum[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); const all = sum[sum.length - 1]; let best = Infinity, leg = 0, to = null, at = -1;
-    for (let k = first; k + 1 < P.length; k++) { const [ax, ay] = P[k], [bx, by] = P[k + 1], L = sum[k + 1] - sum[k], m = Math.max(1, Math.ceil(L / (step * 0.7))); for (let q = 0; q <= m; q++) { const f = q / m, px = ax + (bx - ax) * f, py = ay + (by - ay) * f, a = Math.round((px - x0) / step), b = Math.round((py - y0) / step); if (a < 0 || b < 0 || a >= n || b >= n) continue; const d = far[b * n + a] + (all - sum[k] - L * f); if (d < best) { best = d; leg = k; to = [px, py]; at = b * n + a; } } }
+    for (let k = first; k + 1 < P.length; k++) { const [ax, ay] = P[k], [bx, by] = P[k + 1], L = sum[k + 1] - sum[k], m = Math.max(1, Math.ceil(L / (step * 0.7))); for (let q = 0; q <= m; q++) { const f = q / m, px = ax + (bx - ax) * f, py = ay + (by - ay) * f, a = Math.round((px - x0) / step), b = Math.round((py - y0) / step); if (a < 0 || b < 0 || a >= n || b >= n) continue; const d = far[b * n + a] + 0.5 * (all - sum[k] - L * f); if (d < best) { best = d; leg = k; to = [px, py]; at = b * n + a; } } }
     if (!to) return null;
 
     // the way as squares, and then only its corners: as far as one can see over deep water

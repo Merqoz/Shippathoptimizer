@@ -9,7 +9,7 @@
     const world = SIM.makeWorld(E, trip, o.seed || 1), waves = SIM.makeWaves(3), pol = E.makePolar(trip.boat.polar, trip.boat.percent, (trip.boat.tack || 60) / 3600), sel = trip.selected || 0; waves.x = waves.y = 0;
     const fleet = { world, waves, trip, t0: trip.t0, t: trip.t0, s: 0, crew: [], pace: 1, news: [] };
     const join = (name, route, extra) => {
-      const boat = SIM.makeBoat(E, world, waves, { length: trip.boat.length, mast: trip.boat.mast, draft: trip.boat.draft, engine: trip.boat.engine || 5.5, reef1: trip.boat.reef1, reef2: trip.boat.reef2, pol }), helm = SIM.makeHelm(world, boat, extra), [[x, y], [u, v]] = route.points, d = Math.hypot(u - x, v - y) || 1, a = Math.atan2(u - x, -(v - y));
+      const boat = SIM.makeBoat(E, world, waves, { length: trip.boat.length, mast: trip.boat.mast, draft: trip.boat.draft, engine: trip.boat.engine || 5.5, least: trip.boat.engine === 0 ? 0 : trip.boat.least === undefined ? 3 : trip.boat.least, reef1: trip.boat.reef1, reef2: trip.boat.reef2, pol }), helm = SIM.makeHelm(world, boat, { ...extra, motor: trip.boat.engine !== 0, quiet: trip.quiet || [] }), [[x, y], [u, v]] = route.points, d = Math.hypot(u - x, v - y) || 1, a = Math.atan2(u - x, -(v - y));
       const c = { name, boat, helm, route, track: [], done: null, ...extra }; boat.place(x + Math.cos(a) * helm.lane * 0.5, y + Math.sin(a) * helm.lane * 0.5, a * SIM.DEG, 0); helm.take(route); boat.engine = route.modes[0] === 2; boat.side = route.modes[0] === 1 ? 1 : 0; fleet.crew.push(c); return c;
     };
     fleet.you = join(trip.boat.name || 'You', trip.routes[sel], { lane: 0, color: '#C2007B' });
