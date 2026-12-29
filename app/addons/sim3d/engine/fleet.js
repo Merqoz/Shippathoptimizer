@@ -1,0 +1,36 @@
+/* All boats of a trip and the clock: your boat and five ghosts. Each ghost sails one of the planner's routes.
+ *
+ *   const fleet = SIM.makeFleet(E, trip);    fleet.advance(seconds);    fleet.you.boat, fleet.crew[1].boat ... */
+(function (SIM) {
+  'use strict';
+  const GHOSTS = 5, LANES = [-13, 13, -26, 26, -39], MORE = ['#C2007B', '#3E7FE0', '#0F7A3E', '#D07A00', '#5B3FA8'];
+
+  SIM.makeFleet = function (E, trip, o = {}) {
+    const world = SIM.makeWorld(E, trip, o.seed || 1), waves = SIM.makeWaves(3), pol = E.makePolar(trip.boat.polar, trip.boat.percent, (trip.boat.tack || 60) / 3600), sel = trip.selected || 0; waves.x = waves.y = 0;
+    const fleet = { world, waves, trip, t0: trip.t0, t: trip.t0, s: 0, crew: [], pace: 1, news: [] };
+    const join = (name, route, extra) => {
+      const boat = SIM.makeBoat(E, world, waves, { length: trip.boat.length, mast: trip.boat.mast, draft: trip.boat.draft, engine: trip.boat.engine || 5.5, reef1: trip.boat.reef1, reef2: trip.boat.reef2, pol }), helm = SIM.makeHelm(world, boat, extra), [[x, y], [u, v]] = route.points, d = Math.hypot(u - x, v - y) || 1, a = Math.atan2(u - x, -(v - y));
+      const c = { name, boat, helm, route, track: [], done: null, ...extra }; boat.place(x + Math.cos(a) * helm.lane * 0.5, y + Math.sin(a) * helm.lane * 0.5, a * SIM.DEG, 0); helm.take(route); boat.engine = route.modes[0] === 2; boat.side = route.modes[0] === 1 ? 1 : 0; fleet.crew.push(c); return c;
+    };
+    fleet.you = join(trip.boat.name || 'You', trip.routes[sel], { lane: 0, color: '#C2007B' });
+    // The ghosts take the routes that the planner found, not one that you drew. When there are fewer than five, the rest sail the same ones again: more strictly along the line, or with more room beside it
+    const found = trip.routes.filter(r => !r.own), routes = found.length ? found : trip.routes; for (let i = 0; i < GHOSTS; i++) { const n = routes.length, r = routes[i % n], again = Math.floor(i / n); join(again ? `${r.title} (${again + 1})` : r.title, r, { lane: LANES[i], room: [300, 150, 600, 100, 450][again], color: again ? MORE[i] : r.color, ghost: true, number: i + 1 }); }
+
+    fleet.sea = c => world.sea(c.boat.x, c.boat.y, fleet.t);
+    /* near: a function that says which boats are in view and need their quick motions. The clock may run fast: then the steps are longer. */
+    fleet.advance = (seconds, pace = 1, near = () => false) => {
+      const most = pace <= 2 ? 1 / 20 : pace <= 12 ? 1 / 10 : pace <= 40 ? 0.15 : pace <= 120 ? 0.25 : 0.5, n = Math.max(1, Math.ceil(seconds / most - 1e-9)), dt = seconds / n;
+      for (let k = 0; k < n; k++) {
+        fleet.s += dt; fleet.t = fleet.t0 + fleet.s / 3600; const lead = fleet.you.boat; world.tick(dt, lead.x, lead.y, fleet.t);
+        for (const c of fleet.crew) {
+          if (c.done !== null && c.ghost) continue; c.helm.think(dt, fleet.t); c.helm.act(dt); c.boat.step(dt, fleet.t, dt <= 0.2 && near(c));
+          if (c.helm.done && c.done === null) { c.done = fleet.s; Object.assign(c.boat, { moored: true, engine: false, u: 0, sog: 0, stw: 0, heel: 0, roll: 0, luff: 0 }); fleet.news.push([c, 'arrived']); } while (c.boat.events.length) fleet.news.push([c, c.boat.events.shift()]);
+          const z = c.track[c.track.length - 1]; if (!z || Math.hypot(c.boat.x - z[0], c.boat.y - z[1]) > 25) c.track.push([c.boat.x, c.boat.y, fleet.s]);
+        }
+      }
+    };
+    // who is where: the boat with the shortest way left comes first, those in harbour by their time
+    fleet.order = () => fleet.crew.slice().sort((a, b) => (a.done === null) - (b.done === null) || (a.done !== null ? a.done - b.done : a.helm.toGo / a.helm.total - b.helm.toGo / b.helm.total));
+    return fleet;
+  };
+})(typeof window === 'undefined' ? (global.SIM = global.SIM || {}) : (window.SIM = window.SIM || {}));

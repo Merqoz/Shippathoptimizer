@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Sail simulator</title>
+<meta name="description" content="Sails the routes of the Sail Route Planner in real time, with five ghost boats. For practice and fun, not for navigation.">
+<link rel="icon" href="../../icon.svg">
+<link rel="stylesheet" href="../../fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="wait">
+<canvas id="scene" tabindex="0" aria-label="The sea with your boat. Drag to look around, scroll to come closer. Steer with the left and right arrow keys."></canvas>
+<div id="signs" aria-hidden="true"></div>
+
+<div id="loading" role="status"><b>Sail simulator</b><span id="loadingText">Getting ready</span></div>
+
+<header id="top">
+  <button type="button" id="back" aria-label="Back to the map" hidden>Back to the map</button>
+  <div id="trip"><b id="tripName"></b><span id="when"></span></div>
+</header>
+
+<div id="right">
+<div id="views">
+  <div class="set" role="group" aria-label="Look from"><button type="button" data-eye="behind" aria-pressed="true">Behind</button><button type="button" data-eye="deck" aria-pressed="false">On deck</button><button type="button" data-eye="above" aria-pressed="false">From above</button></div>
+  <div class="set" role="group" aria-label="Show"><button type="button" id="day" aria-pressed="true" title="Daylight all the time. Off: light and dark by the clock of the trip">Daylight</button><button type="button" id="guide" aria-pressed="true" title="Routes on the water, buoys and signs">Guides</button><button type="button" id="full" title="Use the whole screen">Full screen</button></div>
+</div>
+
+<aside id="fleet" aria-label="The boats"><table><colgroup><col style="width:40px"><col><col style="width:62px"><col style="width:62px"></colgroup><thead><tr><th scope="col" colspan="2">Boat</th><th scope="col">To go</th><th scope="col" title="How far the boat is ahead of you or behind you, in time">Time</th></tr></thead><tbody id="order"></tbody></table></aside>
+</div>
+
+<figure id="mapBox"><canvas id="map"></canvas><button type="button" id="mapFlip">Whole trip</button></figure>
+
+<section id="helm" aria-label="Steering">
+  <p id="say" role="status"></p>
+  <div id="dash">
+    <dl><dt>Speed</dt><dd id="dSpeed"></dd></dl>
+    <dl><dt>Course</dt><dd id="dCourse"></dd></dl>
+    <canvas id="dial" role="img" aria-label="Wind angle"></canvas>
+    <dl><dt>Wind</dt><dd id="dWind"></dd></dl>
+    <dl><dt>Heel</dt><dd id="dHeel"></dd></dl>
+  </div>
+  <div id="hands">
+    <button type="button" id="port" class="steer" aria-label="Steer to port"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4L7 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
+    <button type="button" id="auto" aria-pressed="true"><b>Helmsman steers</b><span>Tap to steer yourself</span></button>
+    <button type="button" id="tack" title="Space">Tack</button>
+    <button type="button" id="engine" aria-pressed="false" title="E">Engine</button>
+    <button type="button" id="starboard" class="steer" aria-label="Steer to starboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
+  </div>
+</section>
+
+<div id="pace" class="set" role="group" aria-label="How fast the time runs"><button type="button" id="pause" aria-pressed="false" aria-label="Pause"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11M12 2.5v11" stroke="currentColor" stroke-width="3.2"/></svg></button><button type="button" data-pace="1" aria-pressed="true">1×</button><button type="button" data-pace="5" aria-pressed="false">5×</button><button type="button" data-pace="20" aria-pressed="false">20×</button><button type="button" data-pace="60" aria-pressed="false">60×</button><button type="button" data-pace="300" aria-pressed="false">300×</button></div>
+<p id="credit"></p>
+
+<!-- shared with the planner -->
+<script src="../../js/geo.js"></script>
+<script src="../../js/plane.js"></script>
+<script src="../../js/engine.js"></script>
+<!-- the engine: no graphics -->
+<script src="engine/world.js"></script>
+<script src="engine/waves.js"></script>
+<script src="engine/boat.js"></script>
+<script src="engine/helm.js"></script>
+<script src="engine/fleet.js"></script>
+<!-- the 3D view -->
+<script src="lib/three.js"></script>
+<script src="view/air.js"></script>
+<script src="view/sea.js"></script>
+<script src="view/land.js"></script>
+<script src="view/yacht.js"></script>
+<script src="view/marks.js"></script>
+<script src="view/camera.js"></script>
+<script src="view/chart.js"></script>
+<script src="sample.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

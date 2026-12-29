@@ -230,7 +230,7 @@
     r.next = [...r.turns, ...r.power.flatMap(q => [[q.on, 'engine on'], [q.off, 'engine off']]), ...r.trims.map(z => [z.t, z.next]), ...(r.stays || []).map(z => [z.from, 'harbour'])].sort((a, b) => a[0] - b[0]);
   }
   const amount = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, count = r => [r.tacks ? amount(r.tacks, 'tack') : '', r.gybes ? amount(r.gybes, 'gybe') : ''].filter(Boolean).join(' and ');
-  function empty(ends) { S.routes = []; S.first = null; map.setRoutes([], ends); for (const b of [...$('list').tBodies]) b.remove(); $('detail').innerHTML = ''; boat.live(null); $('few').hidden = true; strip(); setTime(S.time); }
+  function empty(ends) { S.routes = []; S.first = null; map.setRoutes([], ends); for (const b of [...$('list').tBodies]) b.remove(); $('detail').innerHTML = ''; tellAddons(); boat.live(null); $('few').hidden = true; strip(); setTime(S.time); }
   // the route that the timeline and the boat belong to. S.first: the best one, while the others are still being worked out
   const shown = () => S.routes[S.sel] || S.first;
   // the hour that is shown first: almost half way, and on a trip into the wind the boat while it tacks
@@ -275,6 +275,7 @@
   const STAR = '<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.8.7-4.3 4 1.1 5.7-5.1-2.8-5.1 2.8L6 11.8l-4.3-4 5.8-.7z" fill="#fff"/></svg>';
   // " by Mosterhamn (2 h) and Point 2"
   const byWay = () => { const l = S.mine.stops.map(z => z.name + (z.stay ? ` (stay ${dur(z.stay).replace(/ 0 min$/, '')})` : '')); return l.length ? ' by ' + l.join(', ').replace(/, ([^,]*)$/, ' and $1') : ''; };
+  const addons = [], tellAddons = () => { for (const f of addons) try { f(S.routes.length > 0); } catch (e) { console.error(e); } };
   function listRoutes() {
     const nightly = !!S.routes[0].legs, apps = S.routes.filter(r => !r.own).length; $('colTime').textContent = nightly ? 'Under way' : 'Time'; $('colLast').textContent = nightly ? 'In the dark' : R.home ? 'Tide' : 'Current';
     for (const b of [...$('list').tBodies]) b.remove(); $('list').insertAdjacentHTML('beforeend', S.routes.map((r, i) => [r, i]).sort((a, b) => !!b[0].own - !!a[0].own || a[1] - b[1]).map(([r, i]) => {      // the person's own route on top
@@ -327,7 +328,7 @@
     if (r.arrive > src.hours - 1) out.push(`<span class="note">The forecast ends at ${when(src.hours - 1)}${r.arrive - src.hours > 24 ? `, ${F.full.format(at(src.hours - 1))}. The rest of the trip, ${dur(r.arrive - src.hours + 1)}, uses the wind of that last hour, so it is only a rough guess` : ". After that the last hour's wind and current are used"}.</span>`);
     for (const n of P.notices) if (r.via.includes(n.passage)) out.push(`<span class="note" style="display:block">${html(n.text)} <a href="${html(n.link)}" target="_blank" rel="noopener">${html(n.link.replace(/^https:\/\/|\/$/g, ''))}</a></span>`);
     $('detail').innerHTML = out.map(t => `<p>${t}</p>`).join('') + '<button type="button" id="gpx">Save route as GPX</button>';
-    $('gpx').onclick = () => saveGpx(r); strip(); setTime(S.time); sureText();
+    $('gpx').onclick = () => saveGpx(r); strip(); setTime(S.time); sureText(); tellAddons();
   }
   // when the route goes through a narrow sound, what the stream does there, and when it turns: [hour, text]
   function sound(r, z) {
@@ -687,6 +688,21 @@
   document.body.classList.toggle('noboat', store.get('noboat', innerWidth < 1400)); panels(); addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (map.armed) noAim(); else if (!$('menu').hidden) shut(); else if (document.body.classList.contains('wide')) $('wide').click(); });
   const row = e => e.target.closest('tbody[data-i]');
   $('list').addEventListener('click', e => { const r = row(e); if (r) pick(+r.dataset.i); }); $('list').addEventListener('keydown', e => { const r = row(e); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(+r.dataset.i); } }); $('list').addEventListener('pointerover', e => { const r = row(e); map.hover(r ? +r.dataset.i : -1); }); $('list').addEventListener('pointerleave', () => map.hover(-1));
+
+  /* ---------- add-ons ----------
+   * Programs in the folder "addons" may read the trip that is on the screen: PLANNER.trip(). They are told when the routes change: PLANNER.onRoutes(there => ...).
+   * They change nothing in here, and the planner works just as well without them. addons/sim3d/README.md says what a trip holds. */
+  window.PLANNER = {
+    onRoutes(f) { addons.push(f); f(S.routes.length > 0); },
+    trip() {
+      const r = S.routes[S.sel]; if (!r) return null; const b = boat.params(), c = R.chart, wx = src.wx, one = q => ({ title: q.name || '', points: q.points, modes: q.modes, hours: q.hours, nm: q.nm, tacks: q.tacks, gybes: q.gybes, color: q.color, own: !!q.own }), names = S.names.map((n, i) => n === MINE ? i ? 'the finish' : 'the start' : n);
+      // a plan with nights in harbour: only the leg that the time on the timeline lies in
+      let k = -1; if (r.legs) { k = r.legs.findIndex(q => S.time <= q.arrive); if (k < 0) k = r.legs.length - 1; } const leg = k < 0 ? null : r.legs[k];
+      return { from: leg && k ? r.stays[k - 1].name : names[0], to: leg && k < r.stays.length ? r.stays[k].name : names[1], start: src.start, t0: leg ? leg.arrive - leg.hours : r.log[0][0], zone: R.zone, plane: R.plane.spec, world: !R.home, sample: src.kind === 'archive',
+        chart: { w: c.w, h: c.h, cell: c.cell, depth: R.depth, world: !!c.world }, weather: { wind: wx.wind, current: $('tide').checked ? wx.current : wx.still, gust: wx.gust, wave: wx.wave },
+        boat: { name: boat.name(), length: +$('length').value, mast: b.mast, draft: b.draft, engine: b.engine, tack: b.tack, reef1: b.reef1, reef2: b.reef2, percent: b.percent, polar: b.polar }, routes: leg ? [{ ...one(leg), color: r.color }] : S.routes.map(one), selected: leg ? 0 : S.sel };
+    }
+  };
 
   /* ---------- controls ---------- */
   let wait; const again = () => { clearTimeout(wait); if (!S.mode) { S.refit = false; strip(); setTime(S.time); trip(); return; } wait = setTimeout(() => begin(S.mode), 350); };

@@ -1,0 +1,35 @@
+/* Three places to look from: behind the boat, on deck beside the wheel, and straight from above with north up. Drag to look around, scroll or pinch to come closer. */
+(function (SIM) {
+  'use strict';
+  const { RAD, clamp, wrap } = SIM;
+
+  SIM.makeEye = function (THREE, canvas, waves) {
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 70000), out = [0, 0, 0], eye = { camera, way: 'behind', turn: 24, tilt: 13, far: 30, up: 600, look: 0, nod: -4, head: null, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+    const hands = new Map(); let pinch = 0; const near = f => { if (eye.way === 'above') eye.up = clamp(eye.up * f, 120, 40000); else if (eye.way === 'behind') eye.far = clamp(eye.far * f, 9, 2600); else camera.fov = clamp(camera.fov * Math.sqrt(f), 22, 75); camera.updateProjectionMatrix(); };
+    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); hands.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; canvas.classList.add('hold'); });
+    canvas.addEventListener('pointermove', e => {
+      const p = hands.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+      if (hands.size === 2) { const [a, b] = [...hands.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) near(pinch / d); pinch = d; return; }
+      const k = 0.24; if (eye.way === 'behind') { eye.turn = wrap(eye.turn - dx * k); eye.tilt = clamp(eye.tilt + dy * k * 0.7, -3, 86); } else if (eye.way === 'deck') { eye.look = wrap(eye.look - dx * k * 0.7); eye.nod = clamp(eye.nod + dy * k * 0.5, -50, 70); }
+    });
+    for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { hands.delete(e.pointerId); pinch = 0; if (!hands.size) canvas.classList.remove('hold'); });
+    canvas.addEventListener('wheel', e => { e.preventDefault(); near(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016)); }, { passive: false }); canvas.addEventListener('dblclick', () => { Object.assign(eye, { turn: 24, tilt: 13, far: 30, look: 0, nod: -4 }); camera.fov = 50; camera.updateProjectionMatrix(); });
+    eye.zoom = near;
+
+    const at = new THREE.Vector3(), from = new THREE.Vector3(), v = new THREE.Vector3(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'); let rise = 0, lean = 0;
+    // b: the boat of the engine, x, y, z: her place in the picture, yacht: her model
+    eye.update = (dt, b, x, y, z, yacht) => {
+      if (eye.head === null) { eye.head = b.head; rise = z; } eye.head = eye.head + wrap(b.head - eye.head) * Math.min(1, dt / 1.1); rise += (z - rise) * Math.min(1, dt / 1.3); const M = yacht.spec.mast;
+      if (eye.way === 'deck') { v.set(...yacht.eye); yacht.root.updateMatrixWorld(true); yacht.root.localToWorld(v); camera.position.copy(v); lean += (b.heel - lean) * Math.min(1, dt / 0.5); e1.set((eye.nod + b.pitch * (eye.calm ? 0 : 0.45)) * RAD, (-b.head + eye.look) * RAD, -lean * (eye.calm ? 0 : 0.35) * RAD); camera.quaternion.setFromEuler(e1); camera.near = 0.18; }
+      else if (eye.way === 'above') { camera.position.set(x, eye.up, y); e1.set(-Math.PI / 2, 0, 0); camera.quaternion.setFromEuler(e1); camera.near = Math.max(1, eye.up * 0.2); }
+      else {
+        const a = (eye.head + 180 - eye.turn) * RAD, t = eye.tilt * RAD, d = eye.far; at.set(x, rise + M * 0.30 * clamp(d / 26, 0.35, 1), y); from.set(at.x + Math.sin(a) * Math.cos(t) * d, at.y + Math.sin(t) * d, at.z - Math.cos(a) * Math.cos(t) * d);
+        waves.at(from.x, from.z, out, 4); from.y = Math.max(from.y, out[0] + 0.9 + d * 0.012); camera.position.copy(from); camera.up.set(0, 1, 0); camera.lookAt(at); camera.near = clamp(d * 0.06, 0.4, 60);
+      }
+      camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    };
+    // low: how many pixels at the bottom are covered by the instruments. The picture moves up by half of that
+    eye.size = (w, h, low = 0) => { camera.aspect = w / h; if (low) camera.setViewOffset(w, h, 0, Math.round(low * 0.5), w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); };
+    return eye;
+  };
+})(window.SIM = window.SIM || {});
