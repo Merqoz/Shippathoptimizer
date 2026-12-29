@@ -108,6 +108,8 @@ DRAW YOUR OWN ROUTE
     Straight lines        the boat keeps to your lines
     App finds the way     the boat still passes your corners, but the app finds the best way between them
   "Best time" works for a drawn route too, and so does "Sail in 3D".
+  Choose another port, and the drawn route is taken out, because it belongs to the old trip. "Undo" brings
+  it back.
 
 
 YOUR OWN CIRCLES

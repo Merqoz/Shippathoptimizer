@@ -143,7 +143,7 @@
     else { m = /^\s*(\d{1,2})\s*°\s*(\d{1,2}(?:[.,]\d+)?)\s*['′]?\s*([NS])[\s,;]*(\d{1,3})\s*°\s*(\d{1,2}(?:[.,]\d+)?)\s*['′]?\s*([EWØV])\s*$/i.exec(s); if (!m) return null; a = (+m[1] + f(m[2]) / 60) * (/s/i.test(m[3]) ? -1 : 1); b = (+m[4] + f(m[5]) / 60) * (/[wv]/i.test(m[6]) ? -1 : 1); }
     return Math.abs(a) <= 85 && Math.abs(b) <= 180 ? { lat: a, lon: b } : null;
   }
-  function setEnd(i, q) { const was = S.ends[i]; S.ends[i] = q; S.names[i] = q.name; if (was) fitMine(); fields[i].show(); S.refit = true; store.set('trip', S.ends); if (q.name !== MINE) store.set('recent', [q, ...store.get('recent', []).filter(r => r.name !== q.name || Math.abs(r.lat - q.lat) > 0.05)].slice(0, 8)); if (S.ends[0] && S.ends[1]) { firstWords(); if (map) map.setEnds(S.ends, S.names); } }
+  function setEnd(i, q, drag) { const was = S.ends[i]; S.ends[i] = q; S.names[i] = q.name; if (was) fitMine(drag ? 0 : PLANE.apart(was.lat, was.lon, q.lat, q.lon)); fields[i].show(); S.refit = true; store.set('trip', S.ends); if (q.name !== MINE) store.set('recent', [q, ...store.get('recent', []).filter(r => r.name !== q.name || Math.abs(r.lat - q.lat) > 0.05)].slice(0, 8)); if (S.ends[0] && S.ends[1]) { firstWords(); if (map) map.setEnds(S.ends, S.names); } }
   // the start screen: the time of a start now, by the clock of the place where the trip starts
   function firstWords() {
     const [a, b] = S.ends, sample = HOME.src.kind !== 'live' && inside(a) && inside(b), f = words(a.zone || HOME.zone), now = new Date(), t = f.t.format(now);
@@ -408,7 +408,7 @@
   const dropStop = k => change(m => { m.stops.splice(k, 1); const [a] = m.rules.splice(k, 1); if (a !== m.rules[k]) m.rules[k] = 'auto'; if (!m.stops.length) { m.straight = false; if (m.rules[0] === 'auto') m.way = null; } }, 'Point removed.');
   const setRule = (k, v) => change(m => { m.rules[k] = v; if (!m.stops.length && v === 'auto') m.way = null; }, '');
   // points that make no sense for new ends of the trip are taken out
-  function fitMine() { const m = S.mine, [a, b] = S.ends; m.way = null; if (!m.stops.length || !a || !b) return; const w = [a, ...m.stops, b]; let s = 0; for (let k = 1; k < w.length; k++) s += PLANE.apart(w[k - 1].lat, w[k - 1].lon, w[k].lat, w[k].lon); if (s < 2.5 * PLANE.apart(a.lat, a.lon, b.lat, b.lon) + 60e3) return; S.past.push(JSON.stringify(m)); S.mine = { stops: [], rules: ['auto'], way: null }; store.set('mine', S.mine); if (map) map.setStops([]); listWay(); toast('Your points lie far from this trip, so they were taken out.', undo); }
+  function fitMine(moved) { const m = S.mine, [a, b] = S.ends; m.way = null; if (!m.stops.length && !m.straight || !a || !b) return; const w = [a, ...m.stops, b], old = m.straight && moved > Math.max(15e3, 0.15 * PLANE.apart(a.lat, a.lon, b.lat, b.lon)); let s = 0; for (let k = 1; k < w.length; k++) s += PLANE.apart(w[k - 1].lat, w[k - 1].lon, w[k].lat, w[k].lon); if (!old && s < 2.5 * PLANE.apart(a.lat, a.lon, b.lat, b.lon) + 60e3) return; S.past.push(JSON.stringify(m)); S.mine = { stops: [], rules: ['auto'], way: null }; store.set('mine', S.mine); if (map) map.setStops([]); listWay(); toast(old ? 'Your drawn route belongs to the old trip, so it was taken out.' : 'Your points lie far from this trip, so they were taken out.', undo); }
 
   /* ----- straight lines by hand ----- */
   // the course (true) and the distance in nautical miles from one place to another, and the place that lies so far off on that course
@@ -676,7 +676,7 @@
   map.on('point', p => { $('point').firstChild.textContent = p ? `${GEO.text(...p)}  ${big(known(p) || ' ').trim()}` : ''; });
   map.on('hover', i => { for (const b of $('list').tBodies) b.classList.toggle('hot', +b.dataset.i === i); });
   map.on('pick', i => { if (S.routes[i]) pick(i); });
-  map.on('end', (i, q) => { setEnd(i, pointAt(q)); S.refit = false; if (S.mode) begin(S.mode); });
+  map.on('end', (i, q) => { setEnd(i, pointAt(q), true); S.refit = false; if (S.mode) begin(S.mode); });
   map.on('offline', kind => {
     if (kind === 'coast') { toast('The finer coast comes from the internet, and there is no connection just now.'); return; }
     map.show[kind] = false; document.querySelector(`[data-show=${kind}]`).setAttribute('aria-pressed', false); map.refresh(); keyed(); toast(`${kind === 'marks' ? 'The sea marks need' : 'The official sea chart needs'} an internet connection. Showing the app's own map.`);
