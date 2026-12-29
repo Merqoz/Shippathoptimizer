@@ -307,6 +307,6 @@ for n, s in sets.items():
         with open(f'{OUT}/marks/{n}/{i}_{j}.json', 'w') as f: total += f.write(tidy(d))
 index = {'made': made_at, 'n': len(marks), 'lights': sum(1 for m in marks if m['light']), 'all': sorted(j * 180 + i for i, j in sets['all']), 'far': sorted(j * 18 + i for i, j in sets['far'])}
 with open(f'{OUT}/marks/index.json', 'w') as f: f.write(tidy(index))
-near = {'all': {f'{i}_{j}': sets['all'][(i, j)] for i in (92, 93) for j in (149, 150) if (i, j) in sets['all']}, 'far': {k: v for k, v in ((f'{i}_{j}', sets['far'].get((i, j))) for i, j in ((9, 14), (9, 15))) if v}}
+near = {'all': {f'{i}_{j}': sets['all'][(i, j)] for i in (92, 93) for j in (148, 149, 150) if (i, j) in sets['all']}, 'far': {k: v for k, v in ((f'{i}_{j}', sets['far'].get((i, j))) for i, j in ((9, 14), (9, 15))) if v}}
 with open(f'{OUT}/home.js', 'w') as f: f.write(f'// Lights, buoys and marks between Stavanger and Bergen and the main lights around the North Sea. (c) Kystverket (the Norwegian Coastal Administration), NLOD 2.0, data.norge.no/nlod, and (c) OpenStreetMap contributors, openstreetmap.org/copyright. Made by world/marks.py\nwindow.MARKS={tidy({"made": made_at, **near})};\n')
 say(f'{len(marks)} marks, {index["lights"]} with a light, {len(far)} seen from 10 miles or more; {len(sets["all"])} and {len(sets["far"])} squares, {total // 1024} kB; the largest', max((len(tidy(d)) // 1024, k) for k, d in sets['all'].items()), 'kB; home.js', os.path.getsize(f'{OUT}/home.js') // 1024, 'kB')
