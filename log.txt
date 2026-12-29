@@ -1,0 +1,8 @@
+Copernicus_DSM_COG_10_N59_00_E004_00_DEM highest 64.29669
+Copernicus_DSM_COG_10_N59_00_E005_00_DEM highest 1241.4475
+Copernicus_DSM_COG_10_N59_00_E006_00_DEM highest 928.7339
+Copernicus_DSM_COG_10_N60_00_E004_00_DEM highest 127.970024
+Copernicus_DSM_COG_10_N60_00_E005_00_DEM highest 1293.2372
+Copernicus_DSM_COG_10_N60_00_E006_00_DEM highest 525.4026
+highest 1293.2372 share of land 0.5024572452336198
+written 1695 kB from Copernicus DEM GLO-30, (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
