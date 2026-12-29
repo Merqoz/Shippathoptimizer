@@ -4,7 +4,7 @@
  * makeMarks({ PLANE, base, near: window.MARKS }) */
 function makeMarks(use) {
   'use strict';
-  const { PLANE, base, near } = use, INK = '#101418', RAD = Math.PI / 180, SQUARE = { far: { w: 20, h: 10, n: 18 }, all: { w: 2, h: 1, n: 180 } }, FROM_ALL = 300;      // metres for a pixel: from here on every mark is looked at, further out only the strong lights
+  const { PLANE, base, near } = use, INK = '#101418', RAD = Math.PI / 180, SQUARE = { far: { w: 20, h: 10, n: 18 }, all: { w: 2, h: 1, n: 180 } }, FROM_ALL = 470;      // metres for a pixel: from here on every mark is looked at, further out only the strong lights
   const GLOW = { W: '#FFD426', R: '#E3241B', G: '#00A24C', Y: '#F5A000', O: '#F07A13', U: '#2A6FDB', V: '#9B3FC4', '?': '#B4008C' }, PAINT = { R: '#E3241B', G: '#00964A', W: '#FFFFFF', Y: '#FFD426', B: '#101418', O: '#F07A13', U: '#2A6FDB', E: '#98A2A8', N: '#7A4B2A', V: '#9B3FC4' }, RACON = '#B4008C';
   let index = null, asking = null, heard = () => {}, offline = 0; const kept = new Map(), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -13,8 +13,8 @@ function makeMarks(use) {
   const reach = l => Math.max(0, ...l.far) || (l.main ? 15 : 0), HARD = /^(north|east|south|west|danger|safe)$/, strongest = l => l.main || reach(l) >= 14.5, ringed = m => m.light && m.kind !== 'platform' && (m.light.cut.length > 0 || strongest(m.light) && !LIGHTS.buoy(m)), cuts = l => l.cut.length ? l.cut : [{ c: LIGHTS.unsure(l) ? '?' : l.colours[0] || 'W', from: 0, to: 360 }];      // a strong light has a ring, also when it shines all round in one colour
   function rate(m) {                                                                           // sets rank, wide: metres for a pixel at which it appears at the latest, r: its size
     const l = m.light, f = l ? reach(l) : 0, buoy = LIGHTS.buoy(m), lit = l && LIGHTS.lit(m);
-    if (m.kind === 'platform') { m.rank = 34; m.wide = 420; m.r = 7; } else if (lit) { m.rank = 40 + f + (l.main ? 20 : 0) + (ringed(m) ? 3 : 0); m.wide = strongest(l) ? 1500 : f >= 9.8 ? 620 : f >= 5 || ringed(m) ? 260 : buoy && HARD.test(m.side) ? 130 : 110; m.r = ringed(m) ? 10 : 8; }
-    else { m.rank = HARD.test(m.side) ? 30 : m.kind === 'platform' ? 28 : m.side === 'port' || m.side === 'stbd' ? 24 : m.kind === 'hib' ? 20 : m.kind === 'beacon' ? 18 : m.kind === 'cairn' ? 14 : m.side === 'special' ? 12 : 10; m.wide = HARD.test(m.side) || m.kind === 'platform' ? 95 : m.side === 'port' || m.side === 'stbd' ? 75 : m.kind === 'beacon' || m.kind === 'hib' ? 60 : 42; m.r = m.kind === 'perch' ? 6 : 7; }
+    if (m.kind === 'platform') { m.rank = 34; m.wide = 420; m.r = 7; } else if (lit) { m.rank = 40 + f + (l.main ? 20 : 0) + (ringed(m) ? 3 : 0); m.wide = strongest(l) ? 1500 : f >= 9.8 ? 700 : f >= 5 || ringed(m) ? 460 : buoy && HARD.test(m.side) ? 160 : 150; m.r = ringed(m) ? 10 : 8; }
+    else { m.rank = HARD.test(m.side) ? 30 : m.kind === 'platform' ? 28 : m.side === 'port' || m.side === 'stbd' ? 24 : m.kind === 'hib' ? 20 : m.kind === 'beacon' ? 18 : m.kind === 'cairn' ? 14 : m.side === 'special' ? 12 : 10; m.wide = HARD.test(m.side) || m.kind === 'platform' ? 120 : m.side === 'port' || m.side === 'stbd' ? 95 : m.kind === 'beacon' || m.kind === 'hib' ? 75 : 50; m.r = m.kind === 'perch' ? 6 : 7; }
   }
   // A mark waits until it stands clear of the more important ones, so the chart never fills up. Each has its own distance, which does not change when the map moves
   function settle(list) {
@@ -46,7 +46,7 @@ function makeMarks(use) {
   }
   const squares = (level, S, W, N, E) => { const q = SQUARE[level], out = []; for (let j = Math.max(0, Math.floor((S + 90) / q.h)); j <= Math.min(180 / q.h - 1, Math.floor((N + 90) / q.h)); j++) for (let i = Math.floor((W + 180) / q.w); i <= Math.floor((E + 180) / q.w); i++) out.push([((i % q.n) + q.n) % q.n, j]); return out; };
   // what there is in a part of the world at this scale: lists, each with the marks that show furthest out first
-  function inView(S, W, N, E, mpp) { if (mpp > 1500) return []; const level = mpp > FROM_ALL ? 'far' : 'all', l = squares(level, S, W, N, E); return l.length > 90 ? [] : l.map(([i, j]) => square(level, i, j)).filter(Boolean); }
+  function inView(S, W, N, E, mpp) { if (mpp > 1500) return []; let level = mpp > FROM_ALL ? 'far' : 'all', l = squares(level, S, W, N, E); if (l.length > 90) l = squares(level = 'far', S, W, N, E); return l.map(([i, j]) => square(level, i, j)).filter(Boolean); }
   // everything in a box, for the simulator. Waits for what has to be fetched, but not for ever
   async function within(S, W, N, E, wait = 6000) {
     const l = squares('all', S, W, N, E), end = new Promise(r => setTimeout(r, wait)); if (l.some(([i, j]) => !own('all', i + '_' + j)) && !index) await Promise.race([ask(), end]);
@@ -67,7 +67,7 @@ function makeMarks(use) {
   }
 
   /* ---------- the symbols ---------- */
-  const scale = mpp => clamp(1.3 - 0.1 * Math.log2(mpp / 5), 0.74, 1.34), ring = (m, mpp) => (6.6 + 0.34 * Math.min(20, reach(m.light))) * scale(mpp) * (1 + 1.1 * clamp((40 - mpp) / 34, 0, 1));
+  const scale = mpp => clamp(1.36 - 0.085 * Math.log2(mpp / 5), 0.84, 1.36), ring = (m, mpp) => (6.6 + 0.34 * Math.min(20, reach(m.light))) * scale(mpp) * (1 + 1.1 * clamp((40 - mpp) / 34, 0, 1));
   const poly = (x, p) => { x.beginPath(); p.forEach(([a, b], i) => { if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); }, circle = (x, a, b, r) => { x.beginPath(); x.arc(a, b, r, 0, 7); }, inked = (x, fill, w = 1) => { if (fill) { x.fillStyle = fill; x.fill(); } x.strokeStyle = INK; x.lineWidth = w; x.stroke(); };
   function star(x, R) { x.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, q = k % 2 ? R * 0.42 : R; x.lineTo(Math.sin(a) * q, -Math.cos(a) * q); } x.closePath(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); x.fillStyle = INK; x.fill(); }
   // the drop of colour beside a light, as on paper charts
