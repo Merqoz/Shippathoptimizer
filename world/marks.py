@@ -86,7 +86,7 @@ def made(kind, group, period):
     if kind == 'Iso': P = P or 4; return [P / 2, P / 2], P
     if kind.startswith('Mo'):
         l = []
-        for c in group.upper():
+        for c in re.sub(r'[^A-Z]', '', group.upper())[:3] or 'U':
             for s in MORSE.get(c, '.'): l += [0.5 if s == '.' else 1.5, 0.5]
             l[-1] = 1.5
         P = max(P, sum(l) + 1); l[-1] += P - sum(l); return l, P
@@ -196,7 +196,7 @@ TONE = {'white': 'W', 'red': 'R', 'green': 'G', 'yellow': 'Y', 'black': 'B', 'or
 tones = lambda s: ''.join(TONE.get(c.strip().lower(), '') for c in re.split(r'[;,/]', s or ''))[:7]
 FORM = {'conical': 'cone', 'can': 'can', 'spherical': 'ball', 'pillar': 'pillar', 'spar': 'spar', 'barrel': 'barrel', 'super-buoy': 'float', 'super_buoy': 'float', 'ice_buoy': 'spar', 'ice-buoy': 'spar'}
 STAND = {'stake': 'perch', 'withy': 'perch', 'perch': 'perch', 'pole': 'perch', 'post': 'perch', 'tower': 'beacon', 'lattice': 'beacon', 'pile': 'pile', 'cairn': 'cairn', 'buoyant': 'spar'}
-CHAR = {'QFl': 'Q', 'VQFl': 'VQ', 'Al': 'Al', 'AlOc': 'Al', 'AlFl': 'Al', 'AlIso': 'Al', 'AlLFl': 'Al', 'AlGr': 'Al', 'AlOc FlW': 'Al', 'FLFl': 'FFl', 'FlLFl': 'Fl', 'OcFl': 'Oc', 'OcAl': 'Al', 'FlAl': 'Al', 'LFlAl': 'Al', 'IsoAl': 'Al', 'F+Fl': 'FFl', 'F+FL': 'FFl', 'FFL': 'FFl', 'FL': 'Fl', 'LFL': 'LFl', 'ISO': 'Iso', 'OC': 'Oc', 'fl': 'Fl', 'iso': 'Iso', 'oc': 'Oc', 'q': 'Q', 'vq': 'VQ', 'QLFl': 'Q+LFl', 'VQLFl': 'VQ+LFl', 'UQLFl': 'UQ+LFl', 'MO': 'Mo'}
+CHAR = {'QFl': 'Q', 'VQFl': 'VQ', 'Al': 'Al', 'AlOc': 'Al', 'AlFl': 'Al', 'AlIso': 'Al', 'AlLFl': 'Al', 'AlGr': 'Al', 'AlFFl': 'Al', 'FLFl': 'FFl', 'FlLFl': 'Fl', 'OcFl': 'Oc', 'OcAl': 'Al', 'FlAl': 'Al', 'LFlAl': 'Al', 'IsoAl': 'Al', 'F+Fl': 'FFl', 'F+FL': 'FFl', 'FFL': 'FFl', 'FL': 'Fl', 'LFL': 'LFl', 'ISO': 'Iso', 'OC': 'Oc', 'fl': 'Fl', 'iso': 'Iso', 'oc': 'Oc', 'q': 'Q', 'vq': 'VQ', 'QLFl': 'Q+LFl', 'VQLFl': 'VQ+LFl', 'UQLFl': 'UQ+LFl', 'MO': 'Mo'}
 KNOWN = {'F', 'Fl', 'LFl', 'Q', 'VQ', 'UQ', 'Iso', 'Oc', 'IQ', 'IVQ', 'IUQ', 'Mo', 'FFl', 'Al', 'Q+LFl', 'VQ+LFl', 'UQ+LFl'}
 
 
@@ -208,11 +208,11 @@ def lamps(t):
     base = parts.pop(0, {}); rows = [{**base, **parts[k]} for k in sorted(parts)] if parts else [base] if base else []; flood = False; sets = {}
     for r in rows:
         if r.get('category') in ('floodlight', 'spotlight', 'strip_light'): flood = True; continue
-        c = tones(r.get('colour')); kind = (r.get('character') or '').strip(); kind = CHAR.get(kind, kind); group = re.sub(r'[()\s]', '', r.get('group') or '')
+        c = tones(r.get('colour')); kind = re.sub(r'[.\s]', '', r.get('character') or ''); kind = CHAR.get(kind, kind); group = re.sub(r'[()\s]', '', r.get('group') or '')
         if not c and not kind: continue
         if kind not in KNOWN: kind = 'Fl' if kind else ''
         if kind == 'Mo' and not re.match(r'^[A-Za-z]+$', group): group = 'U'
-        if group == '1' and kind != 'Mo': group = ''
+        if group in ('0', '1') and kind != 'Mo': group = ''
         sets.setdefault((kind, group, num(r.get('period')) if r.get('period') else None), []).append((c or 'W', r))
     out = []
     for (kind, group, period), l in sets.items():
