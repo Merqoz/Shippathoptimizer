@@ -10,7 +10,7 @@
     const r = SIM.random(seed), n = COUNT, step = Math.pow(LONG / SHORT, 1 / (n - 1)), len = new Float64Array(n), k = new Float64Array(n), w = new Float64Array(n), dw = new Float64Array(n), aside = new Float64Array(n), phase = new Float64Array(n);
     for (let i = 0; i < n; i++) { len[i] = SHORT * Math.pow(step, i + (r() - 0.5) * 0.5); k[i] = 2 * Math.PI / len[i]; w[i] = Math.sqrt(G * k[i]); phase[i] = r() * 2 * Math.PI; const wide = 0.85 - 0.5 * i / n; aside[i] = ((i % 2 ? 1 : -1) * (0.25 + 0.75 * r())) * wide; }
     for (let i = 0; i < n; i++) dw[i] = (w[Math.max(0, i - 1)] - w[Math.min(n - 1, i + 1)]) / (i && i < n - 1 ? 2 : 1);
-    const S = { n, len, k, amp: new Float32Array(n), kx: new Float32Array(n), ky: new Float32Array(n), sharp: new Float32Array(n), phase: new Float32Array(n), high: 0, period: 3, to: 0, slope: 0 }, goal = new Float64Array(n); let ready = false;
+    const S = { n, len, k, amp: new Float32Array(n), kx: new Float32Array(n), ky: new Float32Array(n), sharp: new Float32Array(n), phase: new Float32Array(n), high: 0, period: 3, to: 0, slope: 0 }, goal = new Float64Array(n), flat = [0, 0]; let ready = false;
 
     // the sea that the forecast wants here. It changes slowly, over about ten seconds
     S.set = (sea, dt = 0) => {
@@ -22,9 +22,11 @@
     S.tick = dt => { for (let i = 0; i < n; i++) { phase[i] = (phase[i] + w[i] * dt) % (2 * Math.PI); S.phase[i] = phase[i]; } };
     S.move = (dx, dy) => { for (let i = 0; i < n; i++) { phase[i] = ((phase[i] - S.kx[i] * dx - S.ky[i] * dy) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); S.phase[i] = phase[i]; } };      // the origin moves by dx, dy
 
+    // which point of the flat water has been carried to this place by the waves
+    S.under = (x, y, out) => { let px = x, py = y; for (let again = 0; again < 2; again++) { let dx = 0, dy = 0; for (let i = 0; i < n; i++) { if (len[i] < 6) continue; const q = S.sharp[i] * S.amp[i] / k[i], s = Math.sin(S.kx[i] * px + S.ky[i] * py - phase[i]); dx -= q * S.kx[i] * s; dy -= q * S.ky[i] * s; } px = x - dx; py = y - dy; } out[0] = px; out[1] = py; return out; };
     /* The surface at a place counted from the origin: out = [height, slope towards x, slope towards y]. least: leave out waves shorter than this, which a long hull does not feel. */
     S.at = (x, y, out, least = 0) => {
-      let px = x, py = y; for (let again = 0; again < 2; again++) { let dx = 0, dy = 0; for (let i = 0; i < n; i++) { if (len[i] < 6) continue; const q = S.sharp[i] * S.amp[i] / k[i], s = Math.sin(S.kx[i] * px + S.ky[i] * py - phase[i]); dx -= q * S.kx[i] * s; dy -= q * S.ky[i] * s; } px = x - dx; py = y - dy; }
+      S.under(x, y, flat); const px = flat[0], py = flat[1];
       let z = 0, u = 0, v = 0; for (let i = 0; i < n; i++) { if (len[i] < least) continue; const a = S.kx[i] * px + S.ky[i] * py - phase[i], s = S.amp[i] * Math.sin(a); z += S.amp[i] * Math.cos(a); u -= S.kx[i] * s; v -= S.ky[i] * s; }
       out[0] = z; out[1] = u; out[2] = v; return out;
     };

@@ -32,7 +32,7 @@
       uniforms: u, side: THREE.DoubleSide,
       vertexShader: `uniform vec2 uCentre; uniform float uSize; varying vec3 vW; varying vec2 vP; ${SIM.WAVES}
         void main() { vec2 p = uCentre + position.xz * uSize; float r = length(position.xz) * uSize; vP = p; vW = onSea(p, r * ${(grow - 1).toFixed(5)}); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
-      fragmentShader: `precision highp float; varying vec3 vW; varying vec2 vP; ${SIM.AIR}
+      fragmentShader: `precision highp float; varying vec3 vW; varying vec2 vP; ${SIM.AIR} ${SIM.FOAM}
         uniform vec4 uW[${N}]; uniform vec2 uWs[${N}]; uniform float uPix, uHigh; uniform sampler2D uGust, uShore, uRip, uMir, uKel, uBump; uniform vec2 uBend; uniform vec4 uGustA, uGustB, uWind, uShoreAt; uniform vec3 uLandCol; uniform vec2 uEbb, uRipL; uniform mat4 uMirM; uniform float uMirH;
         uniform vec4 uLine[${LINES}], uLineCol[${LINES}], uBoat[${BOATS}]; uniform vec2 uBoatV[${BOATS}], uHull[${BOATS}]; uniform int uLines; uniform float uRise; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampCol[${LAMPS}]; uniform int uLamps;
         float patchAt(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return textureLod(uGust, (i + f + 0.5) / 64.0, 0.0).r * 2.0 - 1.0; }
@@ -67,7 +67,7 @@
           vec3 R = reflect(-V, N); R.y = abs(R.y) + sig * 0.38; R = normalize(R); vec3 mirror = skySoft(R, clamp(log2(sig * 560.0 + 1.0), 0.0, 7.0));
           #ifdef MIRROR
           // the picture of boats and land, seen along the same way. What the waves between the dots of the screen do to it is a blur, longest up and down
-          { vec3 to = vec3(vW.x, 0.0, vW.z) + R * (16.0 + far * 0.85); vec4 q4 = uMirM * vec4(to, 1.0); vec2 at = q4.xy / q4.w; float wide = max(sig * uMirH * 0.95, 3.0), lod = clamp(log2(wide * 0.30 + 1.0), 0.0, 6.0), gap = wide * 0.42 / uMirH; vec4 k = vec4(0.0); for (int i = 0; i < 4; i++) { float t = float(i) - 1.5; k += textureLod(uMir, at + vec2(0.0, t * gap), lod); } k *= 0.25; if (q4.w > 0.0) { vec2 e = smoothstep(vec2(0.0), vec2(0.03), at) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - at); k *= e.x; mirror = mirror * (1.0 - clamp(k.a, 0.0, 1.0)) + k.rgb; } }
+          { vec3 to = vec3(vW.x, 0.0, vW.z) + R * (16.0 + far * 0.85); vec4 q4 = uMirM * vec4(to, 1.0); vec2 at = q4.xy / q4.w; float wide = max(sig * uMirH * 0.95, 9.0), lod = clamp(log2(wide * 0.30 + 1.0) + 0.6, 1.2, 6.0), gap = wide * 0.42 / uMirH; vec4 k = vec4(0.0); for (int i = 0; i < 4; i++) { float t = float(i) - 1.5; k += textureLod(uMir, at + vec2(0.0, t * gap), lod); } k *= 0.25; if (q4.w > 0.0) { vec2 e = smoothstep(vec2(0.0), vec2(0.03), at) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - at); k *= e.x; mirror = mirror * (1.0 - clamp(k.a, 0.0, 1.0)) + k.rgb * vec3(0.90, 0.99, 1.10); } }
           #elif defined(HILLS)
           { float t = 60.0; for (int i = 0; i < 7; i++) { vec3 q = vW + R * t; float h = shoreAt(q.xz).g; h = h * h * 1600.0; if (h > q.y && h > 1.0) { vec3 c = uLandCol * (0.5 + 0.5 * smoothstep(0.0, 400.0, h)); mirror = mix(mirror, haze(c, R, t + far), 0.88 * smoothstep(0.0, 14.0 + t * 0.03, h - q.y) * (1.0 - smoothstep(0.02, 0.20, sig))); break; } t *= 2.0; } }
           #endif
@@ -79,16 +79,23 @@
           vec3 H = normalize(V + uSun); float nh = max(dot(N, H), 0.001), s2 = 0.0007 + lost * 1.15, t2 = (1.0 - nh * nh) / (nh * nh), D = exp(-t2 / (2.0 * s2)) / (6.2832 * s2 * nh * nh * nh * nh), Fh = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0), open = shade * shade; c += uSunLight * min(D * Fh * 0.27 / max(see0, 0.10), 42.0) * step(0.0, uSun.y) * (1.0 - smoothstep(0.80, 0.98, V.y)) * open * open;
           for (int i = 0; i < ${LAMPS}; i++) { if (i >= uLamps) break; vec3 D2 = uLamp[i].xyz - vW; float q = dot(D2, D2), h1 = max(dot(N, normalize(V + D2 / sqrt(q))), 0.001), w2 = 0.0008 + lost * 0.5, e2 = (1.0 - h1 * h1) / (h1 * h1); c += uLampCol[i] * min(uLamp[i].w / (q + 900.0), 4.0) * min(exp(-e2 / (2.0 * w2)) / (6.2832 * w2) * F * 0.014 / max(see0, 0.12), 1.25); }
           // foam
-          float lace = texture2D(uNoise, vP / 12.8 - way * uClock * 0.012).r * 0.45 + texture2D(uNoise, vP / 3.2 + 0.4).g * 0.37 + texture2D(uNoise, vP / 0.9 + 0.1).r * 0.18, blow = clamp((wind - 11.0) / 26.0, 0.0, 1.0), soft = smoothstep(0.10, 0.9, px);
+          #ifdef FOAM
+          vec3 froth = foamAt(vP, way, px); float dense = max(froth.r, froth.g * 0.68); dense = max(dense, churn); c *= 1.0 - 0.30 * under;
+          { float swash = 1.6 + 1.3 * sin(uClock * 0.7 + 9.0 * texture2D(uNoise, vP / 128.0).r) + 7.0 * min(uHigh, 1.6); dense = max(dense, smoothstep(swash, swash * 0.15, land) * 0.78 * step(0.5, uShoreAt.w)); }
+          float streak = texture2D(uNoise, vec2(dot(vP, way) / 130.0, dot(vP, side) / 5.1)).r; dense = max(dense, smoothstep(0.60, 0.88, streak) * smoothstep(30.0, 48.0, wind) * 0.52 * (1.0 - smoothstep(0.3, 2.0, px)));
+          c += light * vec3(0.018, 0.105, 0.112) * froth.b * (1.0 - F) * 1.6; vec2 cover = webAt(vP, clamp(dense, 0.0, 1.0), px); float white = cover.x, tone = cover.y;
+          #else
+          float tone = 1.0, lace = texture2D(uNoise, vP / 12.8 - way * uClock * 0.012).r * 0.45 + texture2D(uNoise, vP / 3.2 + 0.4).g * 0.37 + texture2D(uNoise, vP / 0.9 + 0.1).r * 0.18, blow = clamp((wind - 11.0) / 26.0, 0.0, 1.0), soft = smoothstep(0.10, 0.9, px);
           // some of the tops break: the patches run along with the waves. What they leave behind stays in place and dissolves
           vec2 rp = vP - way * uClock * 5.0; float run = texture2D(uNoise, rp / vec2(64.0, 51.2)).g * 0.5 + texture2D(uNoise, vec2(rp.x * 0.6 + rp.y * 0.8, rp.y * 0.6 - rp.x * 0.8) / 83.0).r * 0.5, edge = mix(0.74, 0.32, sqrt(blow)) - 0.10 * gust, breaks = blow > 0.0 ? smoothstep(edge, edge + 0.14, cap + (run - 0.5) * 0.95) : 0.0, rest = blow * smoothstep(0.62, 0.86, texture2D(uNoise, vec2(vP.x * 0.8 - vP.y * 0.6, vP.x * 0.6 + vP.y * 0.8) / 71.0 + 0.6).r * 0.45 + run * 0.55 + 0.25 * cap);
           float white = breaks * mix(smoothstep(0.26, 0.52, lace), 0.75, soft) + rest * smoothstep(0.50, 0.70, lace) * 0.42 * (1.0 - smoothstep(0.06, 0.35, px));
           float streak = texture2D(uNoise, vec2(dot(vP, way) / 130.0, dot(vP, side) / 6.1)).r; white += smoothstep(0.62, 0.90, streak) * smoothstep(33.0, 50.0, wind) * 0.6 * smoothstep(0.42, 0.66, lace) * (1.0 - smoothstep(0.12, 0.45, px)); white = mix(white, blow * blow * 0.08, smoothstep(0.8, 5.0, px));
           float swash = 1.6 + 1.3 * sin(uClock * 0.7 + 9.0 * texture2D(uNoise, vP / 128.0).r) + 7.0 * min(uHigh, 1.6); white = max(white, smoothstep(swash, swash * 0.15, land) * smoothstep(0.36, 0.66, lace + 0.16 * smoothstep(swash * 0.5, 0.0, land)) * 0.85 * step(0.5, uShoreAt.w));
           c *= 1.0 - 0.30 * under; white = max(white, churn * smoothstep(0.22, 0.60, lace + 0.25 * churn));
+          #endif
           for (int i = 0; i < ${LINES}; i++) { if (i >= uLines) break; vec4 q = uLine[i]; vec2 e = q.zw - q.xy, d = vP - q.xy; float l = dot(e, e), f = clamp(dot(d, e) / l, 0.0, 1.0), r = length(d - e * f), at = uLineCol[i].w, mine = step(0.0, at), w = mix(0.40, 0.70, mine) + 0.9 * far * uPix; float on = smoothstep(w, w * 0.6, r); if (on <= 0.0) continue;
             float m = abs(at) + f * sqrt(l), arrow = mix(1.0, 0.55 + 0.45 * step(0.5, fract((m + r * 1.5 - uClock * 7.0) / 26.0)), (1.0 - smoothstep(1.5, 5.0, px)) * mine); c = mix(c, uLineCol[i].rgb * (0.30 + 0.70 * min(light.g * 1.6, 1.3)), on * arrow * mix(0.30, 0.52, mine) * (1.0 - smoothstep(4000.0, 9000.0, far))); }
-          c = mix(c, (light * 1.30 + uSunLight * 0.10 * shade) * vec3(0.93, 0.965, 1.0), clamp(white, 0.0, 1.0) * 0.9);
+          c = mix(c, (light * 1.42 + uSunLight * 0.12 * shade) * vec3(0.945, 0.975, 1.0) * tone, clamp(white, 0.0, 1.0) * 0.92);
           gl_FragColor = vec4(haze(c, -V, far), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
