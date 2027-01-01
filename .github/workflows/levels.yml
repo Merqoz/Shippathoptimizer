@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          set -o pipefail; mkdir -p out; python3 world/levels.py out 2>&1 | tee out/log.txt
+          set -o pipefail; mkdir -p out; timeout 1500 python3 world/levels.py out 2>&1 | tee out/log.txt
       - name: Put it on its own branch
         if: always()
         run: |

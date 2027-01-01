@@ -3,12 +3,14 @@
 Asks Kartverket's water level service (CC BY 4.0) at a net of places which zone they lie in, and gets the tables of one year and the levels of each zone.
 world/tides.mjs works out the parts of the tide from these tables."""
 import base64, collections, gzip, json, re, sys, time, urllib.request
-ASK = 'https://vannstand.kartverket.no/tideapi.php'; OUT = sys.argv[1]; STEP = 4000
+from concurrent.futures import ThreadPoolExecutor
+ASK = 'https://vannstand.kartverket.no/tideapi.php'; OUT = sys.argv[1]; STEP = 6000; took = []
 
 def get(**q):
     for n in range(4):
         try:
-            with urllib.request.urlopen(ASK + '?' + '&'.join(f'{k}={v}' for k, v in q.items()), timeout=90) as r: time.sleep(0.15); return r.read().decode('utf-8')
+            t0 = time.time()
+            with urllib.request.urlopen(ASK + '?' + '&'.join(f'{k}={v}' for k, v in q.items()), timeout=40) as r: d = r.read().decode('utf-8'); took.append(time.time() - t0); return d
         except Exception as e: print('again', q.get('lat'), q.get('lon'), e, flush=True); time.sleep(4 * (n + 1))
     return ''
 
@@ -26,16 +28,21 @@ for y in range(STEP // 2, h * cell, STEP):
         near = [(a * a + b * b, a, b) for a in range(-40, 41, 4) for b in range(-40, 41, 4) if 0 <= x // cell + a < w and 0 <= y // cell + b < h and wet(x // cell + a, y // cell + b)]
         if near: _, a, b = min(near); spots.append((x + a * cell, y + b * cell))
 print(len(spots), 'places', flush=True); zones = collections.OrderedDict(); rows = []
-for x, y in spots:
-    lat, lon = latlon(west + x, north - y); t = get(lat=f'{lat:.5f}', lon=f'{lon:.5f}', fromtime='2027-01-01T00:00', totime='2027-01-01T02:00', datatype='all', refcode='cd', place='', file='', lang='en', interval=60, dst=0, tzone=0, tide_request='locationdata')
+def zone(p):
+    lat, lon = latlon(west + p[0], north - p[1]); return p, lat, lon, get(lat=f'{lat:.5f}', lon=f'{lon:.5f}', fromtime='2027-01-01T00:00', totime='2027-01-01T02:00', datatype='all', refcode='cd', place='', file='', lang='en', interval=60, dst=0, tzone=0, tide_request='locationdata')
+pool = ThreadPoolExecutor(5)
+for k, ((x, y), lat, lon, t) in enumerate(pool.map(zone, spots)):
+    if k % 40 == 0: print(k, 'asked, a question takes', round(sum(took) / max(1, len(took)), 2), 's', flush=True)
     m = re.search(r'<location ([^>]*)>', t); a = dict(re.findall(r'(\w+)="([^"]*)"', m[1])) if m else None; rows.append([x, y, round(lat, 5), round(lon, 5), a and [a.get('name'), a.get('code'), a.get('delay'), a.get('factor'), a.get('obscode')]])
     if a: zones.setdefault((a['code'], a['delay'], a['factor']), []).append((x, y, lat, lon, a))
 print(len(zones), 'zones', flush=True)
 for k, l in zones.items(): print(k, l[0][4].get('name'), len(l), l[0][4].get('obscode'), flush=True)
 json.dump(rows, open(OUT + '/places.json', 'w'), ensure_ascii=False)
-for k, l in zones.items():                                 # the tables of one year for the place in the middle of each zone
+def table(z):                                              # the tables of one year for the place in the middle of each zone
+    k, l = z
     cx = sum(p[0] for p in l) / len(l); cy = sum(p[1] for p in l) / len(l); x, y, lat, lon, a = min(l, key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2); text = []
     for m in range(1, 13, 3):
         end = f'{2027 + (m + 3 > 12)}-{(m + 2) % 12 + 1:02d}-01T00:00'; t = get(lat=f'{lat:.5f}', lon=f'{lon:.5f}', fromtime=f'2027-{m:02d}-01T00:00', totime=end, datatype='pre', refcode='cd', place='', file='', lang='en', interval=60, dst=0, tzone=0, tide_request='locationdata'); text.append(t)
     v = [(q[1], q[0]) for t in text for q in re.findall(r'value="([-\d.]+)" time="([^"]+)"', t)]; levels = get(lat=f'{lat:.5f}', lon=f'{lon:.5f}', refcode='cd', lang='en', tide_request='locationlevels'); name = '_'.join(k).replace('.', '').replace('-', 'm')
     json.dump({'x': x, 'y': y, 'lat': lat, 'lon': lon, 'zone': a, 'levels': levels, 'table': v}, gzip.open(f'{OUT}/{name}.json.gz', 'wt'), ensure_ascii=False); print(name, len(v), 'heights', v[:1], v[-1:], flush=True)
+list(pool.map(table, zones.items()))
