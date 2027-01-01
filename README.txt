@@ -212,10 +212,10 @@ THE SIMULATOR
     The lights blink as in nature, also when the clock of the trip runs faster.
 
   The height of the water
-    The box under the list of boats tells how high the sea stands now, in metres above the zero of the
-    chart, whether it rises or falls, and when the next high or low water comes. The curve shows six hours
-    back and eighteen hours ahead: point at it to read time and height. Click on the top line to fold the
-    box up or open it. On a phone it is folded up at first.
+    The line "Water level" under the list of boats tells how high the sea stands now, in metres above the
+    zero of the chart, and whether it rises or falls. Click on it to open the box, and once more to close
+    it. Open, it tells when the next high or low water comes. Its curve shows six hours back and eighteen
+    hours ahead: point at it to read time and height.
     The depths in the chart are counted from the same zero. So where the chart says 5 m and the box says
     1.2 m, there are 6.2 m of water. Between Bergen and Haugesund the box also tells how much water there
     is at least under your keel.
