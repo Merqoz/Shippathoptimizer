@@ -1,0 +1,34 @@
+# Gets what grows or stands on the land between Bergen and Haugesund for the simulator: forest, rock, fields, towns. Runs only when its program changes, or by hand.
+# The result is put on a branch of its own, "land-cover". From there it was copied to app/addons/sim3d/data/cover.js.
+name: Land cover
+
+on:
+  push:
+    branches: [tides]
+    paths: ['world/cover.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: land-cover
+
+jobs:
+  build:
+    name: Get the land cover
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get it
+        run: |
+          set -o pipefail; mkdir -p out; pip install --quiet numpy rasterio
+          python3 world/cover.py out 2>&1 | tee out/log.txt
+
+      - name: Put it on its own branch
+        if: always()
+        run: |
+          cd out && git init -q -b land-cover && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Land cover"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" land-cover

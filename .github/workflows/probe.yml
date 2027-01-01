@@ -1,0 +1,26 @@
+# A short look at two public services, for building the tide. Removed again afterwards.
+name: Probe
+on:
+  push:
+    branches: [tides]
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: write
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir out; cd out; B='https://vannstand.kartverket.no/tideapi.php'; F=$(date -u -d '-1 day' +%Y-%m-%dT%H:00); T=$(date -u -d '+4 day' +%Y-%m-%dT%H:00)
+          get() { curl -sS --max-time 40 -H 'Origin: https://merqoz.github.io' -D "$1.head" -o "$1.txt" "$2" || echo "failed $1" >> log.txt; sleep 1; }
+          Q="&fromtime=$F&totime=$T&refcode=cd&place=&file=&lang=en&dst=0&tzone=0"
+          for p in bergen:60.398046:5.320487 haugesund:59.4136:5.2680 leirvik:59.7797:5.5010 stavanger:58.9700:5.7331 slatteroy:59.9083:5.0680 bodo:67.2804:14.4049 lofoten:68.2340:14.5680 oslo:59.9050:10.7340 sea:59.9:3.5; do IFS=: read n a o <<< "$p"; get "all-$n" "$B?lat=$a&lon=$o&datatype=all&interval=60&tide_request=locationdata$Q"; done
+          get tab-bergen "$B?lat=60.398046&lon=5.320487&datatype=tab&interval=60&tide_request=locationdata$Q"; get tab-stavanger "$B?lat=58.97&lon=5.7331&datatype=tab&interval=60&tide_request=locationdata$Q"; get tab-bodo "$B?lat=67.2804&lon=14.4049&datatype=tab&interval=60&tide_request=locationdata$Q"; get tab-haugesund "$B?lat=59.4136&lon=5.268&datatype=tab&interval=60&tide_request=locationdata$Q"
+          for p in bergen:60.398046:5.320487 haugesund:59.4136:5.2680 stavanger:58.97:5.7331 bodo:67.2804:14.4049; do IFS=: read n a o <<< "$p"; get "levels-$n" "$B?lat=$a&lon=$o&refcode=cd&lang=en&tide_request=locationlevels"; done
+          get stations "$B?tide_request=stationlist&type=perm"
+          # heights of the land as map squares: may a web page read them?
+          get terrain "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/1057/594.png"; file terrain.txt >> log.txt; mv terrain.txt terrain.png
+          get terrain-null "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/10/528/297.png"; mv terrain-null.txt terrain-null.png; ls -la >> log.txt
+          git init -q -b probe-out && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Probe"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" probe-out
