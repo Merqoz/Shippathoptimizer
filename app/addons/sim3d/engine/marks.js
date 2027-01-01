@@ -13,12 +13,13 @@
       if (!l || !L.lit({ light: l })) return; const P = l.beat.period || 10, seed = Math.abs(Math.sin(m.x * 12.9898 + m.y * 78.233 + k * 3.7) * 43758.5453) % 1;
       lamps.push({ m, l, k, id: m.id + (k ? '/' + k : ''), up: l.h > 0 ? l.h : m.floats ? 3 : 5, shift: seed * P, carries: Math.max(...[...l.colours].map(c => L.range(l, c)), 0) * NM });      // shift: neighbours do not blink in step
     });
-    /* How an eye "eye" metres above the water at x, y sees a lamp at this second of the clock:
+    /* How an eye "eye" metres above the water at x, y sees a lamp at this second of the clock. lift: the lists count the heights of the lamps from high water; now they stand so much higher above the sea.
+     *
      * c: colour letter or '' where it does not shine. far: metres away. bear: bearing from the eye to the lamp, true north. reach: metres up to which it is seen from here.
      * lit: 0 dark to 1. power: how much brighter than the faintest light that an eye can see, as a power of ten; below 0 it cannot be seen */
-    function look(q, x, y, eye, second) {
+    function look(q, x, y, eye, second, lift = 0) {
       const dx = q.m.x - x, dy = q.m.y - y, far = Math.hypot(dx, dy), bear = (Math.atan2(dx, -dy) * DEG + (q.m.turn || 0) + 720) % 360, t = second + q.shift, c = L.seen(q.l, bear, t); if (!c) return { c, far, bear, reach: 0, lit: 0, power: -9 };
-      const carries = L.range(q.l, c), over = L.horizon(q.up, eye), nm = Math.max(0.01, far / NM), reach = Math.min(carries, over) * NM;
+      const carries = L.range(q.l, c), over = L.horizon(q.up + lift, eye), nm = Math.max(0.01, far / NM), reach = Math.min(carries, over) * NM;
       return { c, far, bear, reach, lit: L.bright(q.l, t), power: far > reach ? -1 : 2 * Math.log10(carries / nm) + (nm - carries) * Math.log10(0.74) };                    // 0.74: how much of the light one nautical mile of clear air lets through
     }
     // the marks within some metres

@@ -20,16 +20,21 @@ It is an add-on: the planner loads only `addon.js`, and works just as well witho
 - `way.js` the shortest way by water back to the route, round islands and shallows. The helmsman asks for it when he cannot steer straight back.
 - `rules.js` who keeps clear when two ships meet (COLREG rules 9 and 12 to 18, and rule 44 in Norway), and which course is clear. One question, one answer: it remembers nothing.
 - `traffic.js` the other ships: their lanes, how they turn and stop, who meets whom, and how they keep clear. It tells each of the six boats about the ships that matter in `boat.meets`.
+- `tide.js` the height of the water: from the nearest tide stations by water, or from Kartverket's zones, for stops along the route, and in Norway with Kartverket's forecast laid over it. Heights are metres above the zero of the chart.
+- `heaven.js` where sun, moon, planets and stars stand, and how the air colours their light.
 - `marks.js` lights and buoys: which light an eye sees from a place, in which colour, how bright, and to which side the white sector lies. What a light does second by second is in `js/lights.js` of the planner.
 - `fleet.js` all boats and the clock. `fleet.ships(true, lines, norway)` puts the other ships to sea.
 
 ### view/
 
-`air.js` light, sky and haze. `sea.js` water. `land.js` coast and hills. `yacht.js` the boat model. `marks.js` wakes, buoys and streaks in the wind. `ships.js` the other ships, built out of plates and boxes, with their lights in the dark. `lights.js` lighthouses, lamps, buoys and perches, their light in the dark with the gleam on the water, and the lamps of the six boats. `town.js` houses round the harbours, with light in the windows. `camera.js` where you look from. `chart.js` the small map, with the symbols of a sea chart (`js/marks.js` of the planner).
+`air.js` light, sky, clouds, sun, moon, stars and haze. `glow.js` the last step of each picture: glow round bright places, and the range of light of the screen. `sea.js` water. `ripple.js` the small waves and the wake pattern. `mirror.js` the picture of boats and land in the water. `land.js` coast and hills. `relief.js` real heights from the internet outside the detailed chart. `trees.js` the trees along the shores. `tide.js` the poles with a scale, and the card with the water level. `yacht.js` the boat model. `marks.js` wakes, buoys and streaks in the wind. `ships.js` the other ships, built out of plates and boxes, with their lights in the dark. `lights.js` lighthouses, lamps, buoys and perches, their light in the dark with the gleam on the water, and the lamps of the six boats. `town.js` houses round the harbours, with light in the windows. `camera.js` where you look from. `chart.js` the small map, with the symbols of a sea chart (`js/marks.js` of the planner).
 
 ### data/
 
-- `heights.js` heights of the land between Bergen and Haugesund, squares of 50 m, from Copernicus DEM GLO-30. Made on GitHub by `world/heights.py`. Elsewhere the hills are made up from the coast line.
+- `heights.js` heights of the land between Bergen and Haugesund, squares of 50 m, from Copernicus DEM GLO-30. Made on GitHub by `world/heights.py`. Elsewhere the heights come from the internet (`view/relief.js`), and without it the hills are made up from the coast line.
+- `cover.js` how much of each square of 50 m is forest and how much is built on, between Bergen and Haugesund, from ESA WorldCover 2021. Made on GitHub by `world/cover.py`.
+- `tides.js` 3,596 tide stations of the world and 242 places in Kartverket's tide zones. Made by `world/tides.mjs`, with tables that `world/levels.py` fetched once.
+- `stars.js` 2,176 stars. Made by `world/stars.mjs`.
 - `ferries.js` ferry lines of Europe, © OpenStreetMap contributors. Made on GitHub by `world/ferries.py`. Elsewhere there are no ferries, only the other ships.
 - `sample.js` five routes from Haugesund to Bergen, for opening `index.html` on its own.
 
@@ -49,6 +54,15 @@ The helmsman of the six boats does the same, with the courses that a sailing boa
 3. **Colour.** The bearing from the boat to the light tells the sector. In the gaps between the sectors there is no light.
 4. **Rhythm.** Light and dark follow the list, in real seconds, also when the clock of the trip runs faster.
 5. **How bright.** By the distance and by how much of the light a mile of air lets through (0.74), as the eye takes it: ten times the light looks one step brighter.
+
+## How the picture is drawn
+
+1. **Sky.** Two small tables say how much light comes through the air and how much is scattered many times. From these the graphics card draws the whole sky into round pictures, one without clouds and one with them. The clouds have depth: for each direction the light is followed through the layer. Only a twentieth of that picture is renewed each time. Dome, water, haze and the light on the boats all read from these pictures.
+2. **Water.** The twenty waves of the engine give the shape. On top lie two patches of small waves, each the sum of some ten thousand, worked out anew for each picture with a fast Fourier transform on the graphics card. How steep they are follows the wind. Boats, land and houses are drawn once more as seen from under the surface, in half the size, and the sea breaks that picture with its waves.
+3. **Tide.** The sea stays at height 0 of the picture. What goes up and down is the land with all that stands on it: by mean high water, where the coast line of the chart lies, minus the height of the water now.
+4. **Land.** Squares of 3200 m, cut into four again and again near the boat, down to a point every 6 m. Trees are flat drawings that turn to the eye, within 950 m.
+5. **Last step.** The picture has the full range of light. Bright places get a glow, and then it is fitted to the screen.
+6. **Slow computers.** Below 30 pictures a second something is left out every few seconds: dots, smooth edges, the mirror picture, trees, shadows, the small waves (`EASE` in `main.js`). Phones begin with fewer of them. `?low` in the address tries that, `?plain` the picture for graphics cards without the full range of light.
 
 ## The trip
 
@@ -74,6 +88,8 @@ Left and right (or A and D) steer. Space tacks. H: helmsman on or off. E: engine
 ## Checks
 
 `node tests/sim3d.js` lets six boats sail three trips without graphics: all must arrive, none may run aground, and each must need the time that the planner says, give or take 5 %. `node tests/fleets.js` does the same on 270 trips with winds from every side, `node tests/world.js` out in the world, and `node tests/open.js` in Edge or Chrome with the weather of the day.
+
+`node tests/tide.js` compares the water level with Kartverket's tables for eight places, and checks the service's answers and some other seas. `node tests/heaven.js` checks sun and moon against known dates, among them the eclipse of 12 August 2026, and the colours of the sky.
 
 `node tests/lights.js` checks the lights: rhythm, colour from thousands of places, how far they are seen, and that towards a light green stands to starboard of white and red to port.
 

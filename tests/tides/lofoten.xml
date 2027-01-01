@@ -1,0 +1,291 @@
+<tide>
+<locationdata>
+<location name="Kabelvåg" code="KAB" latitude="68.234000" longitude="14.568000" delay="0" factor="1.00" obsname="Kabelvåg" obscode="KAB" descr="Tides and observed water level from Kabelvåg"/>
+<reflevelcode>CD</reflevelcode>
+<data type="observation" unit="cm" qualityFlag="1" qualityClass="Quality High" qualityDescription="High quality data: It has been verified against measurements that the data represents physical conditions.">
+<waterlevel value="281.3" time="2026-12-31T17:00:00+00:00" flag="obs"/>
+<waterlevel value="275.9" time="2026-12-31T18:00:00+00:00" flag="obs"/>
+<waterlevel value="251.3" time="2026-12-31T19:00:00+00:00" flag="obs"/>
+<waterlevel value="215.9" time="2026-12-31T20:00:00+00:00" flag="obs"/>
+<waterlevel value="177.7" time="2026-12-31T21:00:00+00:00" flag="obs"/>
+<waterlevel value="144.9" time="2026-12-31T22:00:00+00:00" flag="obs"/>
+<waterlevel value="121.0" time="2026-12-31T23:00:00+00:00" flag="obs"/>
+<waterlevel value="111.9" time="2027-01-01T00:00:00+00:00" flag="obs"/>
+<waterlevel value="119.0" time="2027-01-01T01:00:00+00:00" flag="obs"/>
+<waterlevel value="142.4" time="2027-01-01T02:00:00+00:00" flag="obs"/>
+<waterlevel value="175.9" time="2027-01-01T03:00:00+00:00" flag="obs"/>
+<waterlevel value="213.4" time="2027-01-01T04:00:00+00:00" flag="obs"/>
+<waterlevel value="243.1" time="2027-01-01T05:00:00+00:00" flag="obs"/>
+<waterlevel value="257.1" time="2027-01-01T06:00:00+00:00" flag="obs"/>
+<waterlevel value="250.3" time="2027-01-01T07:00:00+00:00" flag="obs"/>
+<waterlevel value="228.1" time="2027-01-01T08:00:00+00:00" flag="obs"/>
+<waterlevel value="198.2" time="2027-01-01T09:00:00+00:00" flag="obs"/>
+<waterlevel value="170.7" time="2027-01-01T10:00:00+00:00" flag="obs"/>
+<waterlevel value="149.9" time="2027-01-01T11:00:00+00:00" flag="obs"/>
+<waterlevel value="138.3" time="2027-01-01T12:00:00+00:00" flag="obs"/>
+<waterlevel value="139.4" time="2027-01-01T13:00:00+00:00" flag="obs"/>
+<waterlevel value="155.8" time="2027-01-01T14:00:00+00:00" flag="obs"/>
+<waterlevel value="184.3" time="2027-01-01T15:00:00+00:00" flag="obs"/>
+<waterlevel value="217.3" time="2027-01-01T16:00:00+00:00" flag="obs"/>
+<waterlevel value="245.1" time="2027-01-01T17:00:00+00:00" flag="obs"/>
+</data>
+<data type="prediction" unit="cm" qualityFlag="1" qualityClass="Quality High" qualityDescription="High quality data: It has been verified against measurements that the data represents physical conditions.">
+<waterlevel value="279.0" time="2026-12-31T17:00:00+00:00" flag="pre"/>
+<waterlevel value="273.7" time="2026-12-31T18:00:00+00:00" flag="pre"/>
+<waterlevel value="248.2" time="2026-12-31T19:00:00+00:00" flag="pre"/>
+<waterlevel value="211.9" time="2026-12-31T20:00:00+00:00" flag="pre"/>
+<waterlevel value="174.6" time="2026-12-31T21:00:00+00:00" flag="pre"/>
+<waterlevel value="142.4" time="2026-12-31T22:00:00+00:00" flag="pre"/>
+<waterlevel value="118.7" time="2026-12-31T23:00:00+00:00" flag="pre"/>
+<waterlevel value="107.7" time="2027-01-01T00:00:00+00:00" flag="pre"/>
+<waterlevel value="113.6" time="2027-01-01T01:00:00+00:00" flag="pre"/>
+<waterlevel value="137.4" time="2027-01-01T02:00:00+00:00" flag="pre"/>
+<waterlevel value="174.0" time="2027-01-01T03:00:00+00:00" flag="pre"/>
+<waterlevel value="213.7" time="2027-01-01T04:00:00+00:00" flag="pre"/>
+<waterlevel value="244.8" time="2027-01-01T05:00:00+00:00" flag="pre"/>
+<waterlevel value="257.8" time="2027-01-01T06:00:00+00:00" flag="pre"/>
+<waterlevel value="250.4" time="2027-01-01T07:00:00+00:00" flag="pre"/>
+<waterlevel value="228.7" time="2027-01-01T08:00:00+00:00" flag="pre"/>
+<waterlevel value="202.2" time="2027-01-01T09:00:00+00:00" flag="pre"/>
+<waterlevel value="177.4" time="2027-01-01T10:00:00+00:00" flag="pre"/>
+<waterlevel value="156.9" time="2027-01-01T11:00:00+00:00" flag="pre"/>
+<waterlevel value="143.5" time="2027-01-01T12:00:00+00:00" flag="pre"/>
+<waterlevel value="142.1" time="2027-01-01T13:00:00+00:00" flag="pre"/>
+<waterlevel value="156.5" time="2027-01-01T14:00:00+00:00" flag="pre"/>
+<waterlevel value="184.6" time="2027-01-01T15:00:00+00:00" flag="pre"/>
+<waterlevel value="218.3" time="2027-01-01T16:00:00+00:00" flag="pre"/>
+<waterlevel value="247.2" time="2027-01-01T17:00:00+00:00" flag="pre"/>
+<waterlevel value="262.4" time="2027-01-01T18:00:00+00:00" flag="pre"/>
+<waterlevel value="259.2" time="2027-01-01T19:00:00+00:00" flag="pre"/>
+<waterlevel value="239.6" time="2027-01-01T20:00:00+00:00" flag="pre"/>
+<waterlevel value="210.2" time="2027-01-01T21:00:00+00:00" flag="pre"/>
+<waterlevel value="178.6" time="2027-01-01T22:00:00+00:00" flag="pre"/>
+<waterlevel value="150.3" time="2027-01-01T23:00:00+00:00" flag="pre"/>
+<waterlevel value="128.9" time="2027-01-02T00:00:00+00:00" flag="pre"/>
+<waterlevel value="118.5" time="2027-01-02T01:00:00+00:00" flag="pre"/>
+<waterlevel value="123.3" time="2027-01-02T02:00:00+00:00" flag="pre"/>
+<waterlevel value="144.2" time="2027-01-02T03:00:00+00:00" flag="pre"/>
+<waterlevel value="177.0" time="2027-01-02T04:00:00+00:00" flag="pre"/>
+<waterlevel value="213.0" time="2027-01-02T05:00:00+00:00" flag="pre"/>
+<waterlevel value="242.0" time="2027-01-02T06:00:00+00:00" flag="pre"/>
+<waterlevel value="255.8" time="2027-01-02T07:00:00+00:00" flag="pre"/>
+<waterlevel value="252.3" time="2027-01-02T08:00:00+00:00" flag="pre"/>
+<waterlevel value="235.3" time="2027-01-02T09:00:00+00:00" flag="pre"/>
+<waterlevel value="211.8" time="2027-01-02T10:00:00+00:00" flag="pre"/>
+<waterlevel value="187.1" time="2027-01-02T11:00:00+00:00" flag="pre"/>
+<waterlevel value="164.5" time="2027-01-02T12:00:00+00:00" flag="pre"/>
+<waterlevel value="148.0" time="2027-01-02T13:00:00+00:00" flag="pre"/>
+<waterlevel value="143.3" time="2027-01-02T14:00:00+00:00" flag="pre"/>
+<waterlevel value="154.0" time="2027-01-02T15:00:00+00:00" flag="pre"/>
+<waterlevel value="178.2" time="2027-01-02T16:00:00+00:00" flag="pre"/>
+<waterlevel value="208.6" time="2027-01-02T17:00:00+00:00" flag="pre"/>
+<waterlevel value="235.9" time="2027-01-02T18:00:00+00:00" flag="pre"/>
+<waterlevel value="252.0" time="2027-01-02T19:00:00+00:00" flag="pre"/>
+<waterlevel value="252.4" time="2027-01-02T20:00:00+00:00" flag="pre"/>
+<waterlevel value="237.5" time="2027-01-02T21:00:00+00:00" flag="pre"/>
+<waterlevel value="212.0" time="2027-01-02T22:00:00+00:00" flag="pre"/>
+<waterlevel value="182.7" time="2027-01-02T23:00:00+00:00" flag="pre"/>
+<waterlevel value="155.3" time="2027-01-03T00:00:00+00:00" flag="pre"/>
+<waterlevel value="134.2" time="2027-01-03T01:00:00+00:00" flag="pre"/>
+<waterlevel value="123.7" time="2027-01-03T02:00:00+00:00" flag="pre"/>
+<waterlevel value="127.8" time="2027-01-03T03:00:00+00:00" flag="pre"/>
+<waterlevel value="147.7" time="2027-01-03T04:00:00+00:00" flag="pre"/>
+<waterlevel value="179.7" time="2027-01-03T05:00:00+00:00" flag="pre"/>
+<waterlevel value="215.4" time="2027-01-03T06:00:00+00:00" flag="pre"/>
+<waterlevel value="245.3" time="2027-01-03T07:00:00+00:00" flag="pre"/>
+<waterlevel value="261.4" time="2027-01-03T08:00:00+00:00" flag="pre"/>
+<waterlevel value="260.4" time="2027-01-03T09:00:00+00:00" flag="pre"/>
+<waterlevel value="244.7" time="2027-01-03T10:00:00+00:00" flag="pre"/>
+<waterlevel value="219.9" time="2027-01-03T11:00:00+00:00" flag="pre"/>
+<waterlevel value="191.8" time="2027-01-03T12:00:00+00:00" flag="pre"/>
+<waterlevel value="165.2" time="2027-01-03T13:00:00+00:00" flag="pre"/>
+<waterlevel value="145.3" time="2027-01-03T14:00:00+00:00" flag="pre"/>
+<waterlevel value="138.4" time="2027-01-03T15:00:00+00:00" flag="pre"/>
+<waterlevel value="147.9" time="2027-01-03T16:00:00+00:00" flag="pre"/>
+<waterlevel value="171.6" time="2027-01-03T17:00:00+00:00" flag="pre"/>
+<waterlevel value="202.3" time="2027-01-03T18:00:00+00:00" flag="pre"/>
+<waterlevel value="231.0" time="2027-01-03T19:00:00+00:00" flag="pre"/>
+<waterlevel value="249.8" time="2027-01-03T20:00:00+00:00" flag="pre"/>
+<waterlevel value="253.2" time="2027-01-03T21:00:00+00:00" flag="pre"/>
+<waterlevel value="240.2" time="2027-01-03T22:00:00+00:00" flag="pre"/>
+<waterlevel value="214.7" time="2027-01-03T23:00:00+00:00" flag="pre"/>
+<waterlevel value="184.2" time="2027-01-04T00:00:00+00:00" flag="pre"/>
+<waterlevel value="155.4" time="2027-01-04T01:00:00+00:00" flag="pre"/>
+<waterlevel value="133.6" time="2027-01-04T02:00:00+00:00" flag="pre"/>
+<waterlevel value="123.3" time="2027-01-04T03:00:00+00:00" flag="pre"/>
+<waterlevel value="128.4" time="2027-01-04T04:00:00+00:00" flag="pre"/>
+<waterlevel value="150.3" time="2027-01-04T05:00:00+00:00" flag="pre"/>
+<waterlevel value="184.7" time="2027-01-04T06:00:00+00:00" flag="pre"/>
+<waterlevel value="223.2" time="2027-01-04T07:00:00+00:00" flag="pre"/>
+<waterlevel value="255.4" time="2027-01-04T08:00:00+00:00" flag="pre"/>
+<waterlevel value="272.7" time="2027-01-04T09:00:00+00:00" flag="pre"/>
+<waterlevel value="271.1" time="2027-01-04T10:00:00+00:00" flag="pre"/>
+<waterlevel value="252.3" time="2027-01-04T11:00:00+00:00" flag="pre"/>
+<waterlevel value="222.6" time="2027-01-04T12:00:00+00:00" flag="pre"/>
+<waterlevel value="189.0" time="2027-01-04T13:00:00+00:00" flag="pre"/>
+<waterlevel value="158.1" time="2027-01-04T14:00:00+00:00" flag="pre"/>
+<waterlevel value="136.2" time="2027-01-04T15:00:00+00:00" flag="pre"/>
+<waterlevel value="129.6" time="2027-01-04T16:00:00+00:00" flag="pre"/>
+<waterlevel value="141.2" time="2027-01-04T17:00:00+00:00" flag="pre"/>
+<waterlevel value="168.0" time="2027-01-04T18:00:00+00:00" flag="pre"/>
+<waterlevel value="202.0" time="2027-01-04T19:00:00+00:00" flag="pre"/>
+<waterlevel value="234.0" time="2027-01-04T20:00:00+00:00" flag="pre"/>
+<waterlevel value="255.1" time="2027-01-04T21:00:00+00:00" flag="pre"/>
+<waterlevel value="259.0" time="2027-01-04T22:00:00+00:00" flag="pre"/>
+<waterlevel value="244.0" time="2027-01-04T23:00:00+00:00" flag="pre"/>
+<waterlevel value="215.0" time="2027-01-05T00:00:00+00:00" flag="pre"/>
+<waterlevel value="180.8" time="2027-01-05T01:00:00+00:00" flag="pre"/>
+<waterlevel value="149.8" time="2027-01-05T02:00:00+00:00" flag="pre"/>
+<waterlevel value="127.7" time="2027-01-05T03:00:00+00:00" flag="pre"/>
+<waterlevel value="119.0" time="2027-01-05T04:00:00+00:00" flag="pre"/>
+<waterlevel value="128.0" time="2027-01-05T05:00:00+00:00" flag="pre"/>
+<waterlevel value="155.1" time="2027-01-05T06:00:00+00:00" flag="pre"/>
+<waterlevel value="194.9" time="2027-01-05T07:00:00+00:00" flag="pre"/>
+<waterlevel value="237.1" time="2027-01-05T08:00:00+00:00" flag="pre"/>
+<waterlevel value="270.5" time="2027-01-05T09:00:00+00:00" flag="pre"/>
+<waterlevel value="286.0" time="2027-01-05T10:00:00+00:00" flag="pre"/>
+<waterlevel value="279.6" time="2027-01-05T11:00:00+00:00" flag="pre"/>
+<waterlevel value="254.2" time="2027-01-05T12:00:00+00:00" flag="pre"/>
+<waterlevel value="217.3" time="2027-01-05T13:00:00+00:00" flag="pre"/>
+<waterlevel value="178.1" time="2027-01-05T14:00:00+00:00" flag="pre"/>
+<waterlevel value="144.3" time="2027-01-05T15:00:00+00:00" flag="pre"/>
+<waterlevel value="123.1" time="2027-01-05T16:00:00+00:00" flag="pre"/>
+<waterlevel value="120.3" time="2027-01-05T17:00:00+00:00" flag="pre"/>
+</data>
+<data type="weathereffect" unit="cm" qualityFlag="1" qualityClass="Quality High" qualityDescription="High quality data: It has been verified against measurements that the data represents physical conditions.">
+<waterlevel value="2.3" time="2026-12-31T17:00:00+00:00"/>
+<waterlevel value="2.2" time="2026-12-31T18:00:00+00:00"/>
+<waterlevel value="3.0" time="2026-12-31T19:00:00+00:00"/>
+<waterlevel value="3.9" time="2026-12-31T20:00:00+00:00"/>
+<waterlevel value="3.1" time="2026-12-31T21:00:00+00:00"/>
+<waterlevel value="2.5" time="2026-12-31T22:00:00+00:00"/>
+<waterlevel value="2.3" time="2026-12-31T23:00:00+00:00"/>
+<waterlevel value="4.2" time="2027-01-01T00:00:00+00:00"/>
+<waterlevel value="5.3" time="2027-01-01T01:00:00+00:00"/>
+<waterlevel value="5.0" time="2027-01-01T02:00:00+00:00"/>
+<waterlevel value="1.9" time="2027-01-01T03:00:00+00:00"/>
+<waterlevel value="-0.3" time="2027-01-01T04:00:00+00:00"/>
+<waterlevel value="-1.6" time="2027-01-01T05:00:00+00:00"/>
+<waterlevel value="-0.7" time="2027-01-01T06:00:00+00:00"/>
+<waterlevel value="-0.1" time="2027-01-01T07:00:00+00:00"/>
+<waterlevel value="-0.6" time="2027-01-01T08:00:00+00:00"/>
+<waterlevel value="-4.0" time="2027-01-01T09:00:00+00:00"/>
+<waterlevel value="-6.6" time="2027-01-01T10:00:00+00:00"/>
+<waterlevel value="-7.0" time="2027-01-01T11:00:00+00:00"/>
+<waterlevel value="-5.2" time="2027-01-01T12:00:00+00:00"/>
+<waterlevel value="-2.7" time="2027-01-01T13:00:00+00:00"/>
+<waterlevel value="-0.7" time="2027-01-01T14:00:00+00:00"/>
+<waterlevel value="-0.3" time="2027-01-01T15:00:00+00:00"/>
+<waterlevel value="-1.0" time="2027-01-01T16:00:00+00:00"/>
+<waterlevel value="-2.1" time="2027-01-01T17:00:00+00:00"/>
+</data>
+<data type="forecast" unit="cm" qualityFlag="1" qualityClass="Quality High" qualityDescription="High quality data: It has been verified against measurements that the data represents physical conditions.">
+<waterlevel value="226.7" time="2027-01-01T08:00:00+00:00" flag="forecast"/>
+<waterlevel value="199.2" time="2027-01-01T09:00:00+00:00" flag="forecast"/>
+<waterlevel value="175.4" time="2027-01-01T10:00:00+00:00" flag="forecast"/>
+<waterlevel value="156.9" time="2027-01-01T11:00:00+00:00" flag="forecast"/>
+<waterlevel value="144.5" time="2027-01-01T12:00:00+00:00" flag="forecast"/>
+<waterlevel value="141.1" time="2027-01-01T13:00:00+00:00" flag="forecast"/>
+<waterlevel value="154.5" time="2027-01-01T14:00:00+00:00" flag="forecast"/>
+<waterlevel value="183.6" time="2027-01-01T15:00:00+00:00" flag="forecast"/>
+<waterlevel value="219.3" time="2027-01-01T16:00:00+00:00" flag="forecast"/>
+<waterlevel value="250.2" time="2027-01-01T17:00:00+00:00" flag="forecast"/>
+<waterlevel value="266.4" time="2027-01-01T18:00:00+00:00" flag="forecast"/>
+<waterlevel value="260.2" time="2027-01-01T19:00:00+00:00" flag="forecast"/>
+<waterlevel value="238.6" time="2027-01-01T20:00:00+00:00" flag="forecast"/>
+<waterlevel value="210.2" time="2027-01-01T21:00:00+00:00" flag="forecast"/>
+<waterlevel value="180.6" time="2027-01-01T22:00:00+00:00" flag="forecast"/>
+<waterlevel value="153.3" time="2027-01-01T23:00:00+00:00" flag="forecast"/>
+<waterlevel value="129.9" time="2027-01-02T00:00:00+00:00" flag="forecast"/>
+<waterlevel value="116.5" time="2027-01-02T01:00:00+00:00" flag="forecast"/>
+<waterlevel value="120.3" time="2027-01-02T02:00:00+00:00" flag="forecast"/>
+<waterlevel value="141.2" time="2027-01-02T03:00:00+00:00" flag="forecast"/>
+<waterlevel value="177.0" time="2027-01-02T04:00:00+00:00" flag="forecast"/>
+<waterlevel value="211.0" time="2027-01-02T05:00:00+00:00" flag="forecast"/>
+<waterlevel value="241.0" time="2027-01-02T06:00:00+00:00" flag="forecast"/>
+<waterlevel value="252.8" time="2027-01-02T07:00:00+00:00" flag="forecast"/>
+<waterlevel value="248.3" time="2027-01-02T08:00:00+00:00" flag="forecast"/>
+<waterlevel value="233.3" time="2027-01-02T09:00:00+00:00" flag="forecast"/>
+<waterlevel value="210.8" time="2027-01-02T10:00:00+00:00" flag="forecast"/>
+<waterlevel value="187.1" time="2027-01-02T11:00:00+00:00" flag="forecast"/>
+<waterlevel value="163.5" time="2027-01-02T12:00:00+00:00" flag="forecast"/>
+<waterlevel value="149.0" time="2027-01-02T13:00:00+00:00" flag="forecast"/>
+<waterlevel value="145.3" time="2027-01-02T14:00:00+00:00" flag="forecast"/>
+<waterlevel value="156.0" time="2027-01-02T15:00:00+00:00" flag="forecast"/>
+<waterlevel value="181.2" time="2027-01-02T16:00:00+00:00" flag="forecast"/>
+<waterlevel value="208.6" time="2027-01-02T17:00:00+00:00" flag="forecast"/>
+<waterlevel value="235.9" time="2027-01-02T18:00:00+00:00" flag="forecast"/>
+<waterlevel value="251.0" time="2027-01-02T19:00:00+00:00" flag="forecast"/>
+<waterlevel value="253.4" time="2027-01-02T20:00:00+00:00" flag="forecast"/>
+<waterlevel value="237.5" time="2027-01-02T21:00:00+00:00" flag="forecast"/>
+<waterlevel value="209.0" time="2027-01-02T22:00:00+00:00" flag="forecast"/>
+<waterlevel value="177.7" time="2027-01-02T23:00:00+00:00" flag="forecast"/>
+<waterlevel value="150.3" time="2027-01-03T00:00:00+00:00" flag="forecast"/>
+<waterlevel value="129.2" time="2027-01-03T01:00:00+00:00" flag="forecast"/>
+<waterlevel value="117.7" time="2027-01-03T02:00:00+00:00" flag="forecast"/>
+<waterlevel value="121.8" time="2027-01-03T03:00:00+00:00" flag="forecast"/>
+<waterlevel value="140.7" time="2027-01-03T04:00:00+00:00" flag="forecast"/>
+<waterlevel value="172.7" time="2027-01-03T05:00:00+00:00" flag="forecast"/>
+<waterlevel value="210.4" time="2027-01-03T06:00:00+00:00" flag="forecast"/>
+<waterlevel value="240.3" time="2027-01-03T07:00:00+00:00" flag="forecast"/>
+<waterlevel value="256.4" time="2027-01-03T08:00:00+00:00" flag="forecast"/>
+<waterlevel value="255.4" time="2027-01-03T09:00:00+00:00" flag="forecast"/>
+<waterlevel value="240.7" time="2027-01-03T10:00:00+00:00" flag="forecast"/>
+<waterlevel value="214.9" time="2027-01-03T11:00:00+00:00" flag="forecast"/>
+<waterlevel value="189.8" time="2027-01-03T12:00:00+00:00" flag="forecast"/>
+<waterlevel value="162.2" time="2027-01-03T13:00:00+00:00" flag="forecast"/>
+<waterlevel value="140.3" time="2027-01-03T14:00:00+00:00" flag="forecast"/>
+<waterlevel value="133.4" time="2027-01-03T15:00:00+00:00" flag="forecast"/>
+<waterlevel value="143.9" time="2027-01-03T16:00:00+00:00" flag="forecast"/>
+<waterlevel value="166.6" time="2027-01-03T17:00:00+00:00" flag="forecast"/>
+<waterlevel value="198.3" time="2027-01-03T18:00:00+00:00" flag="forecast"/>
+<waterlevel value="225.0" time="2027-01-03T19:00:00+00:00" flag="forecast"/>
+<waterlevel value="242.8" time="2027-01-03T20:00:00+00:00" flag="forecast"/>
+<waterlevel value="246.2" time="2027-01-03T21:00:00+00:00" flag="forecast"/>
+<waterlevel value="235.2" time="2027-01-03T22:00:00+00:00" flag="forecast"/>
+<waterlevel value="207.7" time="2027-01-03T23:00:00+00:00" flag="forecast"/>
+<waterlevel value="175.2" time="2027-01-04T00:00:00+00:00" flag="forecast"/>
+<waterlevel value="143.4" time="2027-01-04T01:00:00+00:00" flag="forecast"/>
+<waterlevel value="120.6" time="2027-01-04T02:00:00+00:00" flag="forecast"/>
+<waterlevel value="109.3" time="2027-01-04T03:00:00+00:00" flag="forecast"/>
+<waterlevel value="116.4" time="2027-01-04T04:00:00+00:00" flag="forecast"/>
+<waterlevel value="138.3" time="2027-01-04T05:00:00+00:00" flag="forecast"/>
+<waterlevel value="171.7" time="2027-01-04T06:00:00+00:00" flag="forecast"/>
+<waterlevel value="208.2" time="2027-01-04T07:00:00+00:00" flag="forecast"/>
+<waterlevel value="241.4" time="2027-01-04T08:00:00+00:00" flag="forecast"/>
+<waterlevel value="259.7" time="2027-01-04T09:00:00+00:00" flag="forecast"/>
+<waterlevel value="259.1" time="2027-01-04T10:00:00+00:00" flag="forecast"/>
+<waterlevel value="239.3" time="2027-01-04T11:00:00+00:00" flag="forecast"/>
+<waterlevel value="207.6" time="2027-01-04T12:00:00+00:00" flag="forecast"/>
+<waterlevel value="176.0" time="2027-01-04T13:00:00+00:00" flag="forecast"/>
+<waterlevel value="145.1" time="2027-01-04T14:00:00+00:00" flag="forecast"/>
+<waterlevel value="125.2" time="2027-01-04T15:00:00+00:00" flag="forecast"/>
+<waterlevel value="117.6" time="2027-01-04T16:00:00+00:00" flag="forecast"/>
+<waterlevel value="128.2" time="2027-01-04T17:00:00+00:00" flag="forecast"/>
+<waterlevel value="155.0" time="2027-01-04T18:00:00+00:00" flag="forecast"/>
+<waterlevel value="190.0" time="2027-01-04T19:00:00+00:00" flag="forecast"/>
+<waterlevel value="224.0" time="2027-01-04T20:00:00+00:00" flag="forecast"/>
+<waterlevel value="245.1" time="2027-01-04T21:00:00+00:00" flag="forecast"/>
+<waterlevel value="249.0" time="2027-01-04T22:00:00+00:00" flag="forecast"/>
+<waterlevel value="234.0" time="2027-01-04T23:00:00+00:00" flag="forecast"/>
+<waterlevel value="206.0" time="2027-01-05T00:00:00+00:00" flag="forecast"/>
+<waterlevel value="170.8" time="2027-01-05T01:00:00+00:00" flag="forecast"/>
+<waterlevel value="138.8" time="2027-01-05T02:00:00+00:00" flag="forecast"/>
+<waterlevel value="117.7" time="2027-01-05T03:00:00+00:00" flag="forecast"/>
+<waterlevel value="109.0" time="2027-01-05T04:00:00+00:00" flag="forecast"/>
+<waterlevel value="117.0" time="2027-01-05T05:00:00+00:00" flag="forecast"/>
+<waterlevel value="143.1" time="2027-01-05T06:00:00+00:00" flag="forecast"/>
+<waterlevel value="183.9" time="2027-01-05T07:00:00+00:00" flag="forecast"/>
+<waterlevel value="226.1" time="2027-01-05T08:00:00+00:00" flag="forecast"/>
+<waterlevel value="260.5" time="2027-01-05T09:00:00+00:00" flag="forecast"/>
+<waterlevel value="276.0" time="2027-01-05T10:00:00+00:00" flag="forecast"/>
+<waterlevel value="270.6" time="2027-01-05T11:00:00+00:00" flag="forecast"/>
+<waterlevel value="244.2" time="2027-01-05T12:00:00+00:00" flag="forecast"/>
+<waterlevel value="209.3" time="2027-01-05T13:00:00+00:00" flag="forecast"/>
+<waterlevel value="170.1" time="2027-01-05T14:00:00+00:00" flag="forecast"/>
+<waterlevel value="136.3" time="2027-01-05T15:00:00+00:00" flag="forecast"/>
+<waterlevel value="115.1" time="2027-01-05T16:00:00+00:00" flag="forecast"/>
+<waterlevel value="111.3" time="2027-01-05T17:00:00+00:00" flag="forecast"/>
+</data>
+</locationdata>
+</tide>

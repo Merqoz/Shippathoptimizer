@@ -15,6 +15,33 @@ Heights of the land in the simulator: Copernicus DEM GLO-30, in squares of 50 m.
   all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability
   for any use of the Copernicus WorldDEM-30. https://dataspace.copernicus.eu
 
+Woods and towns in the simulator: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by
+  ESA WorldCover consortium, CC BY 4.0, in squares of 50 m. https://esa-worldcover.org
+Heights of the land in the simulator outside the frame, fetched from the internet: Terrain Tiles, Mapzen.
+  https://registry.opendata.aws/terrain-tiles. What they are made of:
+  ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards
+  1043681, 1559691, and 1542736; Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017; Austria terrain data
+  © offene Daten Österreichs - Digitales Geländemodell (DGM) Österreich; Canada terrain data contains information licensed under the
+  Open Government Licence - Canada; Europe terrain data produced using Copernicus data and information funded by the European Union -
+  EU-DEM layers; Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; Mexico terrain data source: INEGI,
+  Continental relief, 2016; New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand
+  Government (All rights reserved); Norway terrain data © Kartverket; United Kingdom terrain data © Environment Agency copyright and/or
+  database right 2015. All rights reserved; United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the
+  U.S. Geological Survey.
+
+Height of the water in the simulator: Neaps tide database, https://github.com/openwatersio/tide-database, which holds
+  Hart-Davis, M., Dettmering, D., Seitz, F. (2025), TICON-4: TIdal CONstants based on GESLA-4 sea-level records, SEANOE,
+  https://doi.org/10.17882/109129, CC BY 4.0 (2,323 stations); Kartverket, CC BY 4.0 (33 stations); NOAA, public domain (1,246);
+  Canadian Hydrographic Service (10). Modified: see https://github.com/openwatersio/tide-database#modifications-to-source-data,
+  and for this app very small parts were left out and the rest rounded. Stations that may not be used for everything are not in it.
+  Worked out with the Neaps tide predictor, https://github.com/openwatersio/neaps. MIT licence, printed further down.
+  Tide zones between Bergen and Haugesund, and the forecast of the water level in Norway: Kartverket, CC BY 4.0.
+  https://vannstand.kartverket.no. Three places were worked out from its tables for 2027.
+
+Stars in the simulator: d3-celestial by Olaf Frohn, https://github.com/ofrohn/d3-celestial, BSD licence, printed further down.
+  Where sun, moon and planets stand: formulas after Paul Schlyter. The colours of the sky: after Sebastien Hillaire, 2020.
+  The small waves: after Jerry Tessendorf, and how steep they are after Charles Cox and Walter Munk.
+
 3D pictures in the simulator: three.js, https://threejs.org, MIT licence, printed further down.
 
 Towns with a port: UN/LOCODE, https://unece.org/trade/uncefact/unlocode, through https://github.com/datasets/un-locode
@@ -166,3 +193,45 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+----------------------------------------------------------------------
+Neaps tide predictor and tide database
+
+The MIT License (MIT)
+
+Copyright (c) 2019 Kevin Miller
+Copyright (c) 2025 Brandon Keepers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----------------------------------------------------------------------
+d3-celestial (the list of stars)
+
+Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

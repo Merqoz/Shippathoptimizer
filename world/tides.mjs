@@ -1,11 +1,13 @@
-/* The tide stations of the world for the simulator: node tides.mjs <out folder>      (first: npm install @neaps/tide-database@0.10.20260924)
+/* The tide stations of the world for the simulator: node tides.mjs <out folder> <folder with the tables of world/levels.py>
+ * first: npm install @neaps/tide-database@0.10.20260924 @neaps/tide-predictor@0.11.0
  *
  * Source: the Neaps tide database (MIT), which collects the tides that the authorities and universities have measured: TICON-4 (CC BY 4.0), NOAA (free), Kartverket (CC BY 4.0) and
  * the Canadian Hydrographic Service. Stations that may not be used for everything are left out.
  *
  * tides.js: window.TIDES = { names, data }. data: gzip, base64, JSON: [[name, country, latitude, longitude, [highest tide, mean high water of spring tides, mean high water, lowest tide, zero of the chart: cm from mean sea level],
- * the name of the chart's zero, [part, height in mm, place in its swing in tenths of a degree (Greenwich), ...]], ...]. "names" are the parts of the tide (M2, S2 ...). Very small parts are left out: under 3 mm, or under a thousandth of the whole tide. */
-import { stations } from '@neaps/tide-database'; import fs from 'node:fs'; import zlib from 'node:zlib';
+ * the name of the chart's zero, [part, height in mm, place in its swing in tenths of a degree (Greenwich), ...]], ...]. "zones": the tide zones of Kartverket between Bergen and Haugesund: [[station, minutes later, factor, latitude, longitude], ...], one for every 6 km.
+ * "names" are the parts of the tide (M2, S2 ...). Very small parts are left out: under 3 mm, or under a thousandth of the whole tide. */
+import { stations } from '@neaps/tide-database'; import { createTidePredictor } from '@neaps/tide-predictor'; import fs from 'node:fs'; import zlib from 'node:zlib';
 const names = [], id = n => { let i = names.indexOf(n); if (i < 0) i = names.push(n) - 1; return i; }, out = [];
 // Kartverket counts the yearly swing from the day when the sun is nearest, and the daily one from midnight
 const SAME = { SA_KV: ['SA', 283.2], S1_KV: ['S1', 180], LAM2: ['LAMBDA2', 0], RHO: ['RHO1', 0] }, NOT = /_KV$|^ALP1$|^BET1$/;
@@ -15,6 +17,18 @@ for (const s of stations) {
   const cm = v => Math.round((v - msl) * 100), springs = d.MHWS ?? d.MHHW ?? d.MHW ?? d.HAT, high = d.MHW ?? springs, zero = d[s.chart_datum] ?? d.CD ?? d.LAT; if (d.HAT - d.LAT > 20 || cm(d.HAT) < 0 || cm(d.LAT) > 0) { console.log('odd, left out', s.name, s.country, JSON.stringify(d)); continue; }
   out.push([s.name, s.country_code, +s.latitude.toFixed(4), +s.longitude.toFixed(4), [cm(d.HAT), cm(springs), cm(high), cm(d.LAT), cm(zero)], s.chart_datum === 'LAT' ? '' : s.chart_datum || '', parts.flatMap(c => [id(c.name.toUpperCase()), Math.round(c.amplitude * 1000), Math.round(((c.phase % 360) + 360) % 360 * 10) % 3600])]);
 }
-out.sort((a, b) => b[2] - a[2] || a[3] - b[3]); const raw = JSON.stringify(out), data = zlib.gzipSync(raw, { level: 9 }).toString('base64');
-fs.writeFileSync(process.argv[2] + '/tides.js', `// Tide stations of the world: how the sea rises and falls there. Source: Neaps tide database (MIT) with TICON-4 (CC BY 4.0), NOAA, Kartverket (CC BY 4.0) and the Canadian Hydrographic Service. Made by world/tides.mjs\nwindow.TIDES={names:${JSON.stringify(names)},data:"${data}"};\n`);
-console.log(out.length, 'stations,', names.length, 'parts,', Math.round(out.reduce((n, s) => n + s[6].length / 3, 0) / out.length * 10) / 10, 'on average,', raw.length >> 10, 'kB, packed', data.length >> 10, 'kB'); console.log(names.join(' '));
+// ---- three places of Kartverket that are not in the collection: their parts are worked out from the official table of one year (least squares)
+const code = new Map(), T = process.argv[3], load = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(T + '/' + f))), marks = t => Object.fromEntries([...t.matchAll(/<reflevel code="([^"]+)" value="([-\d.]+)"/g)].map(q => [q[1], q[2] / 100])), zones = []; if (T) {
+  const files = fs.readdirSync(T).filter(f => f.endsWith('.json.gz')), like = stations.find(s => s.name === 'Leirvik' && s.country_code === 'NO').harmonic_constituents.filter(c => !NOT.test(c.name) || SAME[c.name]).map(c => (SAME[c.name] || [c.name])[0]);
+  for (const [c, file, name, lat, lon] of [['SUN', 'SUN_0_100', 'Sunnøya', 59.9083, 5.068], ['ROJ', 'ROJ_0_100', 'Rosendal', 59.99, 6.0], ['HAO', 'HAO_0_102', 'Hauskjevågen', 59.4136, 5.268]]) {
+    const d = load(file + '.json.gz'), k = +d.zone.factor, L = marks(d.levels), at = d.table.filter((_, i) => i % 3 === 0).map(([t, v]) => [new Date(t), v / 100 / k]), from = at[0][0], m = like.length * 2 + 1, X = at.map(() => new Float64Array(m).fill(1)); like.forEach((name, i) => [0, 90].forEach((phase, j) => { const p = createTidePredictor([{ name, amplitude: 1, phase }]); at.forEach(([t], r) => { X[r][2 * i + j + 1] = p.getWaterLevelAtTime({ time: t }).level; }); }));
+    const A = Array.from({ length: m }, () => new Float64Array(m + 1)); X.forEach((x, r) => { for (let i = 0; i < m; i++) { for (let j = 0; j < m; j++) A[i][j] += x[i] * x[j]; A[i][m] += x[i] * at[r][1]; } }); for (let i = 0; i < m; i++) { let b = i; for (let r = i; r < m; r++) if (Math.abs(A[r][i]) > Math.abs(A[b][i])) b = r; [A[i], A[b]] = [A[b], A[i]]; for (let r = 0; r < m; r++) if (r !== i) { const f = A[r][i] / A[i][i]; if (f) for (let j = i; j <= m; j++) A[r][j] -= f * A[i][j]; } } const w = A.map((a, i) => a[m] / a[i]);
+    const parts = like.map((name, i) => ({ name, amplitude: Math.hypot(w[2 * i + 1], w[2 * i + 2]), phase: Math.atan2(w[2 * i + 2], w[2 * i + 1]) * 180 / Math.PI })).filter(c => c.amplitude >= 0.002).sort((a, b) => b.amplitude - a.amplitude), p = createTidePredictor(parts), e = at.map(([t, v]) => v - w[0] - p.getWaterLevelAtTime({ time: t }).level); console.log(name, 'parts', parts.length, 'middle', w[0].toFixed(3), 'official', (L.MSL / k).toFixed(3), 'typical difference cm', (Math.sqrt(e.reduce((s, v) => s + v * v, 0) / e.length) * 100).toFixed(2), 'largest', (Math.max(...e.map(Math.abs)) * 100).toFixed(1));
+    const cm = v => Math.round((v - L.MSL) / k * 100); code.set(c, name); out.push([name, 'NO', lat, lon, [cm(L.HAT), cm(L.MHWS), cm(L.MHW), cm(L.LAT), cm(0)], 'CD', parts.flatMap(c => [id(c.name.toUpperCase()), Math.round(c.amplitude * 1000), Math.round(((c.phase % 360) + 360) % 360 * 10) % 3600])]);
+  }
+  for (const [c, name] of [['BGO', 'Bergen'], ['BOH', 'Bøfjorden'], ['LEH', 'Leirvik'], ['SVG', 'Stavanger']]) code.set(c, name);
+}
+out.sort((a, b) => b[2] - a[2] || a[3] - b[3]); if (T) for (const [, , lat, lon, z] of JSON.parse(fs.readFileSync(T + '/places.json', 'utf8'))) if (z) zones.push([out.findIndex(s => s[1] === 'NO' && s[0] === code.get(z[1])), +z[2], +z[3], +lat.toFixed(4), +lon.toFixed(4)]);
+if (zones.some(z => z[0] < 0)) throw new Error('a zone without its station'); const raw = JSON.stringify(out), data = zlib.gzipSync(raw, { level: 9 }).toString('base64');
+fs.writeFileSync(process.argv[2] + '/tides.js', `// Tide stations of the world: how the sea rises and falls there. Source: Neaps tide database (MIT) with TICON-4 (CC BY 4.0), NOAA, Kartverket (CC BY 4.0) and the Canadian Hydrographic Service. Made by world/tides.mjs\nwindow.TIDES={names:${JSON.stringify(names)},zones:${JSON.stringify(zones)},data:"${data}"};\n`);
+console.log(out.length, 'stations,', zones.length, 'places in zones,', names.length, 'parts,', Math.round(out.reduce((n, s) => n + s[6].length / 3, 0) / out.length * 10) / 10, 'on average,', raw.length >> 10, 'kB, packed', data.length >> 10, 'kB'); console.log(names.join(' '));

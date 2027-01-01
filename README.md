@@ -24,12 +24,17 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 - **Your boat:** photo, draft, mast height and polar. It reads a polar from a CSV file or from a picture of the graph.
 - **How sure:** checks each trip against 30 versions of the forecast.
 - **Sail in 3D:** a simulator where you sail the trip in real time, in the wind and waves of the forecast. Five ghost boats sail the five routes beside you. Steer yourself, or let the helmsman do it.
+- **Water level in 3D:** how high the sea stands now, in metres above the zero of the chart, with the next high and low water. The sea falls and rises along the shore. In Norway it is Kartverket's forecast, elsewhere it is worked out from the nearest tide stations.
 - **Lights at night in 3D:** lighthouses, lanterns and buoys stand where they really stand. In the dark each blinks in its own rhythm, in the colour that it has from where your boat is.
 - **Other ships in 3D:** car ferries on their real lines, cargo ships, fishing boats and small boats. A card tells who keeps clear, which rule says so, and what to do.
 
-![Your boat with the ghost boats around it in a narrow sound south of Bergen, and a cargo ship ahead. A card says that you keep clear, and why](docs/simulator.jpg)
+![Your boat and a ghost boat under sail in front of a cargo ship. A card says that she keeps clear of you, and why, and another one shows the water level](docs/simulator.jpg)
 
-![Leaving Haugesund at night in the simulator: the lights Sjursholmen and Tonjerskjærene gleam red and green on the water, the houses have lit windows, and signs tell the colour, rhythm and distance of each light](docs/night.jpg)
+![The boats lie still in Bergen. Houses stand on the slopes where the town really is, and a card shows that the water is 1.42 m above the zero of the chart and still rising](docs/bergen.jpg)
+
+![The same shore at low water and at high water: brown seaweed and grey barnacles come out of the sea, and a black edge marks high water](docs/tide.jpg)
+
+![Leaving Haugesund at night in the simulator: three lights gleam green, red and white on the water, and signs tell the colour, rhythm and distance of each](docs/night.jpg)
 
 ![The map with the symbols of a sea chart. The light Ryvarden was clicked: its white, red and green sectors cover the water, and a card tells what it does](docs/marks.png)
 
@@ -41,7 +46,7 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 
 ![A trip from Bergen to Haugesund with a night in Klokkarvik](docs/night-stops.png)
 
-Outside the frame between Bergen and Haugesund the app knows only the coast. It keeps away from land, but not from shallows, rocks and bridges, and it leaves out the tide.
+Outside the frame between Bergen and Haugesund the app knows only the coast. It keeps away from land, but not from shallows, rocks and bridges, and it leaves out the tidal stream. The simulator shows the water level there too.
 
 The full guide is in [README.txt](README.txt).
 
@@ -51,7 +56,11 @@ Plan a trip and press **Sail in 3D** on the map. The arrow keys turn the wheel, 
 
 Other ships are at sea too, made up but on real ferry lines and in real fairways. When you and a ship come too close, a card tells who keeps clear, by which rule, and what to do. The ships, the ghosts and the helmsman all follow the same rules: the international ones (COLREG), and in Norway rule 44, by which small boats keep clear of ferries and other bigger ships in narrow water.
 
-The lights and marks come from the same lists as on the map. A light is seen no further than it carries in clear weather, only when it stands above the horizon, and not through a hill. Its colour is that of the sector the boat is in, from the list of lights. When you head for a light with sectors and see red or green, the sign tells to which side the white one lies. Houses round the harbours are made up.
+The lights and marks come from the same lists as on the map. A light is seen no further than it carries in clear weather, only when it stands above the horizon, and not through a hill. Its colour is that of the sector the boat is in, from the list of lights. When you head for a light with sectors and see red or green, the sign tells to which side the white one lies. 
+
+The water level comes from tide stations: 3,596 in the world, and Kartverket's tide zones between Bergen and Haugesund. In eight places in Norway it was at most about 3 cm from Kartverket's own tables. Wind and air pressure move the sea too. In Norway, and with internet, the simulator asks Kartverket for the forecast that has this in it. In the picture the sea stays where it is, and the land with all that stands on it goes up and down.
+
+Sun, moon, stars and planets stand where they really are. Between Bergen and Haugesund hills, woods and towns are where they are in nature, in squares of 50 m. Elsewhere the hills come from the internet and the woods are made up. Single trees and houses are made up everywhere, and so are the clouds.
 
 It is an add-on in a folder of its own, [app/addons/sim3d](app/addons/sim3d/README.md), and the planner works without it. Inside there are two parts that do not mix: an engine without graphics, which knows the wind, the waves and how the boats move, and a 3D view with [three.js](https://threejs.org), which draws what the engine says. It is for fun and practice, not for navigation.
 

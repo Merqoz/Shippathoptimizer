@@ -58,8 +58,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the route calculation
-        run: node tests/known.js
+      - name: Check the route calculation, the tide and the sky
+        run: |
+          node tests/known.js; if ($LASTEXITCODE) { exit 1 }
+          node tests/tide.js; if ($LASTEXITCODE) { exit 1 }
+          node tests/heaven.js
 
       - name: Get the weather
         shell: powershell

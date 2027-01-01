@@ -1,0 +1,31 @@
+/* The small waves, from 9 metres down to 4 centimetres, which give the water its skin. The engine knows nothing of them: no boat feels them.
+ *
+ * Two square patches of sea, each the sum of some ten thousand waves that run at their real speed (gravity and surface tension), worked out anew for every picture by the graphics card
+ * (after J. Tessendorf; the sum is a fast Fourier transform). The patches fit together at the edges. What comes out is how the surface leans: red, green for the small patch, blue, alpha for the large one.
+ * Both are scaled so that they lean by 1 on average; the shader of the sea makes them as rough as the wind is strong there. The wind blows along the first axis. */
+(function (SIM) {
+  'use strict';
+
+  SIM.makeRipples = function (THREE, gl, air, n = 256) {
+    const { pass, half } = air, SMALL = 4.7, LARGE = 29, LOOP = 3200, r = SIM.random(41), gauss = () => Math.sqrt(-2 * Math.log(1 - r() * 0.999999)) * Math.cos(2 * Math.PI * r()), full = gl.extensions.has('EXT_color_buffer_float'), kind = { type: full ? THREE.FloatType : THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
+    // the waves of a patch at rest: for every step along and across the wind a random height and place in the swing. Short ones spread out more
+    function rest(size, longest, shortest, narrow) {
+      const a = new Float64Array(n * n * 2), f = i => (i < n / 2 ? i : i - n) * 2 * Math.PI / size; let all = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = f(i), y = f(j), k = Math.hypot(x, y), p = gauss(), q = gauss(); if (k < 2 * Math.PI / longest || k > 2 * Math.PI / shortest) continue; const c = Math.cos(Math.atan2(y, x) / 2), e = Math.exp(-((k * shortest / (2 * Math.PI)) ** 4)), s = Math.pow(k, -2) * Math.pow(c * c, narrow / 2) * Math.sqrt(e), o = (j * n + i) * 2; a[o] = p * s; a[o + 1] = q * s; all += (a[o] ** 2 + a[o + 1] ** 2) * k * k; }
+      const u = 1 / Math.sqrt(all), t = new Float32Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i, m = ((n - j) % n) * n + (n - i) % n; t[4 * o] = a[2 * o] * u; t[4 * o + 1] = a[2 * o + 1] * u; t[4 * o + 2] = a[2 * m] * u; t[4 * o + 3] = -a[2 * m + 1] * u; } const x = new THREE.DataTexture(t, n, n, THREE.RGBAFormat, THREE.FloatType); x.minFilter = x.magFilter = THREE.NearestFilter; x.needsUpdate = true; return x;
+    }
+    const A = new THREE.WebGLRenderTarget(n, n, kind), B = new THREE.WebGLRenderTarget(n, n, kind), out = new THREE.WebGLRenderTarget(n, n, { ...half, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }); Object.assign(out.texture, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 });
+    const run = pass.mat(`uniform highp sampler2D tA, tB; uniform float uClock; vec2 wave(vec4 h, vec2 k) { float l = length(k); if (l < 1e-5) return vec2(0.0); float w = sqrt(9.81 * l + 7.4e-5 * l * l * l), step1 = ${(2 * Math.PI / LOOP).toExponential(8)}; w = floor(w / step1 + 0.5); float t = fract(w * (uClock / ${LOOP}.0)) * 6.28318531, c = cos(t), s = sin(t); vec2 a = vec2(h.x * c + h.y * s, -h.x * s + h.y * c) + vec2(h.z * c - h.w * s, h.z * s + h.w * c); return vec2(-a.x * k.y - a.y * k.x, a.x * k.x - a.y * k.y) * 0.70710678; }
+      void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec2 i = vec2(p); i -= step(${n / 2}.0, i) * ${n}.0; gl_FragColor = vec4(wave(texelFetch(tA, p, 0), i * ${(2 * Math.PI / SMALL).toFixed(7)}), wave(texelFetch(tB, p, 0), i * ${(2 * Math.PI / LARGE).toFixed(7)})); }`, { tA: { value: rest(SMALL, 1.6, 0.045, 2.2) }, tB: { value: rest(LARGE, 9, 0.9, 5) }, uClock: { value: 0 } });
+    const turn = pass.mat(`uniform highp sampler2D tIn; uniform float uPart; uniform int uDown; void main() { ivec2 p = ivec2(gl_FragCoord.xy); float i = float(uDown == 1 ? p.y : p.x), h = uPart * 0.5; int e = int(floor(i / uPart) * h + mod(i, h)), o = e + ${n / 2}; vec4 a = texelFetch(tIn, uDown == 1 ? ivec2(p.x, e) : ivec2(e, p.y), 0), b = texelFetch(tIn, uDown == 1 ? ivec2(p.x, o) : ivec2(o, p.y), 0); float t = 6.28318531 * i / uPart, c = cos(t), s = sin(t); gl_FragColor = a + vec4(b.x * c - b.y * s, b.x * s + b.y * c, b.z * c - b.w * s, b.z * s + b.w * c); }`, { tIn: { value: null }, uPart: { value: 2 }, uDown: { value: 0 } });
+    const copy = pass.mat('uniform highp sampler2D tIn; void main() { gl_FragColor = texelFetch(tIn, ivec2(gl_FragCoord.xy), 0); }', { tIn: { value: null } });
+    return { texture: out.texture, SMALL, LARGE, n, update(clock) { run.uniforms.uClock.value = ((clock % LOOP) + LOOP) % LOOP; pass.run(run, A); let from = A, to = B; for (let down = 0; down < 2; down++) for (let part = 2; part <= n; part *= 2) { turn.uniforms.tIn.value = from.texture; turn.uniforms.uPart.value = part; turn.uniforms.uDown.value = down; pass.run(turn, to); [from, to] = [to, from]; } copy.uniforms.tIn.value = from.texture; pass.run(copy, out); } };
+  };
+
+  /* The pattern of waves that a hull draws behind it (after Lord Kelvin): the same for every boat, only its size grows with the square of the speed. One picture, drawn once:
+   * across: from the middle of the wake to the side, along: from the bow backwards, both counted in lengths of the wave that runs along with the boat. red, green: how the surface leans sideways and along, blue: height */
+  SIM.makeKelvin = function (THREE, gl, air) {
+    const { pass, half } = air, t = new THREE.WebGLRenderTarget(256, 512, { ...half, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }); t.texture.anisotropy = 4;
+    pass.run(pass.mat(`void main() { float x = vUv.x * 5.0, y = vUv.y * 12.0 + 0.02, h = 0.0, u = 0.0, v = 0.0; const int N = 480; for (int i = 0; i < N; i++) { float a = (float(i) + 0.5) / float(N) * 2.9 - 1.45, c = cos(a), s = sin(a), k = 6.28318531 / (c * c), p = k * (y * c + x * s), w = exp(-0.080 * k) * (1.0 / c) * smoothstep(1.45, 1.10, abs(a)); h += w * sin(p); float q = w * cos(p) * k; u += q * s; v += q * c; }
+      float edge = smoothstep(0.05, -0.02, x - 0.3535 * y - 0.18), old = exp(-y * 0.10) * smoothstep(0.0, 0.25, y) * smoothstep(12.0, 9.0, y) * smoothstep(5.0, 4.5, x); gl_FragColor = vec4(vec3(u, v, h) * edge * old / float(N), 1.0); }`), t); return t.texture;
+  };
+})(window.SIM = window.SIM || {});

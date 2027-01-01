@@ -211,16 +211,41 @@ THE SIMULATOR
     the white one lies. The small map shows the marks with the symbols of a chart.
     The lights blink as in nature, also when the clock of the trip runs faster.
 
+  The height of the water
+    The box under the list of boats tells how high the sea stands now, in metres above the zero of the
+    chart, whether it rises or falls, and when the next high or low water comes. The curve shows six hours
+    back and eighteen hours ahead: point at it to read time and height. Click on the top line to fold the
+    box up or open it. On a phone it is folded up at first.
+    The depths in the chart are counted from the same zero. So where the chart says 5 m and the box says
+    1.2 m, there are 6.2 m of water. Between Bergen and Haugesund the box also tells how much water there
+    is at least under your keel.
+    In the picture the sea falls and rises along the shore. At low water you see brown seaweed on the rocks,
+    above it grey barnacles, and a black edge that marks high water. In the harbour at the start and at the
+    end stands a pole with a scale: read the height where the water cuts it.
+    How true is it? The tide is worked out from some 3,600 tide stations in the world, and between Bergen
+    and Haugesund from Kartverket's tide zones. In eight places in Norway it was never more than about 3 cm
+    from Kartverket's own tables when we tried it. But wind and air pressure also move the sea, often by some
+    decimetres. In Norway, and with internet, the app asks Kartverket for the forecast that has this in it.
+    The box tells which of the two you see, and how far away the tide station is. Far from a station, or
+    on the other side of a narrow sound, it is only rough.
+
+  Sky and light
+    Sun, moon, stars and the bright planets stand where they really stand at that hour, and the moon is as
+    full as in nature. A night without a moon is dark. The clouds are made up: more of them in strong wind.
+    "Night" by day shows the sky of the nearest midnight.
+
   How true is it?
     The boats sail as fast as your polar says, so the ghosts need nearly the same time as the plan.
     Wind, waves and current are those of the forecast. The gusts are made up around it: the dark patches
     on the water. The waves in fjords are estimated, as in the planner.
-    Between Bergen and Haugesund the coast and the heights of the hills are real. Elsewhere the coast is
-    real, but the hills are made up. The ports are real, but their houses are made up. No bridges yet.
+    Between Bergen and Haugesund the coast, the hills, the woods and the towns are where they are in nature,
+    in squares of 50 m. Elsewhere the coast is real, and with internet the hills too, but the woods are made
+    up. The single trees and houses are made up everywhere. No bridges yet.
     The other ships are not the real ones that are out there now, and the ferries do not follow a timetable.
     A real helmsman also uses his eyes, the radio and good sense. Learn the rules from the official text.
     In a plan with night stops you sail the part that the timeline stands on.
-  An older computer or phone may be slow. The picture then gets coarser by itself.
+  An older computer or phone may be slow. The picture then leaves things out by itself: first it gets a
+  little coarser, then the mirror images in the water go, then some of the trees.
   If it says that the browser cannot draw 3D pictures: open the settings of the browser, go to System, switch
   on graphics acceleration, and start the browser again.
 
