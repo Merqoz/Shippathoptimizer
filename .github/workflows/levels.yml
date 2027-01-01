@@ -1,0 +1,23 @@
+# Gets the tide zones and the tables of Kartverket between Bergen and Haugesund, for world/tides.mjs. Runs only when its program changes, or by hand.
+name: Tide tables
+on:
+  push:
+    branches: [tides]
+    paths: ['world/levels.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  look:
+    name: Get the tables
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -o pipefail; mkdir -p out; python3 world/levels.py out 2>&1 | tee out/log.txt
+      - name: Put it on its own branch
+        if: always()
+        run: |
+          cd out && git init -q -b tide-tables && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Tide tables"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" tide-tables
