@@ -1,42 +1,25 @@
-# For now only: how does the simulator look and run on other machines? The pictures and words go to the branch probe-out.
+# For now only: what does each part of the simulator cost on a real graphics card? The words go to the branch probe-out.
 name: Simulator on other machines
 on:
   push:
     branches: [sim3d]
-    paths: ['.github/workflows/look.yml']
+    paths: ['.github/workflows/look.yml', 'tests/parts.js']
 permissions:
   contents: write
 jobs:
-  look:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-latest, browser: chrome, size: small, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit' }
-          - { os: macos-latest, browser: chrome, size: large, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit --window-size=1920,1180' }
-    name: ${{ matrix.browser }} on ${{ matrix.os }}, ${{ matrix.size }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+  parts:
+    name: Parts on a Mac
+    runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - shell: bash
         run: |
-          mkdir -p out; node tests/look.js out ${{ matrix.browser }} ${{ matrix.more }} 2>&1 | tee out/log.txt
-      - uses: actions/upload-artifact@v7
+          mkdir -p out old; git fetch -q --depth 1 origin main && git archive FETCH_HEAD | tar -x -C old
+          echo "== the version that is online now" | tee out/log.txt; node tests/parts.js old/app --use-angle=metal 2>&1 | tee -a out/log.txt
+          echo "== the new one" | tee -a out/log.txt; node tests/parts.js app --use-angle=metal 2>&1 | tee -a out/log.txt
+      - name: Keep the words
         if: always()
-        with:
-          name: ${{ matrix.os }}-${{ matrix.browser }}-${{ matrix.size }}
-          path: out
-  keep:
-    name: Keep the pictures
-    needs: look
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: all
-      - run: |
-          cd all && git init -q -b probe-out && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "The simulator on other machines"
+        run: |
+          cd out && git init -q -b probe-out && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "What the parts cost"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" probe-out
