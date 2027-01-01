@@ -31,7 +31,7 @@
 
 <aside id="fleet" aria-label="The boats"><table><colgroup><col style="width:40px"><col><col style="width:62px"><col style="width:62px"></colgroup><thead><tr><th scope="col" colspan="2">Boat</th><th scope="col">To go</th><th scope="col" title="How far the boat is ahead of you or behind you, in time">Time</th></tr></thead><tbody id="order"></tbody></table></aside>
 <aside id="water" aria-label="Water level" hidden>
-  <button type="button" id="wFlip" aria-expanded="true" title="Height of the water above the zero of the chart. The depths in the chart are counted from that zero"><span class="name">Water level</span><svg id="wArrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l4.500 5.500H7.600V11H4.400V6.500H1.500z" fill="currentColor"/></svg><b id="wNow"></b><span id="wWay"></span><span id="wPace"></span></button>
+  <button type="button" id="wFlip" aria-expanded="false" title="Height of the water above the zero of the chart. The depths in the chart are counted from that zero"><span class="name">Water level</span><svg id="wArrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l4.500 5.500H7.600V11H4.400V6.500H1.500z" fill="currentColor"/></svg><b id="wNow"></b><span id="wWay"></span><span id="wPace"></span></button>
   <canvas id="wCurve" role="img"></canvas>
   <p id="wNext"></p><p id="wKeel"></p><small id="wFrom"></small>
 </aside>
@@ -84,6 +84,8 @@
 <script src="data/stars.js"></script>
 <script src="view/air.js"></script>
 <script src="view/glow.js"></script>
+<script src="view/foam.js"></script>
+<script src="view/spray.js"></script>
 <script src="view/ripple.js"></script>
 <script src="view/mirror.js"></script>
 <script src="view/sea.js"></script>

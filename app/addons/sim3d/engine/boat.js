@@ -1,7 +1,8 @@
 /* How a sailboat moves. No graphics in here.
  *
  * The speed comes from the same polar as in the planner, so a boat in the simulator needs the same time as the plan says. Around that: she needs time to pick up
- * speed and to slow down, she turns with the rudder only while she moves, she heels, slides a little sideways, rolls and pitches in the waves, and stops on the ground.
+ * speed and to slow down, she turns with the rudder only while she moves, she heels, slides a little sideways, and stops on the ground. Waves lift her, push her uphill and downhill, turn her a
+ * little off her course, and make her pitch and roll: each motion is a spring with a time of its own, which follows from her size.
  *
  * Steer her with  boat.rudder = -1 (port) to 1 (starboard),  boat.engine = true or false,  boat.reef = 0, 1 or 2  and  boat.trim = true (the crew sets the sails). */
 (function (SIM) {
@@ -16,10 +17,12 @@
 
   /* spec: { length, mast, draft, engine (kn), pol: polar made by the planner's engine, reef1, reef2 (kn of wind felt on board) } */
   SIM.makeBoat = function (E, world, waves, spec) {
+    // how she moves in waves. Seconds from one top to the next when she swings on her own, and how soon that dies away: heave (up and down), pitch and roll. Under sail the wind in the sails damps the roll
+    const size = Math.sqrt(spec.length / 10.7), SWING = spec.swing || { heave: 2.2 * size, pitch: 2.3 * size, roll: 3.5 * size, calm: 0.5, still: 0.2 }, spring = T => (2 * Math.PI / T) ** 2, damp = (T, c) => 2 * c * 2 * Math.PI / T, W = { h: spring(SWING.heave), hd: damp(SWING.heave, 0.55), p: spring(SWING.pitch), pd: damp(SWING.pitch, 0.42), r: spring(SWING.roll) }, slow = [0, 0, 0, 0, 0];
     const L = spec.length, big = Math.pow(L / 10.7, 0.5), out = [0, 0, 0], clear = Math.max(45, world.chart.cell * 1.5), b = {
       spec, x: 0, y: 0, head: 0, u: 0, turn: 0, rudder: 0, blade: 0, engine: false, reef: 0, half: false, auto: true,
       heel: 0, roll: 0, pitch: 0, nod: 0, rise: 0, lift: 0, sheet: 20, side: 1, luff: 0,
-      slow: 0, ease: 0, hits: 0, sog: 0, cog: 0, stw: 0, tws: 0, twd: 0, twa: 0, aws: 0, awa: 0, slide: 0, current: [0, 0], aground: 0, calls: 0, sailed: 0, changed: -99, events: []
+      slow: 0, ease: 0, hits: 0, dive: 0, plunge: 0, push: 0, yaw: 0, steep: 0, sog: 0, cog: 0, stw: 0, tws: 0, twd: 0, twa: 0, aws: 0, awa: 0, slide: 0, current: [0, 0], aground: 0, calls: 0, sailed: 0, changed: -99, events: []
     };
     b.place = (x, y, head, speed = 0) => { Object.assign(b, { x, y, head: (head + 360) % 360, u: speed * MS, turn: 0, heel: 0, roll: 0, pitch: 0, nod: 0, aground: 0, back: [x, y] }); };
 
@@ -40,6 +43,7 @@
       // ---- turning
       b.blade += clamp(clamp(b.rudder, -1, 1) - b.blade, -1.8 * dt, 1.8 * dt); const way = b.u / (5 * MS); let rate = b.blade * 13.5 * Math.min(1.25, way) / big; if (b.engine) rate += b.blade * 3.5;
       if (!b.engine && b.u < 0.55 && angle < 70) rate -= (rel >= 0 ? 1 : -1) * 2.4 * (1 - b.u / 0.55) * Math.min(1, wind / 8);      // no way on, bow to the wind: it blows her round until she can sail again
+      if (wild) rate += b.yaw; else b.yaw = b.push = b.dive = 0;
       b.turn += (rate - b.turn) * Math.min(1, dt / 0.8); b.head = (b.head + b.turn * dt + 360) % 360;
 
       // ---- where she goes
@@ -59,11 +63,14 @@
       // ---- heel, roll and pitch: springs that the wind and the waves push
       const area = b.engine || b.moored ? 0.05 : [1, 0.74, 0.54][b.reef], x = Math.abs(b.awa), lean = 21 * area * Math.pow(b.aws / 17, 1.55) * Math.pow(Math.sin(Math.min(180, x) * RAD), 0.8) * (x > 90 ? 1 - 0.45 * (x - 90) / 90 : 1) * (x < 24 ? x / 24 : 1); let across = 0, along = 0;
       if (wild) {
-        const s = Math.sin(b.head * RAD), c = -Math.cos(b.head * RAD), px = b.x - waves.x, py = b.y - waves.y; let z = 0; for (const f of [-0.36, 0, 0.36]) { waves.at(px + s * L * f, py + c * L * f, out, L * 0.6); z += out[0] / 3; along += (out[1] * s + out[2] * c) / 3; across += (out[1] * -c + out[2] * s) / 3; }
-        b.lift += ((z - b.rise) * 9 - b.lift * 3.4) * dt; b.rise += b.lift * dt; b.nod += ((Math.atan(along) * DEG * 0.85 - b.pitch) * 7 - b.nod * 2.6) * dt; b.pitch += b.nod * dt;
+        // the surface at five places under the hull. What she feels is the mean: waves much shorter than she is hardly move her
+        const s = Math.sin(b.head * RAD), c = -Math.cos(b.head * RAD), px = b.x - waves.x, py = b.y - waves.y; let z = 0, twist = 0, bow = 0; for (let k = 0; k < 5; k++) { const f = (k - 2) * 0.21; waves.at(px + s * L * f, py + c * L * f, out, L * 0.35); slow[k] = out[0]; z += out[0] / 5; along += out[0] * f / (0.441 * L); const a = out[1] * -c + out[2] * s; across += a / 5; twist += a * f; if (k === 4) bow = out[0]; }
+        b.lift += ((z - b.rise) * W.h - b.lift * W.hd) * dt; b.rise += b.lift * dt; b.nod += ((Math.atan(along) * DEG - b.pitch) * W.p - b.nod * W.pd) * dt; b.pitch += b.nod * dt;
+        // how fast the bow goes down into the sea (m/s), for the spray and the foam. Then the slope of the sea: it brakes her on the way up and drives her on the way down, and it turns her
+        const deep = bow - b.rise - Math.sin(b.pitch * RAD) * L * 0.42; b.dive += ((b.deep === undefined ? 0 : (deep - b.deep) / dt) - b.dive) * Math.min(1, dt / 0.12); b.deep = deep; b.steep = along; if (!b.moored && !b.aground) b.u = Math.max(0, b.u - 9.81 * along * 0.30 * Math.min(1, b.u / 1.2) * dt); b.yaw += (clamp(twist * DEG * 1.5 / size, -5, 5) - b.yaw) * Math.min(1, dt / 0.3);
       }
       const tilt = clamp(lean, 0, 44) * (b.awa > 0 ? -1 : 1);                                  // to starboard is positive; wind from starboard leans her to port
-      if (dt > 0.2) { b.roll = 0; b.heel += (tilt - b.heel) * Math.min(1, dt / 2); } else { b.roll += ((tilt - Math.atan(across) * DEG * 0.6 - b.heel) * 3.2 - b.roll * 1.9) * dt; b.heel += b.roll * dt; }
+      if (dt > 0.2) { b.roll = 0; b.heel += (tilt - b.heel) * Math.min(1, dt / 2); } else { const pull = b.engine || b.moored ? 0 : clamp(b.aws / 14, 0, 1), c = SWING.still + (SWING.calm - SWING.still) * pull; b.roll += ((tilt - Math.atan(across) * DEG * (0.95 - 0.30 * pull) - b.heel) * W.r - b.roll * damp(SWING.roll, c)) * dt; b.heel += b.roll * dt; }
       const want = clamp(x < 30 ? 6 + x * 0.12 : 9.6 + (x - 30) * 0.52, 4, 84); b.sheet += (want - b.sheet) * Math.min(1, dt / 1.6);      // how far the boom is let out, in degrees
     };
     return b;
