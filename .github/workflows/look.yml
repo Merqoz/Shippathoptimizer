@@ -12,12 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, browser: edge, more: '--use-angle=d3d11-warp' }
-          - { os: windows-latest, browser: firefox, more: '' }
-          - { os: macos-latest, browser: chrome, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit' }
-          - { os: macos-latest, browser: safari, more: '' }
-          - { os: macos-latest, browser: firefox, more: '' }
-    name: ${{ matrix.browser }} on ${{ matrix.os }}
+          - { os: macos-latest, browser: chrome, size: small, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit' }
+          - { os: macos-latest, browser: chrome, size: large, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit --window-size=1920,1180' }
+    name: ${{ matrix.browser }} on ${{ matrix.os }}, ${{ matrix.size }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -28,7 +25,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ${{ matrix.os }}-${{ matrix.browser }}
+          name: ${{ matrix.os }}-${{ matrix.browser }}-${{ matrix.size }}
           path: out
   keep:
     name: Keep the pictures
