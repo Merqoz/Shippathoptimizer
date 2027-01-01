@@ -1,0 +1,6 @@
+WorldCover_10m_2021_v200_N57E003_Map.tif squares 54382800
+WorldCover_10m_2021_v200_N57E006_Map.tif squares 2301193
+WorldCover_10m_2021_v200_N60E003_Map.tif squares 58743214
+WorldCover_10m_2021_v200_N60E006_Map.tif squares 184897
+{0: 0.0298, 'forest': 0.2987, 'bushes': 0.0, 'grass': 0.156, 'fields': 0.0004, 'built': 0.0103, 'bare': 0.0049, 'snow': 0.0004, 'water': 0.4972, 'marsh': 0.0, 'moss': 0.0022}
+written 1033 kB
