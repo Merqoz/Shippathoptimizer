@@ -176,7 +176,11 @@ THE SIMULATOR
     Slow, or S    a sixth of the power
     The grey ghost is your own ship on a calm day, without current and without other ships. The others take
     the other routes. The box "Energy" tells what the engine has given so far, what holds her back now
-    (water, wind, waves), and how you stand against the grey one in time, energy and fuel.
+    (water, wind, waves), and how you stand against the grey one in time, energy and oil or fuel. It also
+    tells how hard the wind pushes her, how far she drifts, and how much heavy oil the tanker has burned.
+    Wind from the side turns her bow into the wind, most when she is slow. The helmsman holds rudder
+    against it. When you steer, you do. Below some six knots tugs help a large ship.
+    An empty tanker lies high and shows the red paint. She drifts more, and leans more.
     When she runs aground, tugs bring her back to the fairway.
 
   Time     1x is as in nature. A trip takes hours, so choose 5x, 20x, 60x or 300x. When you take the wheel
@@ -344,32 +348,78 @@ KINDS OF BOAT
   At the top of the panel on the right you choose: Sailboat, Oil tanker or Fishing boat. The sailboat is
   the one you know. The other two are motor ships: engine all the way, no polar, no tacks. Each keeps its
   own numbers, and you can change them.
-    Oil tanker     a ship for 50,000 tonnes of cargo: 183 m long, 32 m wide and 11 m deep in the water.
-                   14 knots on a calm day take 6.2 of her 8.8 MW, and 1.2 tonnes of fuel an hour.
+    Oil tanker     a ship for 50,000 tonnes: 183 m long, 32 m wide and 11 m deep in the water. 13 knots on
+                   a calm day take 4.3 of her 9.5 MW, and 23.3 tonnes of oil a day.
                    She keeps to water charted deeper than 20 m. Many small ports are too shallow for her.
                    The text then tells how far outside she starts or stops.
-    Fishing boat   a boat for the coast, just under 15 m. 9 knots take 148 of her 350 kW, and 42 litres
+    Fishing boat   a boat for the coast, just under 15 m. 9 knots take 173 of her 350 kW, and 47 litres
                    an hour.
+
+  Size, and your own ship
+    "Size" holds ships with real numbers. The tankers are the standard ships of the Baltic Exchange in
+    London, from 37,000 to 300,000 tonnes, with the oil that they burn a day. The sjark of 11 m is a boat
+    that was for sale in Norway: 20 litres an hour at 7.5 knots.
+    Do you know another ship? Type her length, beam, draft, height, speed and engine, and what she burns
+    a day or an hour on a calm day at that speed. The app then fits itself to her: it works out how much
+    more or less water resistance she has than the formulas say, and uses that from then on.
+    Loaded, Empty    an empty tanker takes sea water in her side tanks and lies about 4 m higher. She needs
+                     less power and gets into shallower water, but the wind pushes her sideways with half
+                     as much again.
+
+  Wind on the ship
+    She has no sails, but her hull and house stand in the wind: the tanker with 2,000 square metres from
+    the side and 700 from ahead. The wind does four things, and all of them are in the calculation and in
+    the choice of route:
+      it holds her back from ahead, and pushes her on a little from behind
+      it pushes her sideways, so she drifts. To stay on the line she points a little into the wind
+      it turns her bow. For that she holds some rudder, and the rudder brakes
+      it makes waves, and they hold her back too. They have a line of their own in the table
+    The picture on the right shows it for the hour on the time scale: how many tonnes it pushes with, how
+    far she drifts, and how much speed it takes or gives. "Wind push" under the map has the same hour by hour.
 
   What the weather does to this trip
     The table under the list of routes tells it. The engine gives the same power all the way, and the app
     works out how fast that drives the ship, hour by hour:
       Calm day, no current    the same way without current, wind and waves
       Current, Wind, Waves    what each of them costs (+) or saves (-), one after the other
-      This trip               all together: time, energy and fuel
-      The same at 14 kn       what it takes to hold that speed all the way, with more or less power
+      This trip               all together: time, energy and oil or fuel
+      The same at 13 kn       what it takes to hold that speed all the way, with more or less power
     The energy is what the engine gives, and the electricity on board.
-    "Best time" also tells how much energy and fuel the quickest start saves against the slowest one.
+    "Best time" also tells how much energy and oil the quickest start saves against the slowest one.
     "How sure" sails the trip in 30 versions of the forecast, as for a sailboat.
+
+  Oil that the tanker burns
+    A tanker does not burn the crude oil in her tanks. In open water she burns heavy oil. That is what is
+    left when crude oil is refined: thick, cheap and full of sulphur. Near land she burns gas oil, which is
+    cleaner. Under the table you see how many tonnes of each, and the heavy oil in barrels. On the map signs
+    tell where she changes, and the line has a dark core where she burns heavy oil. Under the map a bar shows
+    the same by the hour.
+    You choose where open water begins. 12 nautical miles from land is what Denmark, Sweden and Finland have
+    in their laws. She changes back before she comes nearer, and she does not change for less than 10 miles,
+    because that takes about an hour.
+      in open water                      for a ship with a scrubber, which washes the exhaust gas. Without one
+                                         heavy oil is not allowed in the North Sea
+      only outside emission control      for a ship without a scrubber. In the North Sea, the Baltic, the
+      areas                              Mediterranean and near North America she burns gas oil. The Norwegian
+                                         Sea follows on 1 March 2027. Outside Europe the edges of these areas
+                                         are drawn by hand and can be 20 miles off
+      never, gas oil all the way
+    The rules change. Check them before you rely on this.
 
   How it is worked out
     Water     for the tanker with the method of Holtrop and Mennen, which designers use before a ship is
               built. For the small boat from the friction on the hull and the wave that it makes.
-    Wind      pushes on what stands above the water, as the ship feels it when she moves.
+    Wind      with what W. Blendermann found in wind tunnels for loaded tankers, empty tankers and fishing
+              boats. Near the water there is less wind than at 10 m, where the forecast gives it. That
+              counts for the small boat. Drift and rudder after D. Clarke and ISO 15016.
     Waves     with formulas from sea trials of new ships: STAWAVE-1, and Kreitner's for the small boat.
     Current   carries the ship along. It changes the way she makes over ground, not the power.
-    Fuel      by how hard the engine works. Each kilo of fuel gives 3.2 kilos of CO2.
-  A real ship can be 10 to 15 % off. A dirty hull, half a cargo and the drag of shallow water are not in it.
+    Fuel      by how hard the engine works. A kilo of heavy oil gives a little less heat than a kilo of gas
+              oil, so she burns 6 % more of it. Each kilo gives 3.1 or 3.2 kilos of CO2.
+  How good is it? The app is fitted to one number for each tanker: what she burns loaded at 13 knots. The
+  Baltic Exchange has three more for each: loaded at 11 knots, and empty at 12 and at 11. The app comes
+  within 6 % of them on average, and the worst one is 19 % off. A dirty hull, half a cargo and the drag of
+  shallow water are not in it.
 
 
 YOUR SAILBOAT
@@ -446,6 +496,7 @@ CHANGE IT YOURSELF
   app\data\places.js    harbours, main fairways, bridges, narrow sounds, names on the chart
   app\js\engine.js      the route calculation
   app\js\ship.js        the tanker and the fishing boat: their numbers, and what holds them back
+  app\js\oil.js         where the tanker burns heavy oil and where gas oil
   app\js\region.js      makes the chart and the weather for a trip outside the frame
   app\js\sky.js         the colours and streaks for wind, waves and current on the map
   app\js\timeline.js    the timeline at the bottom

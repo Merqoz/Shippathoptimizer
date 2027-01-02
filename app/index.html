@@ -119,6 +119,7 @@
   <section id="facts">
     <input id="name" type="text" maxlength="40" placeholder="Name of your boat" aria-label="Name of your boat" autocomplete="off">
     <input id="type" type="text" maxlength="60" placeholder="Type, for example Bavaria 36" aria-label="Type of boat" autocomplete="off">
+    <div id="sizeRow" class="shiponly"><label for="size">Size</label><select id="size"></select><div id="cargo" role="group" aria-label="Cargo"><button type="button" data-cargo="full" aria-pressed="true">Loaded</button><button type="button" data-cargo="empty" aria-pressed="false">Empty</button></div></div>
     <div class="three">
       <label>Length<span><input id="length" type="number" min="4" max="60" step="0.1" value="10.7"> m</span></label>
       <label class="shiponly">Beam<span><input id="beam" type="number" min="2" max="70" step="0.1" value="32.2"> m</span></label>
@@ -129,15 +130,29 @@
       <label class="sailing" title="In open water the engine starts when the sails give less than this towards the goal, for example in weak wind. 0 = never for that reason.">Engine below<span><input id="least" type="number" min="0" max="10" step="0.5" value="3"> kn</span></label>
       <label class="sailing" title="Wind felt on board that calls for the first reef: the wind and the speed of the boat together. Against the wind, 13 knots in the forecast feel like 18. 0 = show no reefs.">First reef<span><input id="reef1" type="number" min="0" max="40" step="1" value="18"> kn</span></label>
       <label class="sailing" title="Wind felt on board that calls for the second reef.">Second reef<span><input id="reef2" type="number" min="0" max="50" step="1" value="24"> kn</span></label>
+      <label class="shiponly" title="The most that her engine can give">Engine<span><input id="kw" type="number" min="20" max="40000" step="10" value="9480"> kW</span></label>
+      <label class="shiponly" title="What she burns on a calm day at this cruise speed, engine and generators together. Type what your ship burns, and the app fits itself to her."><i id="burnName">Fuel a day</i><span><input id="burn" type="number" min="1" max="500" step="0.1" value="23.3"> <i id="burnUnit">t</i></span></label>
       <label title="How far the route keeps from water that is too shallow, where there is room. Where there is less room it goes as close as about 150 m, and 40 m in the main fairways.">From shallows<span><input id="room" type="number" min="150" max="1000" step="50" value="300"> m</span></label>
     </div>
     <textarea id="notes" rows="1" placeholder="Notes: sail number, call sign, sails, engine" aria-label="Notes about the boat"></textarea>
+  </section>
+  <section id="blowBox" class="shiponly none" aria-label="Wind on the ship">
+    <h2>Wind on the ship</h2>
+    <p id="blowSays"></p>
+    <div class="blow"><div id="blow"></div><dl id="blowNow"></dl></div>
+    <p class="hint" id="blowHint"></p>
   </section>
   <section id="shipBox" class="shiponly" aria-label="Speed and power">
     <div class="head"><h2>Speed and power</h2></div>
     <div id="curve"></div>
     <p id="curveText"></p>
-    <p class="hint">Worked out from her size, as designers do before a ship is built. A real ship can be 10 or 15 % off.</p>
+    <p class="hint">Worked out from her size and from what such a ship burns. Do you know your own ship? Type what she burns above, and the app fits itself to her.</p>
+  </section>
+  <section id="oilBox" class="largeonly" aria-label="Oil that she burns">
+    <h2>Oil that she burns</h2>
+    <p class="sentence"><label for="oil">Heavy oil</label> <select id="oil"><option value="open">in open water</option><option value="areas">only outside emission control areas</option><option value="never">never, gas oil all the way</option></select></p>
+    <p class="sentence" id="milesRow">Open water begins <input id="miles" type="number" min="0" max="200" step="1" value="12" aria-label="Nautical miles from land where open water begins"> nautical miles from land.</p>
+    <p class="hint" id="oilText"></p>
   </section>
   <section id="polarBox" class="sailing" data-drop="polar">
     <div class="head"><h2>Polar</h2><select id="polar" aria-label="Polar in use"></select><button id="load" class="main" type="button">Add a polar</button></div>
@@ -216,6 +231,7 @@
 <script src="js/sun.js"></script>
 <script src="js/nights.js"></script>
 <script src="js/ship.js"></script>
+<script src="js/oil.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/worker.js"></script>
 <script src="js/boatdraw.js"></script>

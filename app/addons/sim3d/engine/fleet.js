@@ -15,7 +15,8 @@
     };
     // a motor ship: she passes the start with her usual speed. lane: metres beside the line
     const sail = (name, route, extra, sea = world) => {
-      const boat = SIM.makeShip(sea, waves, ship), helm = SIM.makePilot(sea, boat, extra), P = route.points, [[x, y], [u, v]] = P, a = Math.atan2(u - x, -(v - y)), c = { name, boat, helm, route, track: [], done: null, ...extra }; boat.place(x, y, a * SIM.DEG); helm.take(route); boat.place(...helm.start, ship.large ? ship.speed : ship.speed * 0.4); boat.kw = ship.usual; boat.meets = []; fleet.crew.push(c); return c;
+      const boat = SIM.makeShip(sea, waves, ship), helm = SIM.makePilot(sea, boat, extra), P = route.points, [[x, y], [u, v]] = P, a = Math.atan2(u - x, -(v - y)), c = { name, boat, helm, route, track: [], done: null, ...extra }; boat.place(x, y, a * SIM.DEG); helm.take(route); const v0 = ship.large ? ship.speed : ship.speed * 0.4, [x0, y0, c0] = helm.start, [cu, cv] = sea.current(x0, y0, trip.t0), side = (cu * Math.cos(c0 * SIM.RAD) - cv * Math.sin(c0 * SIM.RAD)) / v0; boat.place(x0, y0, c0 - Math.asin(Math.max(-0.6, Math.min(0.6, side))) * SIM.DEG, v0);      // her bow a little into the current, so that she goes along the line
+      boat.kw = ship.usual; boat.meets = []; fleet.crew.push(c); return c;
     };
     if (ship) {
       const still = Object.create(world, { wind: { value: () => [0, 0] }, current: { value: () => [0, 0] }, sea: { value: () => ({ high: 0, period: 3, to: 0, wind: 0 }) }, depth: { value: () => 7 } }), mine = trip.routes[sel], gap = Math.max(14, ship.beam * 1.9); fleet.you = sail(trip.boat.name || 'You', mine, { lane: 0, color: '#C2007B' });

@@ -1,10 +1,10 @@
 /* The timeline under the map: days and hours, and under them the wind, the gusts, the waves and the current where the boat is, in the colours of the map,
- * with the sails and the engine below. The hand that shows the time lies on top of it, so that this picture only changes with the trip. */
+ * with the sails and the engine below. For a motor ship: what the wind does to her speed, and which oil she burns. The hand that shows the time lies on top of it, so that this picture only changes with the trip. */
 const TIMELINE = (function () {
   'use strict';
   const FONT = '"Schibsted Grotesk", sans-serif', GREY = '#4A5057', FOLD = 52, STEPS = [0.25, 0.5, 1, 2, 3, 6, 12, 24];
   const SAIL = [['#0B6B35', '#fff', 'full sail'], ['#8FC4A3', '#000', 'first reef'], ['#D5E9DC', '#000', 'second reef']], ENGINE = '#8A5A00', WITH = [0, 104, 138], AGAINST = [179, 64, 31];
-  const HIGH = { arrow: 17, wind: 18, gust: 16, wave: 16, current: 16, tide: 12, sail: 14 }, NAMES = { wind: ['Wind', 'kn'], gust: ['Gusts', 'kn'], wave: ['Waves', 'm'], current: ['Current', 'kn'], sail: ['Sails', ''] };
+  const HIGH = { arrow: 17, wind: 18, gust: 16, wave: 16, current: 16, gain: 16, tide: 12, sail: 14, oil: 14 }, NAMES = { wind: ['Wind', 'kn'], gust: ['Gusts', 'kn'], wave: ['Waves', 'm'], current: ['Current', 'kn'], gain: ['Wind push', 'kn'], sail: ['Sails', ''], oil: ['Oil', ''] }, OIL = { heavy: ['#2B2521', '#fff', 'heavy oil'], gas: ['#EFC877', '#000', 'gas oil'] };
   const push = v => { const t = Math.min(1, Math.abs(v) / 1.6) ** 0.75 * 0.9, c = v > 0 ? WITH : AGAINST; return `rgb(${c.map(q => Math.round(255 + (q - 255) * t)).join()})`; };
 
   // The time axis from d.a to d.b. Long stays in harbour are folded into a narrow strip, so that the hours under way get the room.
@@ -16,14 +16,14 @@ const TIMELINE = (function () {
   }
 
   // which rows there is room for, and how high they are together
-  const rowsFor = d => ['arrow', 'wind', 'gust', 'wave', 'current', 'tide', 'sail'].filter(k => k === 'arrow' || k === 'wind' ? true : d.slim ? false : k === 'sail' ? (d.sails || []).length + (d.power || []).length > 0 : k === 'tide' ? (d.tide || []).length > 0 : d.has.includes(k) && !(d.low && (k === 'gust' || k === 'wave')));
+  const rowsFor = d => ['arrow', 'wind', 'gust', 'wave', 'current', 'gain', 'tide', 'sail', 'oil'].filter(k => k === 'arrow' || k === 'wind' ? true : d.slim ? false : k === 'gain' ? !!d.ship : k === 'oil' ? (d.oil || []).length > 0 : k === 'sail' ? (d.sails || []).length + (d.power || []).length > 0 : k === 'tide' ? (d.tide || []).length > 0 : d.has.includes(k) && !(d.low && (k === 'gust' || k === 'wave')));
   const TOP = 43, height = d => TOP + rowsFor(d).reduce((s, k) => s + HIGH[k] + 1, 0);
 
-  /* d: { a, b: first and last hour, at(t): { wind, from, gust, wave, current, push, out: not under way } or null, has: which of gust, wave and current are known,
-   *      until: the end of the forecast, note: words instead of figures, start, end: of the trip, all: the whole forecast and not just the trip, color: of the route, power, sails, stays, folds, stops: [{ t }], dark, tide, limit: { wind, gust, wave }, now, clock(t), hhmm(t), date(t): from long to short, slim, low, blank: only the note } */
+  /* d: { a, b: first and last hour, at(t): { wind, from, gust, wave, current, push, gain: knots that the wind gives a ship, out: not under way } or null, has: which of gust, wave and current are known,
+   *      until: the end of the forecast, note: words instead of figures, start, end: of the trip, all: the whole forecast and not just the trip, color: of the route, ship: a motor ship, oil: [{ t0, t1, kind }], power, sails, stays, folds, stops: [{ t }], dark, tide, limit: { wind, gust, wave }, now, clock(t), hhmm(t), date(t): from long to short, slim, low, blank: only the note } */
   function draw(canvas, d) {
     const r = canvas.getBoundingClientRect(), D = Math.min(2, window.devicePixelRatio || 1), w = r.width, h = r.height; canvas.width = Math.round(w * D); canvas.height = Math.round(h * D); const x = canvas.getContext('2d'); x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, w, h); if (w < 60) return null;
-    const narrow = w < 560, L = narrow ? 50 : 66, R = narrow ? 8 : 14, ax = axis(d, L, w - R), { X, back, per, parts } = ax, rows = rowsFor(d), y = {}; let at = TOP; for (const k of rows) { y[k] = at; at += HIGH[k] + 1; } const bottom = at - 1;
+    const narrow = w < 560, L = narrow ? 50 : d.ship && !d.slim ? 84 : 66, R = narrow ? 8 : 14, ax = axis(d, L, w - R), { X, back, per, parts } = ax, rows = rowsFor(d), y = {}; let at = TOP; for (const k of rows) { y[k] = at; at += HIGH[k] + 1; } const bottom = at - 1;
     const text = (s, px, py, o = {}) => { x.font = `${o.w || 500} ${o.size || 11.5}px ${FONT}`; x.fillStyle = o.c || GREY; x.textAlign = o.a || 'center'; x.textBaseline = 'middle'; x.fillText(s, px, py); };
     if (d.blank) { text(d.note, L, height(d) / 2, { a: 'left', size: 14, c: '#000' }); return null; }
     const sea = parts.filter(p => !p[4]), folded = parts.filter(p => p[4]), step = STEPS.find(s => s * per >= (s < 1 ? 38 : 27)) || 24, shift = (1 - (d.clock(Math.ceil(d.a)) % 1)) % 1, ticks = [];
@@ -43,6 +43,7 @@ const TIMELINE = (function () {
     const some = []; for (const [p, q, u, v] of sea) for (let px = u; px < v; px += 2) some.push([px, Math.min(2, v - px), d.at(Math.max(p, Math.min(q, back(px + 1))))]);
     for (const k of ['wind', 'gust', 'wave']) if (y[k] !== undefined) for (const [px, pw, z] of some) if (z && z[k] != null) { x.fillStyle = SKY.colour(k, z[k]); x.fillRect(px, y[k], pw + 0.4, HIGH[k]); }
     if (y.current !== undefined) for (const [px, pw, z] of some) if (z) { x.fillStyle = z.push == null ? '#EEF1F3' : push(z.push); x.fillRect(px, y.current, pw + 0.4, HIGH.current); }
+    if (y.gain !== undefined) for (const [px, pw, z] of some) if (z) { x.fillStyle = z.gain == null ? '#EEF1F3' : push(z.gain); x.fillRect(px, y.gain, pw + 0.4, HIGH.gain); }
     // after the end of the forecast the last wind goes on: striped
     if (d.until < d.b - 0.5) { x.save(); x.beginPath(); const a = X(d.until); x.rect(a, y.wind, w - R - a, (y.current === undefined ? y.wind + HIGH.wind : y.current + HIGH.current) - y.wind); x.clip(); x.beginPath(); const H = bottom - TOP; for (let q = a - H; q < w - R; q += 7) { x.moveTo(q, TOP + H); x.lineTo(q + H, TOP); } x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2.5; x.stroke(); x.restore(); }
     // before the start and after the arrival the boat lies in harbour: paler there
@@ -52,6 +53,7 @@ const TIMELINE = (function () {
       if (!ok) continue; const z = d.at(t); if (!z) continue; const off = pale(t), figure = (k, s, v, over) => { if (y[k] === undefined) return; const cy = y[k] + HIGH[k] / 2 + 0.5, big = k === 'wind'; if (over && !off) { x.font = `700 ${big ? 12.5 : 11.5}px ${FONT}`; const tw = x.measureText(s).width + 7; x.fillStyle = '#FFD98A'; x.fillRect(px - tw / 2, y[k] + 1, tw, HIGH[k] - 2); text(s, px, cy, { c: '#000', w: 700, size: big ? 12.5 : 11.5 }); } else text(s, px, cy, { c: off ? '#5A636B' : v, w: big ? 700 : 600, size: big ? 12.5 : 11.5 }); };
       if (z.wind != null) figure('wind', String(Math.round(z.wind)), SKY.ink('wind', z.wind), d.limit.wind && z.wind > d.limit.wind); if (z.gust != null) figure('gust', String(Math.round(z.gust)), SKY.ink('gust', z.gust), d.limit.gust && z.gust > d.limit.gust); if (z.wave != null) figure('wave', z.wave.toFixed(1), SKY.ink('wave', z.wave), d.limit.wave && z.wave > d.limit.wave);
       if (y.current !== undefined) { const v = z.push == null ? z.current : z.push; if (v != null) figure('current', Math.abs(v) < 0.05 ? '0' : z.push == null ? v.toFixed(1) : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1), Math.abs(v) > 1.1 ? '#fff' : '#000', false); }
+      if (y.gain !== undefined && z.gain != null) figure('gain', Math.abs(z.gain) < 0.05 ? '0' : (z.gain > 0 ? '+' : '−') + Math.abs(z.gain).toFixed(1), Math.abs(z.gain) > 1.1 ? '#fff' : '#000', false);
       if (z.wind > 0.5) {                                                   // the arrow flies with the wind, north is up
         const a = (z.from + 180) * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), cy = y.arrow + HIGH.arrow / 2, q = 6.5; x.globalAlpha = off ? 0.45 : 1; x.strokeStyle = x.fillStyle = '#1F2933'; x.lineWidth = 1.8; x.lineCap = 'butt'; x.beginPath(); x.moveTo(px - dx * q, cy - dy * q); x.lineTo(px + dx * 2, cy + dy * 2); x.stroke(); x.beginPath(); x.moveTo(px + dx * q, cy + dy * q); x.lineTo(px + dx * -0.5 - dy * 4, cy + dy * -0.5 + dx * 4); x.lineTo(px + dx * -0.5 + dy * 4, cy + dy * -0.5 - dx * 4); x.closePath(); x.fill(); x.globalAlpha = 1;
       }
@@ -68,6 +70,8 @@ const TIMELINE = (function () {
       for (const q of d.power || []) { const a = cut(q.on), b = Math.max(a + 2, cut(q.off)); x.fillStyle = ENGINE; x.fillRect(a, bt, b - a, bh); word('engine', a, b, '#fff'); }
       for (const z of d.stays || []) if (!folded.some(p => p[4] === z)) { const a = cut(z.from), b = cut(z.to); if (b - a > 1) { x.fillStyle = '#fff'; x.fillRect(a, bt, b - a, bh); word(z.name, a, b, GREY); } }
     }
+    // which oil a large ship burns
+    if (y.oil !== undefined) for (const q of d.oil) { const a = Math.max(L, Math.min(w - R, X(Math.max(d.a, Math.min(d.b, q.t0))))), b = Math.max(L, Math.min(w - R, X(Math.max(d.a, Math.min(d.b, q.t1))))), [c, ink, name] = OIL[q.kind]; if (b - a < 0.2) continue; x.fillStyle = c; x.fillRect(a, y.oil, b - a, HIGH.oil); x.font = `600 11px ${FONT}`; if (x.measureText(name).width < b - a - 6) text(name, (a + b) / 2, y.oil + HIGH.oil / 2 + 0.5, { size: 11, w: 600, c: ink }); }
     // midnight, and the folded stays
     x.fillStyle = '#000'; for (const t of mids) x.fillRect(Math.round(X(t)), 2, 1, 34);      // not through the figures below
     for (const [a, b, p, q, z] of folded) { x.fillStyle = '#F1F4F8'; x.fillRect(p, 0, q - p, bottom); BOATS.harbour(x, (p + q) / 2, 40, 9, '#2B3A66', z.night); text(Math.round(b - a) + ' h', (p + q) / 2, 66, { w: 700, c: '#000', size: 13 }); text('harbour', (p + q) / 2, 82, { size: 11, w: 600 }); }

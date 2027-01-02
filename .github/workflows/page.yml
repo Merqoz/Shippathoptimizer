@@ -63,7 +63,8 @@ jobs:
           node tests/known.js; if ($LASTEXITCODE) { exit 1 }
           node tests/tide.js; if ($LASTEXITCODE) { exit 1 }
           node tests/heaven.js; if ($LASTEXITCODE) { exit 1 }
-          node tests/ships.js
+          node tests/ships.js; if ($LASTEXITCODE) { exit 1 }
+          node tests/oil.js
 
       - name: Get the weather
         shell: powershell

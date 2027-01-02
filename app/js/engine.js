@@ -404,6 +404,7 @@ function makeEngine() {
     now.tws = Math.sqrt(wu * wu + wv * wv); now.twd = (Math.atan2(-wu, -wv) * DEG + 360) % 360; now.along = along; now.cur = Math.sqrt(cu * cu + cv * cv);
     if (mode === 2) {
       engine = drive(pol.ship, engine, wu, wv, cu, cv, s, c, pol.ship && wx.wave ? scalar(wx.wave, x, y, t) : 0); const z = -across / engine, crab = Math.asin(Math.max(-0.95, Math.min(0.95, z))); now.stw = engine; now.sog = engine * Math.cos(crab) + along; now.head = (course + crab * DEG + 360) % 360; now.twa = Math.abs(wrap(from - now.head));
+      if (pol.ship && w > 1) { const q = wrap(from - now.head); now.head = (now.head + Math.sign(q) * pol.ship.askew(engine, w, Math.abs(q))[1] * DEG + 360) % 360; now.twa = Math.abs(wrap(from - now.head)); }      // a side wind pushes a ship to leeward, so she points a little into it
       if (Math.abs(z) < 0.95 && now.sog >= 0.3) return true; if (anyway) now.sog = 0.3; return false;
     }
     const fs = Math.min(w * 2, 99.99), i = fs | 0, f = fs - i, row = i * 182, tab = pol.raw, sign = mode ? 1 : -1; let last = 1e9, crab = 0, v = 0;

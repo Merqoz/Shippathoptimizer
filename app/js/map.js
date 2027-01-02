@@ -187,7 +187,7 @@ function makeMap(base, over, E, info) {
       const r = routes[i], big = !drawing && (i === sel || i === hot), wide = drawing ? 2.5 : i === 0 || r.own && big ? 6 : big ? 4.5 : 3; line(r.path);
       ox.strokeStyle = '#fff'; ox.globalAlpha = drawing ? 0.4 : 0.95; ox.lineWidth = wide > 5 ? 10 : big ? 8 : 6; ox.stroke(); ox.strokeStyle = r.color; ox.globalAlpha = drawing ? 0.4 : 1; ox.lineWidth = wide;
       for (const q of r.parts) { const dash = q.engine && !vessel; ox.setLineDash(dash ? [wide * 1.5, wide * 1.2] : []); ox.lineCap = dash ? 'butt' : 'round'; line(q.path); ox.stroke(); }      // dashed: a sailboat under engine
-      ox.setLineDash([]); ox.lineCap = 'round';
+      ox.setLineDash([]); ox.lineCap = 'round'; if (r.oil && !drawing) thread(r, wide);
     }
     ox.globalAlpha = 1; if (drawing) { markNames(); if (!show.official) drawNames(ox, z); degrees(); plates(); sketch(); ends.forEach((p, i) => pin(p, i)); for (const f of flags) flag(f); return; }
     for (const i of order) if (i !== sel && i !== hot) own(routes[i]);
@@ -298,6 +298,13 @@ function makeMap(base, over, E, info) {
   function line(path) { const n = lift(); ox.beginPath(); path.forEach(([X, Y], i) => { const [x, y] = put(X + n, Y); if (i) ox.lineTo(x, y); else ox.moveTo(x, y); }); }
   // a leg on the map: straight on the flat map of the region, so slightly bent here when it is long
   function lay(points) { const out = []; points.forEach(([x, y], k) => { if (k) { const [a, b] = points[k - 1], n = Math.min(60, Math.ceil(Math.hypot(x - a, y - b) / 25000)); for (let i = 1; i < n; i++) out.push(flat(a + (x - a) * i / n, b + (y - b) * i / n)); } out.push(flat(x, y)); }); return out; }
+  // where a large ship burns heavy oil: a dark thread in the line of her route
+  function thread(r, wide) {
+    ox.strokeStyle = '#1E1A17'; ox.lineWidth = Math.max(1.4, wide * 0.36); for (const q of r.oil.spans) if (q.kind === 'heavy') {
+      if (!q.path) { const out = []; let s = 0; q.line.forEach((p, k) => { if (k) { const o = q.line[k - 1], l = Math.hypot(p[0] - o[0], p[1] - o[1]), spot = d => [o[0] + (p[0] - o[0]) * d / (l || 1), o[1] + (p[1] - o[1]) * d / (l || 1)]; if (s + l > q.from && s < q.to) { if (!out.length) out.push(spot(Math.max(0, q.from - s))); out.push(spot(Math.min(l, q.to - s))); } s += l; } }); q.path = lay(out); }
+      line(q.path); ox.stroke();
+    }
+  }
   // where routes share water only one colour shows: give each number a short piece of line in its own colour
   function own(r) {
     if (!r.spot) return; const [sx, sy] = r.spot, reach = 30, u = lift(); let n = 0, bd = 1e9; const s = r.path.map((p, i) => { const q = put(p[0] + u, p[1]), d = Math.hypot(q[0] - sx, q[1] - sy); if (d < bd) { bd = d; n = i; } return q; });
@@ -334,6 +341,7 @@ function makeMap(base, over, E, info) {
         else put(q, 'both', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, `Engine ${on} to ${off}${then}`, 'engine', gap > 15 ? [[...a, 1], [...b, 0]] : [[...a, 1]]);
       }
       for (const [z, i, o] of both) { const [x, y] = scr(z.x, z.y); put(z, 'inout', x, y, `Engine ${info.hhmm(i.on)} to ${info.hhmm(i.off)}, ${info.hhmm(o.on)} to ${info.hhmm(o.off)}${o.then ? ', then ' + o.then : ''}`, 'engine', []); }
+      for (const z of r.oils || []) { const [x, y] = scr(z.x, z.y); put(z, 'oil', x, y, `${z.kind === 'heavy' ? 'Heavy oil' : 'Gas oil'} from ${info.hhmm(z.t)}`, 'oil', [[x, y, z.kind === 'heavy']]); }
       const roomy = r.run * V.k > 150 * ((r.trims || []).length + 1); for (const z of r.trims || []) { const [x, y] = scr(z.x, z.y), words = `${z.text} ${info.hhmm(z.t)}`; if (roomy || z === tip) put(z, z === tip ? 'tip' : 'sail', x, y, words, 'sail', [[x, y, 0]]); else out.push({ x, y, text: words, kind: 'sail', dots: [[x, y, 0]].filter(apart), box: null }); }
       return out;
     };
@@ -350,7 +358,7 @@ function makeMap(base, over, E, info) {
       ox.beginPath(); ox.arc(x, y, 6.5, 0, 7); ox.fillStyle = '#fff'; ox.fill(); ox.beginPath(); ox.arc(x, y, on ? 5 : 4, 0, 7); if (on) { ox.fillStyle = color; ox.fill(); } else { ox.strokeStyle = color; ox.lineWidth = 2.2; ox.stroke(); }      // full: on, open: off
     }
     if (!q.box) return; const [x0, y0, x1, y1] = q.box, dark = q.kind === 'stay', in0 = q.kind === 'engine' ? 6 : 23; ox.fillStyle = dark ? INK : '#fff'; ox.fillRect(x0, y0, x1 - x0, y1 - y0); ox.strokeStyle = dark ? INK : color; ox.lineWidth = 1.5; ox.strokeRect(x0, y0, x1 - x0, y1 - y0);
-    if (dark) BOATS.harbour(ox, x0 + 12, (y0 + y1) / 2, 5.5, '#fff', q.night); else if (q.kind === 'sail') sails(x0 + 11, (y0 + y1) / 2, q.reef, q.half);
+    if (dark) BOATS.harbour(ox, x0 + 12, (y0 + y1) / 2, 5.5, '#fff', q.night); else if (q.kind === 'oil') { const a = x0 + 12, b = (y0 + y1) / 2 + 1; ox.beginPath(); ox.moveTo(a, b - 7.5); ox.bezierCurveTo(a + 2, b - 3, a + 5, b - 0.5, a + 5, b + 2); ox.arc(a, b + 2, 5, 0, Math.PI); ox.bezierCurveTo(a - 5, b - 0.5, a - 2, b - 3, a, b - 7.5); ox.closePath(); ox.fillStyle = q.dots.length && !q.dots[0][2] || /^Gas/.test(q.text) ? '#E0A93B' : '#1E1A17'; ox.fill(); ox.lineWidth = 1; ox.strokeStyle = INK; ox.stroke(); } else if (q.kind === 'sail') sails(x0 + 11, (y0 + y1) / 2, q.reef, q.half);
     ox.font = signFont(q.kind); ox.textAlign = 'left'; ox.textBaseline = 'middle'; ox.fillStyle = dark ? '#fff' : INK; ox.fillText(q.text, x0 + in0, (y0 + y1) / 2 + 0.5);
   }
   function badge(r, i) {
