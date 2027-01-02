@@ -1,4 +1,4 @@
-# For now only: how does the simulator look and run on other machines? The pictures and words go to the branch probe-out.
+# For now only: does the official water level reach the simulator? The words go to the branch probe-out.
 name: Simulator on other machines
 on:
   push:
@@ -7,32 +7,37 @@ on:
 permissions:
   contents: write
 jobs:
-  look:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, browser: edge, ship: tanker, more: '--use-angle=d3d11-warp' }
-          - { os: windows-latest, browser: firefox, ship: fishing, more: '' }
-          - { os: macos-latest, browser: chrome, ship: tanker, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit --window-size=1920,1180' }
-          - { os: macos-latest, browser: chrome, ship: fishing, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit --window-size=1920,1180' }
-          - { os: windows-latest, browser: edge, ship: '', more: '--use-angle=d3d11-warp' }
-    name: ${{ matrix.browser }} on ${{ matrix.os }} ${{ matrix.ship }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+  ask:
+    name: Ask for the water level
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
       - shell: bash
         run: |
-          mkdir -p out; node tests/look.js out ${{ matrix.browser }} --ship=${{ matrix.ship }} ${{ matrix.more }} 2>&1 | tee out/log.txt
+          mkdir -p out; from=$(date -u +%Y-%m-%dT%H:00); to=$(date -u -d '+30 hours' +%Y-%m-%dT%H:00); U="https://vannstand.kartverket.no/tideapi.php?lat=59.4136&lon=5.2680&fromtime=$from&totime=$to&datatype=all&refcode=cd&place=&file=&lang=en&interval=60&dst=0&tzone=0&tide_request=locationdata"
+          for O in "https://merqoz.github.io" "null"; do echo "== origin $O"; curl -sS -D - -o body.txt -H "Origin: $O" "$U" 2>&1; echo; done > out/heads.txt; echo "$U" >> out/heads.txt; head -c 5000 body.txt > out/body.txt; cat out/heads.txt; head -c 1500 body.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ask
+          path: out
+  pc:
+    name: The way a PC does
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          .\.github\try.ps1 *>&1 | Out-File -Encoding utf8 out\log.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ${{ matrix.os }}-${{ matrix.browser }}-${{ matrix.ship || 'sail' }}
+          name: pc
           path: out
   keep:
-    name: Keep the pictures
-    needs: look
+    name: Keep the words
+    needs: [ask, pc]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -41,5 +46,5 @@ jobs:
         with:
           path: all
       - run: |
-          cd all && date > when.txt && git init -q -b probe-out && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "The simulator on other machines, with the ships"
+          cd all && date > when.txt && git init -q -b probe-out && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "The water level on other machines"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" probe-out
