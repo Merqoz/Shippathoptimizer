@@ -1,10 +1,10 @@
-// Opens the app in a real browser, presses "Start now", lets the simulator sail the trip, draws a route by hand, and tells what the page says. Nothing to install: it talks to Edge or Chrome through their own debugging port.
+// Opens the app in a real browser, presses "Start now", lets the simulator sail the trip, draws a route by hand, tries the tanker and the fishing boat, and tells what the page says. Nothing to install: it talks to Edge or Chrome through their own debugging port.
 // node tests/open.js [address] [browser program]
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), url = require('url'), PORT = 9333;
 const page = process.argv[2] || url.pathToFileURL(path.join(__dirname, '../app/index.html')).href, program = [process.argv[3], 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(f => f && fs.existsSync(f));
 const rooms = new Set(), say = (a, b) => console.log('  ' + a.padEnd(10) + String(b).replace(/\s*\n\s*/g, ' | ')), wait = ms => new Promise(r => setTimeout(r, ms)), home = fs.mkdtempSync(path.join(os.tmpdir(), 'sail-')), errors = [];
 let browser;
-setTimeout(() => { say('Problem', 'the test took longer than 9 minutes and was stopped here'); if (browser) browser.kill(); process.exit(1); }, 540000);
+setTimeout(() => { say('Problem', 'the test took longer than 14 minutes and was stopped here'); if (browser) browser.kill(); process.exit(1); }, 840000);
 async function main() {
   if (!program) throw new Error('No Edge or Chrome found.');
   browser = spawn(program, ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + home, '--no-first-run', '--window-size=1480,905', '--enable-unsafe-swiftshader', ...(process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []), page], { stdio: 'ignore' });
@@ -40,6 +40,11 @@ async function main() {
   // the same out in the world. The finer coast and the wind come from the web page, also when the app runs from a folder
   await ask("(() => { const A = ROUTE_APP, f = q => { const p = A.world.search(q, null, 1)[0]; return { name: p.name, cc: p.cc, lat: p.lat, lon: p.lon, zone: p.zone, kind: p.kind }; }; A.setEnd(0, f('Stavanger')); A.setEnd(1, f('Lerwick')); A.begin('now'); })()"); await wait(1500);
   say('World', 'Stavanger to Lerwick after ' + await until("!ROUTE_APP.R.home && ROUTE_APP.S.routes.length > 0 && document.getElementById('bar').hidden || !document.getElementById('fault').hidden", 240, 'A trip out in the world')); say('', await ask("document.getElementById('fault').hidden") ? (await text('list')).replace(/\s*\n\s*/g, ' ').slice(0, 300) : await text('fault')); say('', (await text('source')).slice(0, 260)); if (await ask("document.getElementById('fault').hidden")) await sail();
+  // the two motor ships: what the weather does to time, energy and fuel, and the whole trip in the simulator
+  for (const [kind, name] of [['tanker', 'Tanker'], ['fishing', 'Fishing']]) {
+    await ask(`(() => { const A = ROUTE_APP, f = q => { const p = A.world.search(q, null, 1)[0]; return { name: p.name, cc: p.cc, lat: p.lat, lon: p.lon, zone: p.zone, kind: p.kind }; }; document.querySelector('#kind [data-kind=${kind}]').click(); A.setEnd(0, f('Haugesund')); A.setEnd(1, f('Bergen')); A.begin('now'); })()`); await wait(1500);
+    say(name, 'after ' + await until("ROUTE_APP.R.home && ROUTE_APP.S.routes.length > 0 && document.getElementById('bar').hidden || !document.getElementById('fault').hidden", 180, 'The routes of the ship')); say('', (await text('list')).replace(/\s*\n\s*/g, ' ').slice(0, 240)); say('', (await ask("(document.querySelector('.cost') || { innerText: 'no table' }).innerText")).replace(/\s+/g, ' ')); await sail();
+  }
   say('Errors', errors.length ? errors.join(' | ') : 'none');
 }
 main().catch(e => { say('Problem', e.message); process.exitCode = 1; }).finally(async () => { if (browser) browser.kill(); await wait(800); try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { } process.exit(); });

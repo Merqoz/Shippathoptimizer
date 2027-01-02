@@ -31,6 +31,8 @@ Plans a trip between any two ports in the world, with the wind, the waves and th
 
 ![Your sailboat in a fresh breeze in front of a cargo ship. A card says that she keeps clear of you, and why](docs/simulator.jpg)
 
+![Five tankers leave Haugesund side by side: yours in the middle, the grey one that has a calm day without current, and one on each of the other routes](docs/tanker-start.jpg)
+
 ![The oil tanker in 34 knots of wind. A card tells how much energy the engine has given so far, and how she stands against the same ship on a calm day](docs/tanker.jpg)
 
 ![A trip of the oil tanker from Haugesund to Bergen. The quickest start saves 29 minutes and 3.3 MWh against the slowest, and a table tells what current, wind and waves do to time, energy and fuel](docs/tanker-plan.png)

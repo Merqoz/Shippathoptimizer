@@ -7,7 +7,7 @@
   /* spec: made by js/ship.js. look: { color, ghost, number, name } */
   SIM.makeVessel = function (yard, spec, look) {
     const { THREE } = yard, L = spec.length, B = spec.beam, T = spec.draft, H = spec.height, ghost = !!look.ghost, big = spec.type === 'tanker', root = new THREE.Group(), hull = new THREE.Group(); root.add(hull); root.rotation.order = 'YXZ';
-    const see = ghost ? { transparent: true, opacity: 0.5 } : {}, mat = (c, m) => yard.mat(c, { ...see, ...m }), add = (g, m, x = 0, y = 0, z = 0, to = hull) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (!ghost) { o.castShadow = true; o.receiveShadow = true; } to.add(o); return o; }, S = SIM.shape(THREE), k = big ? L / 183 : L / 14.9;
+    const see = ghost ? { transparent: true, opacity: 0.5 } : {}, skins = [], mat = (c, m) => { const q = yard.mat(c, { ...see, ...m }); if (ghost) skins.push([q, q.opacity]); return q; }, add = (g, m, x = 0, y = 0, z = 0, to = hull) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (!ghost) { o.castShadow = true; o.receiveShadow = true; } to.add(o); return o; }, S = SIM.shape(THREE), k = big ? L / 183 : L / 14.9;
 
     /* ---- the hull: for each place s from the bow (0) to the stern (1) a row of points from the keel to the rail */
     const F = big ? 0.0437 * L : 0.078 * L, rail = big ? s => F + (s < 0.075 ? 2.7 * k : 0) + 1.5 * k * Math.pow(Math.max(0, 1 - s / 0.16), 1.5) : s => F * (1 + 1.05 * Math.pow(1 - s, 2.6) + 0.16 * Math.pow(s, 4)), z0 = (s, y) => (s - 0.5) * L - (big ? 2.6 * k : 0.055 * L) * Math.pow(1 - s, 6) * clamp(y / F, -0.5, 1.5);
@@ -66,7 +66,7 @@
     const made = S.done(), solid = mat('#fff', { vertexColors: true, roughness: 0.62, side: THREE.DoubleSide }), panes = mat('#1A2934', { roughness: 0.08, metalness: 0.2, emissive: '#FFD58C', emissiveIntensity: 0, side: THREE.DoubleSide }); if (ghost) { solid.color.set(look.color).lerp(new THREE.Color('#fff'), 0.55); } add(made.solid, solid); if (made.glass) add(made.glass, panes).castShadow = false;
     { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ropes, 3)); hull.add(new THREE.LineSegments(g, yard.rope)); }
     LIGHTS.forEach((q, i) => { if (q) lamp.push([glowAt(['#FFF6DA', '#FFF6DA', '#FF2A1E', '#1EFF66', '#FFF6DA'][i], ...q), 'WWRGW'[i], i < 2 ? 5 : 2, i]); }); const SEEN = [a => Math.abs(a) < 113, a => Math.abs(a) < 113, a => a < 1 && a > -113, a => a > -1 && a < 113, a => Math.abs(a) > 112], empty = new THREE.Group(), staff = new THREE.Group(); hull.add(empty, staff);
-    return { root, hull, crew: empty, staff, spec: { ...spec, mast: H }, lamps: lamp.map(([o, c, far]) => [o, c, far]), L, F, masthead: [0, H, 0], eye, top: big ? rail(0.1) : rail(0.1),
+    return { root, hull, crew: empty, staff, fade: f => { for (const [q, o] of skins) q.opacity = o * f; }, spec: { ...spec, mast: H }, lamps: lamp.map(([o, c, far]) => [o, c, far]), L, F, masthead: [0, H, 0], eye, top: big ? rail(0.1) : rail(0.1),
       update(b, x, y, z, dt, time, far, night, side = 0) {
         root.position.set(x, z, y); root.rotation.set(b.pitch * RAD, -b.head * RAD, -b.heel * RAD); for (const [o, , , i] of lamp) o.visible = night > 0.3 && SEEN[i](side); panes.emissiveIntensity = night * (big ? 0.55 : 0.35); for (const [o, t] of turning) o.rotation.y = -time * 2 * Math.PI / t; if (root.userData.man) { root.userData.man.rotation.x = -b.pitch * RAD * 0.7; root.userData.man.rotation.z = b.heel * RAD * 0.7; }
       } };
