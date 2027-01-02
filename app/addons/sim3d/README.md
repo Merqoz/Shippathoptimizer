@@ -1,6 +1,6 @@
 # Sail simulator
 
-Sails the routes of the planner in real time: your boat and five ghosts, one on each route, among other ships that follow the rules at sea. You can steer yourself, or let the helmsman do it.
+Sails the routes of the planner in real time: your boat and five ghosts, one on each route, among other ships that follow the rules at sea. The boat is the one of the planner: a sailboat, an oil tanker or a small fishing boat. You can steer yourself, or let the helmsman do it.
 It is an add-on: the planner loads only `addon.js`, and works just as well without this folder. For fun and practice, not for navigation.
 
 ## Three parts that do not mix
@@ -16,18 +16,19 @@ It is an add-on: the planner loads only `addon.js`, and works just as well witho
 - `world.js` reads wind, gusts, current and waves from the forecast at any place and time, lets gusts travel over the water, and knows how far it is to land and shallows.
 - `waves.js` twenty waves on top of each other. The view draws exactly these, and the boats ride on them.
 - `boat.js` speed from your polar, picking up speed and slowing down, rudder, heel, drift, reefs, running aground.
-- `helm.js` the helmsman: follows a route, steers softly back when he is off, tacks when the wind is ahead, keeps away from shallow water, keeps clear of other ships when the rules say so, and starts the engine when there is hardly any wind, or no room to tack.
+- `ship.js` a motor ship and her pilot. The forces are those of the planner (`js/ship.js`), here on her mass, second by second. She turns as K. Nomoto describes it: the turn builds up slowly, and circle and delay grow with her length. The pilot plans a curve in every bend, and puts the rudder over as early as she needs. In narrow water he does not overtake. She counts kWh and fuel, and what goes against water, wind and waves.
+- `helm.js` the helmsman of a sailboat: follows a route, steers softly back when he is off, tacks when the wind is ahead, keeps away from shallow water, keeps clear of other ships when the rules say so, and starts the engine when there is hardly any wind, or no room to tack.
 - `way.js` the shortest way by water back to the route, round islands and shallows. The helmsman asks for it when he cannot steer straight back.
 - `rules.js` who keeps clear when two ships meet (COLREG rules 9 and 12 to 18, and rule 44 in Norway), and which course is clear. One question, one answer: it remembers nothing.
 - `traffic.js` the other ships: their lanes, how they turn and stop, who meets whom, and how they keep clear. It tells each of the six boats about the ships that matter in `boat.meets`.
 - `tide.js` the height of the water: from the nearest tide stations by water, or from Kartverket's zones, for stops along the route, and in Norway with Kartverket's forecast laid over it. Heights are metres above the zero of the chart.
 - `heaven.js` where sun, moon, planets and stars stand, and how the air colours their light.
 - `marks.js` lights and buoys: which light an eye sees from a place, in which colour, how bright, and to which side the white sector lies. What a light does second by second is in `js/lights.js` of the planner.
-- `fleet.js` all boats and the clock. `fleet.ships(true, lines, norway)` puts the other ships to sea.
+- `fleet.js` all boats and the clock. With a motor ship the first ghost (`fleet.calm`) is the same ship on the same route on a calm day, without current and other ships: what the two have needed up to the same place is the cost of the weather. `fleet.ships(true, lines, norway)` puts the other ships to sea.
 
 ### view/
 
-`air.js` light, sky, clouds, sun, moon, stars and haze. `foam.js` where waves break, and the foam along the hulls and in their wakes: two maps on the water that the graphics card keeps. `spray.js` drops that fly up when a bow dips. `glow.js` the last step of each picture: glow round bright places, and the range of light of the screen. `sea.js` water. `ripple.js` the small waves and the wake pattern. `mirror.js` the picture of boats and land in the water. `land.js` coast and hills. `relief.js` real heights from the internet outside the detailed chart. `trees.js` the trees along the shores. `tide.js` the poles with a scale, and the card with the water level. `yacht.js` the boat model. `marks.js` wakes, buoys and streaks in the wind. `ships.js` the other ships, built out of plates and boxes, with their lights in the dark. `lights.js` lighthouses, lamps, buoys and perches, their light in the dark with the gleam on the water, and the lamps of the six boats. `town.js` houses round the harbours, with light in the windows. `camera.js` where you look from. `chart.js` the small map, with the symbols of a sea chart (`js/marks.js` of the planner).
+`air.js` light, sky, clouds, sun, moon, stars and haze. `foam.js` where waves break, and the foam along the hulls and in their wakes: two maps on the water that the graphics card keeps. `spray.js` drops that fly up when a bow dips. `glow.js` the last step of each picture: glow round bright places, and the range of light of the screen. `sea.js` water. `ripple.js` the small waves and the wake pattern. `mirror.js` the picture of boats and land in the water. `land.js` coast and hills. `relief.js` real heights from the internet outside the detailed chart. `trees.js` the trees along the shores. `tide.js` the poles with a scale, and the card with the water level. `yacht.js` the sailboat. `vessel.js` the tanker and the fishing boat. `camera.js` where you look from; it climbs over a hill that stands between. `marks.js` wakes, buoys and streaks in the wind. `ships.js` the other ships, built out of plates and boxes, with their lights in the dark. `lights.js` lighthouses, lamps, buoys and perches, their light in the dark with the gleam on the water, and the lamps of the six boats. `town.js` houses round the harbours, with light in the windows. `camera.js` where you look from. `chart.js` the small map, with the symbols of a sea chart (`js/marks.js` of the planner).
 
 ### data/
 
@@ -75,7 +76,7 @@ The planner answers `PLANNER.trip()` with one object, and `addon.js` sends it to
 | `plane` | the flat map: `['utm', west, north]` for the detailed chart, or `['around', lat, lon, width, height]` (see `js/plane.js`) |
 | `chart` | `{ w, h, cell, depth, world }`: squares of `cell` metres with a depth class. 0 is land, 1 is less than 5 m |
 | `weather` | `{ wind, current, gust, wave }`: fields as in `js/engine.js` |
-| `boat` | name, length, mast, draft, engine speed, `least` (the engine starts when the sails give less, in knots), reefs, polar and how much of it she reaches |
+| `boat` | name, length, mast, draft, engine speed, for a motor ship `ship: { type, length, beam, draft, height, speed }` with type `tanker` or `fishing`, `least` (the engine starts when the sails give less, in knots), reefs, polar and how much of it she reaches |
 | `routes`, `selected` | each route: `points` (metres), `modes` (0 and 1: wind from port and starboard, 2: engine), `hours`, `nm`, `title`, `color`, `own`, `sailOnly` (never the engine because of weak wind) |
 | `quiet` | circles `{ x, y, r }` where the helmsman may not start the engine |
 | `towns` | ports on the chart: `{ x, y, rank }`, for the houses |
@@ -83,13 +84,15 @@ The planner answers `PLANNER.trip()` with one object, and `addon.js` sends it to
 
 ## Keys
 
-Left and right (or A and D) steer. Space tacks. H: helmsman on or off. E: engine. S: slow. C: camera. P: pause. Plus and minus: time. M: small map. Drag to look around, scroll to come closer, double-click to look straight again.
+Left and right (or A and D) steer. Space tacks. H: helmsman on or off. E: engine (a motor ship: stop). S: slow. C: camera. P: pause. Plus and minus: time. M: small map. Drag to look around, scroll to come closer, double-click to look straight again.
 
 ## Checks
 
 `node tests/sim3d.js` lets six boats sail three trips without graphics: all must arrive, none may run aground, and each must need the time that the planner says, give or take 5 %. `node tests/fleets.js` does the same on 270 trips with winds from every side, `node tests/world.js` out in the world, and `node tests/open.js` in Edge or Chrome with the weather of the day.
 
 `node tests/tide.js` compares the water level with Kartverket's tables for eight places, and checks the service's answers and some other seas. `node tests/heaven.js` checks sun and moon against known dates, among them the eclipse of 12 August 2026, and the colours of the sky.
+
+`node tests/ships.js` and `node tests/ship3d.js` check the motor ships: power, speed, turning and stopping against known numbers, trips against the plan, and that nobody runs aground or touches another ship. To look at one alone, open `index.html?ship=tanker` or `?ship=fishing`.
 
 `node tests/lights.js` checks the lights: rhythm, colour from thousands of places, how far they are seen, and that towards a light green stands to starboard of white and red to port.
 

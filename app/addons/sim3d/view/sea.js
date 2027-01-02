@@ -47,7 +47,7 @@
             #ifdef KELVIN
             if (back > 0.0 && back < 12.0 * run && off < 5.0 * run && v > 0.6) { vec3 k = textureLod(uKel, vec2(off / (5.0 * run), back / (12.0 * run)), max(0.0, log2(px / run * 42.0))).rgb * uBoatV[i].y * (1.0 - smoothstep(0.10, 0.55, px / run)); lean += right * (side0 < 0.0 ? -k.x : k.x) - fwd * k.y; }
             #endif
-            if (abs(go0) > half2.x * 1.1 + 26.0 || off > half2.y + 12.0) continue; float a = go0 / half2.x, w = half2.y * (a > -0.24 ? 1.0 - pow(max(a + 0.24, 0.0) / 1.24, 2.1) : 1.0 - 0.24 * pow((-a - 0.24) / 0.76, 2.0)), e = off - w, go = clamp(v / 3.2, 0.0, 1.3), big = max(1.0, half2.y * 0.35);
+            if (abs(go0) > half2.x * 1.1 + 26.0 || off > half2.y + 12.0) continue; float a = go0 / half2.x, w = half2.y * (a > -0.24 ? 1.0 - pow(max(a + 0.24, 0.0) / 1.24, half2.x > 30.0 ? 10.0 : 2.1) : 1.0 - 0.24 * pow((-a - 0.24) / 0.76, half2.x > 30.0 ? 6.0 : 2.0)), e = off - w, go = clamp(v / 3.2, 0.0, 1.3), big = max(1.0, half2.y * 0.35);
             if (i == 0 && abs(a) < 0.95 && off < w * 0.9 && vW.y > uRise + 0.32) discard; if (a < 1.02 && a > -1.08) { float ends = max(smoothstep(0.40, 0.95, a), smoothstep(-0.45, -0.95, a)); churn = max(churn, smoothstep((0.14 + 0.46 * ends) * (0.45 + 0.75 * go) * big, 0.0, e) * smoothstep(-0.40 * big, -0.08 * big, e) * smoothstep(-1.08, -0.97, a) * go * (0.40 + 0.55 * ends)); under = max(under, smoothstep(1.3 * big, 0.0, e)); }
             if (back > 0.0 && back < 26.0 * big) { float arm = off - half2.y * 0.30 - back * 0.27; churn = max(churn, smoothstep(0.32 * big + back * 0.022, 0.0, abs(arm)) * smoothstep(4.2, 8.0, v) * 0.5 * (1.0 - back / (26.0 * big))); } }
           float fold = 0.0, cap = 0.0, lost = 0.0;

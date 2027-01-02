@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sail Route Planner</title>
-<meta name="description" content="Plans sailing trips between any two harbours in the world with wind, waves, current and your own polar. Planning aid, not for navigation.">
+<meta name="description" content="Plans trips between any two harbours in the world with wind, waves and current: for a sailboat with your own polar, an oil tanker or a fishing boat. Planning aid, not for navigation.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -41,19 +41,19 @@
     <div id="dayBox" hidden>
       <div id="dayWrap"><canvas id="day" role="img" aria-label="Trip length for each start hour in the next 24 hours"></canvas><div id="dayTip" hidden></div></div>
       <p id="dayKey"></p>
-      <table id="compare" hidden><thead><tr><td></td><th scope="col">Start</th><th scope="col">Trip</th><th scope="col" title="9 of 10 versions of the forecast are there by then">Allow for</th><th scope="col">Above limits</th></tr></thead><tbody></tbody></table>
+      <table id="compare" hidden><thead><tr><td></td><th scope="col">Start</th><th scope="col">Trip</th><th scope="col" title="9 of 10 versions of the forecast are there by then">Allow for</th><th scope="col" id="compareLast">Above limits</th></tr></thead><tbody></tbody></table>
       <p id="saves" hidden></p>
     </div>
   </section>
 
   <section id="routes">
     <p class="sentence">Show <input id="count" type="number" min="1" max="6" step="1" value="5" aria-label="Number of routes"> <span id="apartBox">routes that differ by at <span class="tied">least <input id="apart" type="number" min="10" max="60" step="5" value="25" aria-label="Smallest difference in percent"> %</span></span><span id="planBox" hidden>plans with different harbours</span></p>
-    <p class="sentence" title="How much longer a route may be to save one tack or gybe in tight water. In open water a third of it counts, and starting or stopping the engine counts the same. It is not added to the trip time. 0 = go by time alone.">Each turn in tight water counts <input id="zigzag" type="number" min="0" max="30" step="1" value="5" aria-label="Zigzag penalty in minutes"> min extra</p>
+    <p class="sentence sailing" title="How much longer a route may be to save one tack or gybe in tight water. In open water a third of it counts, and starting or stopping the engine counts the same. It is not added to the trip time. 0 = go by time alone.">Each turn in tight water counts <input id="zigzag" type="number" min="0" max="30" step="1" value="5" aria-label="Zigzag penalty in minutes"> min extra</p>
     <div id="bar" role="progressbar" aria-label="Working out routes" hidden><i></i></div>
     <p id="fault" role="alert" hidden></p>
     <table id="list">
       <colgroup><col style="width:48px"><col><col style="width:72px"><col style="width:57px"><col style="width:37px"><col style="width:100px"></colgroup>
-      <thead><tr><td></td><th scope="col" id="colTime">Time</th><th scope="col">Arrives</th><th scope="col">Top wind</th><th scope="col" title="Tacks and gybes">Turns</th><th scope="col" id="colLast">Tide</th></tr></thead>
+      <thead><tr><td></td><th scope="col" id="colTime">Time</th><th scope="col">Arrives</th><th scope="col">Top wind</th><th scope="col" id="colTurns" title="Tacks and gybes">Turns</th><th scope="col" id="colLast">Tide</th></tr></thead>
     </table>
     <p id="few" hidden></p>
     <div id="detail"></div>
@@ -64,15 +64,15 @@
     <p id="noZones" class="hint">Mark where the engine must be on or off, or where the boat must not go.</p>
     <ul id="zones"></ul>
     <p class="what">Draw a new one</p>
-    <div class="trio"><button type="button" data-add="motor"><i class="motor"></i>Engine on</button><button type="button" data-add="engine"><i class="engine"></i>Engine off</button><button type="button" data-add="out"><i class="out"></i>Keep out</button></div>
+    <div class="trio"><button type="button" class="sailing" data-add="motor"><i class="motor"></i>Engine on</button><button type="button" class="sailing" data-add="engine"><i class="engine"></i>Engine off</button><button type="button" data-add="out"><i class="out"></i>Keep out</button></div>
   </section>
 
   <details id="limits">
     <summary>Limits</summary>
     <div class="grid">
-      <label for="limit">Strongest wind</label><span><input id="limit" type="number" min="0" max="50" step="1" value="25"> kn (0 = no limit)</span>
-      <label for="gust">Strongest gusts</label><span><input id="gust" type="number" min="0" max="70" step="1" value="35"> kn (0 = no limit)</span>
-      <label for="wave">Highest waves</label><span><input id="wave" type="number" min="0" max="12" step="0.5" value="2.5"> m (0 = no limit)</span>
+      <label class="sailing" for="limit">Strongest wind</label><span class="sailing"><input id="limit" type="number" min="0" max="50" step="1" value="25"> kn (0 = no limit)</span>
+      <label class="sailing" for="gust">Strongest gusts</label><span class="sailing"><input id="gust" type="number" min="0" max="70" step="1" value="35"> kn (0 = no limit)</span>
+      <label class="sailing" for="wave">Highest waves</label><span class="sailing"><input id="wave" type="number" min="0" max="12" step="0.5" value="2.5"> m (0 = no limit)</span>
       <label for="tide">Tide and current</label><span><input id="tide" type="checkbox" checked> <span id="tideText">Use in the calculation</span></span>
     </div>
   </details>
@@ -114,24 +114,32 @@
 </main>
 
 <aside id="boat" aria-label="My boat">
+  <div class="set" id="kind" role="group" aria-label="Type of boat"><button type="button" data-kind="sail" aria-pressed="true">Sailboat</button><button type="button" data-kind="tanker" aria-pressed="false">Oil tanker</button><button type="button" data-kind="fishing" aria-pressed="false">Fishing boat</button></div>
   <figure id="photo" data-drop="photo"><div id="pic"></div><figcaption><button type="button" id="addPhoto">Add a photo</button><button type="button" id="noPhoto" hidden>Remove</button></figcaption><input id="photoFile" type="file" accept="image/*" hidden></figure>
   <section id="facts">
     <input id="name" type="text" maxlength="40" placeholder="Name of your boat" aria-label="Name of your boat" autocomplete="off">
     <input id="type" type="text" maxlength="60" placeholder="Type, for example Bavaria 36" aria-label="Type of boat" autocomplete="off">
     <div class="three">
       <label>Length<span><input id="length" type="number" min="4" max="60" step="0.1" value="10.7"> m</span></label>
+      <label class="shiponly">Beam<span><input id="beam" type="number" min="2" max="70" step="0.1" value="32.2"> m</span></label>
       <label>Draft<span><input id="draft" type="number" min="0.3" max="8" step="0.1" value="1.9"> m</span></label>
-      <label title="From the water line to the top of the mast">Mast height<span><input id="mast" type="number" min="5" max="60" step="0.5" value="17"> m</span></label>
-      <label title="Time you lose each time the boat tacks or gybes. A trained crew loses about 15 seconds, two people on a cruise often a minute or more. A higher number gives longer legs and fewer turns.">Time per tack<span><input id="tack" type="number" min="5" max="600" step="5" value="60"> s</span></label>
-      <label title="Speed under engine in calm water. Wind from ahead slows it down. The boat leaves and enters harbours under engine, and may use it where the water is too narrow to tack in comfort or the stream is strong. 0 = never.">Engine speed<span><input id="engine" type="number" min="0" max="15" step="0.5" value="5.5"> kn</span></label>
-      <label title="In open water the engine starts when the sails give less than this towards the goal, for example in weak wind. 0 = never for that reason.">Engine below<span><input id="least" type="number" min="0" max="10" step="0.5" value="3"> kn</span></label>
-      <label title="Wind felt on board that calls for the first reef: the wind and the speed of the boat together. Against the wind, 13 knots in the forecast feel like 18. 0 = show no reefs.">First reef<span><input id="reef1" type="number" min="0" max="40" step="1" value="18"> kn</span></label>
-      <label title="Wind felt on board that calls for the second reef.">Second reef<span><input id="reef2" type="number" min="0" max="50" step="1" value="24"> kn</span></label>
+      <label title="From the water line to the highest point, for the bridges"><i id="mastName">Mast height</i><span><input id="mast" type="number" min="5" max="60" step="0.5" value="17"> m</span></label>
+      <label class="sailing" title="Time you lose each time the boat tacks or gybes. A trained crew loses about 15 seconds, two people on a cruise often a minute or more. A higher number gives longer legs and fewer turns.">Time per tack<span><input id="tack" type="number" min="5" max="600" step="5" value="60"> s</span></label>
+      <label id="engineBox" title="Speed under engine in calm water. Wind from ahead slows it down. The boat leaves and enters harbours under engine, and may use it where the water is too narrow to tack in comfort or the stream is strong. 0 = never."><i id="engineName">Engine speed</i><span><input id="engine" type="number" min="0" max="15" step="0.5" value="5.5"> kn</span></label>
+      <label class="sailing" title="In open water the engine starts when the sails give less than this towards the goal, for example in weak wind. 0 = never for that reason.">Engine below<span><input id="least" type="number" min="0" max="10" step="0.5" value="3"> kn</span></label>
+      <label class="sailing" title="Wind felt on board that calls for the first reef: the wind and the speed of the boat together. Against the wind, 13 knots in the forecast feel like 18. 0 = show no reefs.">First reef<span><input id="reef1" type="number" min="0" max="40" step="1" value="18"> kn</span></label>
+      <label class="sailing" title="Wind felt on board that calls for the second reef.">Second reef<span><input id="reef2" type="number" min="0" max="50" step="1" value="24"> kn</span></label>
       <label title="How far the route keeps from water that is too shallow, where there is room. Where there is less room it goes as close as about 150 m, and 40 m in the main fairways.">From shallows<span><input id="room" type="number" min="150" max="1000" step="50" value="300"> m</span></label>
     </div>
     <textarea id="notes" rows="1" placeholder="Notes: sail number, call sign, sails, engine" aria-label="Notes about the boat"></textarea>
   </section>
-  <section id="polarBox" data-drop="polar">
+  <section id="shipBox" class="shiponly" aria-label="Speed and power">
+    <div class="head"><h2>Speed and power</h2></div>
+    <div id="curve"></div>
+    <p id="curveText"></p>
+    <p class="hint">Worked out from her size, as designers do before a ship is built. A real ship can be 10 or 15 % off.</p>
+  </section>
+  <section id="polarBox" class="sailing" data-drop="polar">
     <div class="head"><h2>Polar</h2><select id="polar" aria-label="Polar in use"></select><button id="load" class="main" type="button">Add a polar</button></div>
     <canvas id="rose" role="img" aria-label="Polar diagram. The boat in the middle points where it sails; the dot shows its speed."></canvas>
     <p id="roseText"></p>
@@ -207,6 +215,7 @@
 <script src="js/sea.js"></script>
 <script src="js/sun.js"></script>
 <script src="js/nights.js"></script>
+<script src="js/ship.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/worker.js"></script>
 <script src="js/boatdraw.js"></script>

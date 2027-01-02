@@ -35,6 +35,10 @@
   <canvas id="wCurve" role="img"></canvas>
   <p id="wNext"></p><p id="wKeel"></p><small id="wFrom"></small>
 </aside>
+<aside id="cost" aria-label="Time and energy" hidden>
+  <button type="button" id="cFlip" aria-expanded="true" title="What the engine has given since the start, and what the ship uses for herself"><span class="name">Energy</span><b id="cNow"></b><span id="cWay"></span></button>
+  <div id="cMore"><div id="cBar" role="img"><i></i><i></i><i></i></div><p id="cShare"></p><table><thead><tr><td></td><th scope="col">Time</th><th scope="col">Energy</th><th scope="col">Fuel</th></tr></thead><tbody id="cRows"></tbody></table><small id="cNote"></small></div>
+</aside>
 </div>
 
 <figure id="mapBox"><canvas id="map"></canvas><button type="button" id="mapFlip">Whole trip</button></figure>
@@ -46,7 +50,7 @@
     <dl><dt>Course</dt><dd id="dCourse"></dd></dl>
     <canvas id="dial" role="img" aria-label="Wind angle"></canvas>
     <dl><dt>Wind</dt><dd id="dWind"></dd></dl>
-    <dl><dt>Heel</dt><dd id="dHeel"></dd></dl>
+    <dl><dt id="tHeel">Heel</dt><dd id="dHeel"></dd></dl>
   </div>
   <div id="hands">
     <button type="button" id="port" class="steer" aria-label="Steer to port"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4L7 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
@@ -64,6 +68,7 @@
 <!-- shared with the planner -->
 <script src="../../js/geo.js"></script>
 <script src="../../js/plane.js"></script>
+<script src="../../js/ship.js"></script>
 <script src="../../js/engine.js"></script>
 <script src="../../js/lights.js"></script>
 <script src="../../js/marks.js"></script>
@@ -78,6 +83,7 @@
 <script src="engine/heaven.js"></script>
 <script src="engine/marks.js"></script>
 <script src="engine/helm.js"></script>
+<script src="engine/ship.js"></script>
 <script src="engine/fleet.js"></script>
 <!-- the 3D view -->
 <script src="lib/three.js"></script>
@@ -93,6 +99,7 @@
 <script src="view/land.js"></script>
 <script src="view/trees.js"></script>
 <script src="view/yacht.js"></script>
+<script src="view/vessel.js"></script>
 <script src="view/marks.js"></script>
 <script src="view/ships.js"></script>
 <script src="view/lights.js"></script>

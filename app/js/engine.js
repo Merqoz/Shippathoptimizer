@@ -49,6 +49,9 @@ function makeEngine() {
   const TOGETHER = 700;                // routes closer than this (m) count as the same stretch
   const wrap = a => { a = (a + 180) % 360; return a < 0 ? a + 180 : a - 180; };
   const thrust = (e, ahead) => ahead > CALM ? e * Math.max(0.35, 1 - SLOWER * (ahead - CALM)) : e;      // speed under engine with so many knots of wind from ahead
+  // The same for any vessel: a motor ship (js/ship.js) knows her own speed in this wind, from this side, in waves of this height
+  const drive = (ship, e, wu, wv, cu, cv, sn, cs, high) => { if (!ship) return thrust(e, -(wu * sn + wv * cs)); const ru = wu - cu, rv = wv - cv, w = Math.sqrt(ru * ru + rv * rv), c = w > 0.01 ? -(ru * sn + rv * cs) / w : 0; return ship.at(w, Math.acos(c > 1 ? 1 : c < -1 ? -1 : c) * DEG, high); };
+  const highest = (pol, e) => pol.ship ? pol.ship.top() * 1.04 : Math.max(pol.max, e);
   const boards = width => Math.max(EASY, 3600 / Math.max(150, width - 225));                            // tacks in an hour of beating: a board is as long as the water is wide
 
   /* ---------- chart ---------- */
@@ -400,7 +403,7 @@ function makeEngine() {
     const from = Math.atan2(-ru, -rv) * DEG, s = Math.sin(course * RAD), c = Math.cos(course * RAD), along = cu * s + cv * c, across = cu * c - cv * s;
     now.tws = Math.sqrt(wu * wu + wv * wv); now.twd = (Math.atan2(-wu, -wv) * DEG + 360) % 360; now.along = along; now.cur = Math.sqrt(cu * cu + cv * cv);
     if (mode === 2) {
-      engine = thrust(engine, -(wu * s + wv * c)); const z = -across / engine, crab = Math.asin(Math.max(-0.95, Math.min(0.95, z))); now.stw = engine; now.sog = engine * Math.cos(crab) + along; now.head = (course + crab * DEG + 360) % 360; now.twa = Math.abs(wrap(from - now.head));
+      engine = drive(pol.ship, engine, wu, wv, cu, cv, s, c, pol.ship && wx.wave ? scalar(wx.wave, x, y, t) : 0); const z = -across / engine, crab = Math.asin(Math.max(-0.95, Math.min(0.95, z))); now.stw = engine; now.sog = engine * Math.cos(crab) + along; now.head = (course + crab * DEG + 360) % 360; now.twa = Math.abs(wrap(from - now.head));
       if (Math.abs(z) < 0.95 && now.sog >= 0.3) return true; if (anyway) now.sog = 0.3; return false;
     }
     const fs = Math.min(w * 2, 99.99), i = fs | 0, f = fs - i, row = i * 182, tab = pol.raw, sign = mode ? 1 : -1; let last = 1e9, crab = 0, v = 0;
@@ -458,7 +461,7 @@ function makeEngine() {
     const cur = o.still ? wx.still : wx.current, back = !!o.back, limit = o.limit || 1e9, mask = o.mask, rest = o.rest, most = o.most;
     const tack = o.tack === undefined ? TACK_H : o.tack, engine = o.engine || 0, extra = crowd(o.room, g.cell), { room, narrow } = g, price = o.price, hard = strainOf(wx, o), { width } = g, each = o.zigzag || 0, least = o.least || 0, goals = o.goals && new Set(o.goals), still = o.hush, roar = engine ? o.roar : null, only = !!o.only && engine > 0;
     const src = back ? o.to : o.from, dst = back ? o.from : o.to, tab = pol.tab, { X, Y, at, nx, gi, gj, fwd, bwd } = g;
-    const guide = o.stretch ? 0 : 1 / (NM * ((only || roar ? Math.max(pol.max, engine) : pol.max) + (o.still ? 0 : wx.maxCurrent) + 0.01)), dx = X[dst], dy = Y[dst];
+    const guide = o.stretch ? 0 : 1 / (NM * ((only || roar ? highest(pol, engine) : pol.max) + (o.still ? 0 : wx.maxCurrent) + 0.01)), dx = X[dst], dy = Y[dst];
     hn = 0; T[src * 2] = T[src * 2 + 1] = C[src * 2] = C[src * 2 + 1] = 0; push(0, src * 2); push(0, src * 2 + 1);
     let end = -1, stop = Infinity;
     while (hn) {
@@ -474,7 +477,7 @@ function makeEngine() {
       sample(cur, x, y, clock); const cu = su, cv = sv;
       const ru = wu - cu, rv = wv - cv, fs = Math.min(Math.sqrt(ru * ru + rv * rv) * 2, 99.99), si = fs | 0, f = fs - si, row = si * 182, beat = pol.beat[si];
       const from = Math.atan2(-ru, -rv) * DEG, i = gi[a], j = gj[a], f1 = width[a] < TIGHT ? 1 : width[a] > ROOMY ? 0 : (ROOMY - width[a]) / (ROOMY - TIGHT), once = each * (OPEN + (1 - OPEN) * f1);
-      const often = boards(width[a]), slow = 1 + (often - EASY) * tack, fussy = often * once;
+      const often = boards(width[a]), slow = 1 + (often - EASY) * tack, fussy = often * once, ship = pol.ship, high = ship && wx.wave ? scalar(wx.wave, x, y, clock) : 0;
       for (let dir = 0; dir < 2; dir++) {
         let bits = dir ? bwd[a] : fwd[a];
         while (bits) {
@@ -498,7 +501,7 @@ function makeEngine() {
           let sog = v ? v * Math.sqrt(1 - z * z) + along : 0, motor = 0;                  // motor: the speed that the engine counts for
           if (engine && !(still && (still[a] || still[b]))) {                           // in narrow water where it pays, in open water where the sails give too little
             const tight = narrow[a] && narrow[b], sails = r < beat ? sog / slow : sog; if (only || roar && roar[a] && roar[b]) {      // it must run here. In a circle that neither draws the route in nor pushes it away: it counts as fast as the sails would be
-              const en = thrust(engine, -(wu * sn + wv * cs)), q = -across / en; sog = q > -1 && q < 1 ? en * Math.sqrt(1 - q * q) + along : 0; if (sog < 0.3) continue; motor = only ? sog : Math.max(sog, sails); side = k;
+              const en = drive(ship, engine, wu, wv, cu, cv, sn, cs, high), q = -across / en; sog = q > -1 && q < 1 ? en * Math.sqrt(1 - q * q) + along : 0; if (sog < 0.3) continue; motor = only ? sog : Math.max(sog, sails); side = k;
             } else if (tight || least && sails < least) { const en = thrust(engine, -(wu * sn + wv * cs)), q = -across / en; if (q > -1 && q < 1) { const e = en * Math.sqrt(1 - q * q) + along; if (e > (tight ? r < beat ? sog / (slow + fussy) : sog : sails * HELPS)) { sog = e; motor = tight ? e : Math.min(e, least); side = k; } } }
           }
           if (sog < 0.3) continue;
@@ -554,7 +557,7 @@ function makeEngine() {
    * right direction first. most: give up above this cost. o.start: [x, y, mode] to begin somewhere on the way instead of at the start. */
   function refine(g, wx, pol, ways, lane, o, rest, most) {
     const F = g.fine, nx = F.nx, ny = F.ny, { off, room, slot } = F, size = FINE * g.cell, cur = o.still ? wx.still : wx.current, wind = wx.wind, raw = pol.raw;
-    const tack = o.tack === undefined ? TACK_H : o.tack, engine = o.engine || 0, limit = o.limit || 1e9, extra = crowd(o.room, g.cell), top = Math.max(pol.max, engine), hard = strainOf(wx, o), quick = 1 / (NM * (top + (o.still ? 0 : wx.maxCurrent) + 0.01));
+    const tack = o.tack === undefined ? TACK_H : o.tack, engine = o.engine || 0, limit = o.limit || 1e9, extra = crowd(o.room, g.cell), top = highest(pol, engine), ship = pol.ship, hard = strainOf(wx, o), quick = 1 / (NM * (top + (o.still ? 0 : wx.maxCurrent) + 0.01));
     let cap = 0; for (let a = 0; a < g.n; a++) if (lane[a]) cap += PER * PER;
     if (cap > room9) { room9 = Math.ceil(cap * 1.3); bx = new Float64Array(room9); by = new Float64Array(room9); bq = new Int32Array(room9); bh = new Float64Array(room9); bT = new Float64Array(room9 * 3); bC = new Float64Array(room9 * 3); bP = new Int32Array(room9 * 3); bD = new Uint8Array(room9 * 3); bl = new Int32Array(room9); bk = new Uint8Array(room9); }
     const Z = new Float64Array(cap), swap = o.zigzag || 0, X = bx, Y = by, Q = bq, H = bh, T = bT, C = bC, par = bP, done = bD, link = bl, K = bk, kind = o.where || motorWater(g, o, cur), least = o.least || 0, quiet = o.quiet && o.quiet.length ? o.quiet : null, loud = engine && o.loud && o.loud.length ? o.loud : null, ring = rim(g); let n = 0;
@@ -599,7 +602,7 @@ function makeEngine() {
         }
         if (power) {
           const open = ka === 3 || kb === 3, enough = (k === 2 ? KEEP : 1) * least, slow = open ? 1 + (boards(F.width[q]) - EASY) * tack : 1; if (open && (0.97 * Math.min(pol.low[si], pol.low[si + 1]) + along) / slow > enough) continue;
-          const en = thrust(engine, -(wu * sn + wv * cs)), e = -across / en, sog = e > -1 && e < 1 ? en * Math.sqrt(1 - e * e) + along : 0;
+          const en = drive(ship, engine, wu, wv, cu, cv, sn, cs, ship && wx.wave ? scalar(wx.wave, hx, hy, ht) : 0), e = -across / en, sog = e > -1 && e < 1 ? en * Math.sqrt(1 - e * e) + along : 0;
           let run = sog >= 0.3; if (run && open) { const s = underSail(pol, si, f, rel, across, along, slow); run = s * HELPS < sog && s < enough; }
           if (run) {
             // in a circle where the person wants it on, it counts as fast as the sails would be, and starting it costs nothing in the choice of route

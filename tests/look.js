@@ -1,9 +1,9 @@
 // How does a graphics card take the simulator? Opens the sample trip in a real browser and tells: which card, faults in the drawing programs, time for each picture.
 // Takes three pictures: at the start, close to land, and at night. Nothing to install.
-//   node tests/look.js <folder for the pictures> [edge, chrome, firefox or safari] [more options for the browser ...]
+//   node tests/look.js <folder for the pictures> [edge, chrome, firefox or safari] [--ship=tanker or --ship=fishing] [more options for the browser ...]
 // Edge and Chrome open the page from the folder, like Start.bat. Firefox and Safari get it from a small web server here, and need their own helper program (geckodriver, safaridriver).
 const { spawn } = require('child_process'), fs = require('fs'), http = require('http'), os = require('os'), path = require('path'), url = require('url');
-const [out, which = 'edge', ...more] = process.argv.slice(2), app = path.join(__dirname, '../app'), wait = ms => new Promise(r => setTimeout(r, ms)), home = fs.mkdtempSync(path.join(os.tmpdir(), 'look-')), faults = [], PORT = 9341;
+const [out, which = 'edge', ...all] = process.argv.slice(2), ship = (all.find(m => m.startsWith('--ship=')) || '').slice(7), more = all.filter(m => !m.startsWith('--ship=')), query = ship ? '?ship=' + ship : '', app = path.join(__dirname, '../app'), wait = ms => new Promise(r => setTimeout(r, ms)), home = fs.mkdtempSync(path.join(os.tmpdir(), 'look-')), faults = [], PORT = 9341;
 const first = list => list.find(f => f && fs.existsSync(f)), root = process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : [];
 const PROGRAM = {
   edge: ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/usr/bin/microsoft-edge'],
@@ -26,7 +26,7 @@ async function chromium(file) {
   };
   const send = (method, params = {}) => new Promise(ok => { open.set(++id, ok); ws.send(JSON.stringify({ id, method, params })); }); await send('Runtime.enable'); await send('Page.enable');
   return {
-    go: () => send('Page.navigate', { url: url.pathToFileURL(path.join(app, 'addons/sim3d/index.html')).href }),
+    go: () => send('Page.navigate', { url: url.pathToFileURL(path.join(app, 'addons/sim3d/index.html')).href + query }),
     ask: async code => { const r = (await send('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true })).result; return r && r.result ? r.result.value ?? (r.exceptionDetails && r.result.description) : undefined; },
     shot: async () => { const r = await send('Page.captureScreenshot', { format: 'png' }); return r.result && r.result.data; }, name: async () => (await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).Browser, end: stop,
   };
@@ -40,14 +40,14 @@ async function other(file) {
   const first = which === 'firefox' ? { browserName: 'firefox', 'moz:firefoxOptions': { args: ['-headless', '--width=1280', '--height=760', ...more], prefs: { 'webgl.force-enabled': true, 'webgl.disable-fail-if-major-performance-caveat': true } } } : { browserName: 'safari' };
   const s = await call('POST', '/session', { capabilities: { alwaysMatch: first } }), at = '/session/' + s.sessionId; await call('POST', at + '/timeouts', { script: 300000, pageLoad: 300000 }); await call('POST', at + '/window/rect', { x: 0, y: 0, width: 1280, height: 860 }).catch(() => 0);
   return {
-    go: () => call('POST', at + '/url', { url: `http://127.0.0.1:${server.address().port}/addons/sim3d/index.html` }),
+    go: () => call('POST', at + '/url', { url: `http://127.0.0.1:${server.address().port}/addons/sim3d/index.html${query}` }),
     ask: code => call('POST', at + '/execute/async', { script: 'const ok = arguments[arguments.length - 1]; Promise.resolve().then(() => (0, eval)(arguments[0])).then(v => ok(v === undefined ? null : v), e => ok("" + e));', args: [code] }),
     shot: () => call('GET', at + '/screenshot'), name: async () => `${s.capabilities.browserName} ${s.capabilities.browserVersion}`, end: async () => { await call('DELETE', at).catch(() => 0); stop(); server.close(); },
   };
 }
 
 (async () => {
-  const file = first(PROGRAM[which]); if (!file) throw new Error(which + ' was not found here'); const b = await (/edge|chrome/.test(which) ? chromium : other)(file), t0 = Date.now(); console.log(which, await b.name(), more.join(' ')); await b.go();
+  const file = first(PROGRAM[which]); if (!file) throw new Error(which + ' was not found here'); const b = await (/edge|chrome/.test(which) ? chromium : other)(file), t0 = Date.now(); console.log(which, await b.name(), ship, more.join(' ')); await b.go();
   const until = async (code, seconds) => { const t = Date.now(); while (!(await b.ask(code).catch(() => false))) { if (Date.now() - t > seconds * 1000) return console.log('waited too long for', code); await wait(300); } }, shot = async name => { const d = await b.shot(); if (d) fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(d, 'base64')); };
   await until("!!window.SIM_APP || (document.getElementById('loading') || { textContent: '' }).textContent.includes('cannot start')", 300); console.log('ready after', ((Date.now() - t0) / 1000).toFixed(1), 's'); if (!(await b.ask('!!window.SIM_APP'))) { console.log('the page says:', await b.ask("document.body.innerText.slice(0, 400)"), faults.join('\n')); return b.end(); }
   // time between two pictures, when the browser draws as fast as it may (often no faster than 60 a second)

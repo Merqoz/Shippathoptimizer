@@ -186,7 +186,7 @@ function makeMap(base, over, E, info) {
     for (const i of order) {
       const r = routes[i], big = !drawing && (i === sel || i === hot), wide = drawing ? 2.5 : i === 0 || r.own && big ? 6 : big ? 4.5 : 3; line(r.path);
       ox.strokeStyle = '#fff'; ox.globalAlpha = drawing ? 0.4 : 0.95; ox.lineWidth = wide > 5 ? 10 : big ? 8 : 6; ox.stroke(); ox.strokeStyle = r.color; ox.globalAlpha = drawing ? 0.4 : 1; ox.lineWidth = wide;
-      for (const q of r.parts) { ox.setLineDash(q.engine ? [wide * 1.5, wide * 1.2] : []); ox.lineCap = q.engine ? 'butt' : 'round'; line(q.path); ox.stroke(); }      // dashed: under engine
+      for (const q of r.parts) { const dash = q.engine && !vessel; ox.setLineDash(dash ? [wide * 1.5, wide * 1.2] : []); ox.lineCap = dash ? 'butt' : 'round'; line(q.path); ox.stroke(); }      // dashed: a sailboat under engine
       ox.setLineDash([]); ox.lineCap = 'round';
     }
     ox.globalAlpha = 1; if (drawing) { markNames(); if (!show.official) drawNames(ox, z); degrees(); plates(); sketch(); ends.forEach((p, i) => pin(p, i)); for (const f of flags) flag(f); return; }
@@ -361,11 +361,12 @@ function makeMap(base, over, E, info) {
   }
   // how the boat lies at this hour: where the bow points (into the current, not along the line), which side the wind is on (3 = under engine, 4 = in harbour), angle and speed, and how much sail is up
   function helm(r, t) { const b = at(r, t), p = b.p, z = (r.sails || []).find(q => t >= q.t0 && t < q.t1) || {}; return { reef: z.reef || 0, half: !!z.half, x: b.x, y: b.y, heading: p[12], side: p[11], port: Math.sin((p[5] - p[12]) * Math.PI / 180) < 0, twa: p[6], stw: p[7] }; }
+  let vessel = null;                                                     // a motor ship: { type, slim }, else a sailboat
   const speck = r => r.run * V.k < 110, boatSize = () => routes[sel] && speck(routes[sel]) ? 30 : Math.min(80, 56 + metre() * 700);      // a trip that is only a speck on the map gets no signs and a small boat
   function boat(r, i) {
-    const b = helm(r, time), [x, y] = scr(b.x, b.y), main = i === sel, north = turn(b.x, b.y); if (!main && (time < r.log[0][0] - 1e-6 || time >= r.arrive || b.side === 4)) return; if (!main) { BOATS.above(ox, x, y, { heading: b.heading + north, twa: b.twa, side: b.side, size: 30, color: r.color, deck: r.color }); return; }
+    const b = helm(r, time), [x, y] = scr(b.x, b.y), main = i === sel, north = turn(b.x, b.y); if (!main && (time < r.log[0][0] - 1e-6 || time >= r.arrive || b.side === 4)) return; if (!main) { BOATS.above(ox, x, y, { heading: b.heading + north, twa: b.twa, side: b.side, size: 30, color: r.color, deck: r.color, ship: vessel }); return; }
     const p = at(r, time).p, size = boatSize(); if (b.side !== 4 && !speck(r)) { const [tx, ty] = BOATS.wind(ox, x, y, p[5] + north, size * 0.62, size * 0.62 + 46, '#1F2933'), l = Math.hypot(tx - x, ty - y) || 1, mx = x + (tx - x) * 0.74, my = y + (ty - y) * 0.74, ax = (ty - y) / l * 24, ay = (x - tx) / l * 24, free = ([u, v]) => !boxes.some(z => !z.off && u > z[0] - 18 && u < z[2] + 18 && v > z[1] - 8 && v < z[3] + 8), spots = [[tx, ty], [mx + ax, my + ay], [mx - ax, my - ay]]; label2(Math.round(p[4]) + ' kn', ...(spots.find(free) || spots[0])); }      // beside the arrow where a name is in the way
-    BOATS.above(ox, x, y, { heading: b.heading + north, twa: b.twa, side: b.side, reef: b.reef, half: b.half, size, color: r.color, deck: '#fff' });
+    BOATS.above(ox, x, y, { heading: b.heading + north, twa: b.twa, side: b.side, reef: b.reef, half: b.half, size, color: r.color, deck: '#fff', ship: vessel });
   }
   function label2(t, x, y) { ox.font = '700 13px "Schibsted Grotesk", sans-serif'; ox.textAlign = 'center'; ox.textBaseline = 'middle'; ox.lineJoin = 'round'; ox.strokeStyle = '#fff'; ox.lineWidth = 4; ox.strokeText(t, x, y); ox.fillStyle = '#1F2933'; ox.fillText(t, x, y); }
   // where the names of the start and the finish go: right of the mark, or where the edge of the map, the other mark and the other name leave room
@@ -516,7 +517,7 @@ function makeMap(base, over, E, info) {
   })();
   new ResizeObserver(() => { const had = w; size(); if (!had) emit('ready'); else if (last) fit(...last); }).observe(base.parentElement); size();
 
-  return {
+  return { setShip(v) { vessel = v; dirty = true; },
     on: (n, f) => { listeners[n] = f; }, show, fit, fine, zoom, whole, at, helm, wet, scr, spot, under, zoomNow: Zoom, covers: H.covers, get busy() { return dirty; },
     refresh: () => { sky.fresh(); dirty = true; }, repaint: () => { sheets = []; dirty = true; },
     // region: { plane, chart: { w, h, cell }, depth, src: { start, wx, kind }, home }

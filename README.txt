@@ -149,7 +149,8 @@ YOUR OWN CIRCLES
 
 THE SIMULATOR
   Plan a trip and press "Sail in 3D" on the map. You then sail the chosen route yourself, in real time and
-  in the weather of the forecast. Five ghost boats sail along, one on each route that the app found.
+  in the weather of the forecast, with the kind of boat that you chose. Five ghost boats sail along, one on
+  each route that the app found.
   "Back to the map" brings you back to the planner. It is for fun and practice, not for navigation.
 
   Steering
@@ -166,6 +167,17 @@ THE SIMULATOR
                             ghosts have the same helmsman.
   While you steer yourself, the line above the figures tells what he would do, for example "Steer 8° to
   port", and how far you are from the line.
+
+  With a motor ship
+    She is heavy. The tanker turns in a circle of more than half a kilometre, answers the wheel only after
+    half a minute, and needs some miles to stop. So steer early. The helmsman plans a curve in every bend
+    and puts the rudder over in good time.
+    Stop, or E    stops the engine, and starts it again
+    Slow, or S    a sixth of the power
+    The grey ghost is your own ship on a calm day, without current and without other ships. The others take
+    the other routes. The box "Energy" tells what the engine has given so far, what holds her back now
+    (water, wind, waves), and how you stand against the grey one in time, energy and fuel.
+    When she runs aground, tugs bring her back to the fairway.
 
   Time     1x is as in nature. A trip takes hours, so choose 5x, 20x, 60x or 300x. When you take the wheel
            the clock slows down to 5x at most.
@@ -328,7 +340,39 @@ HOW SURE IS THE ANSWER?
   up to about 3 hours early or late, 20 % weaker or stronger, and 20 degrees to either side.
 
 
-YOUR BOAT
+KINDS OF BOAT
+  At the top of the panel on the right you choose: Sailboat, Oil tanker or Fishing boat. The sailboat is
+  the one you know. The other two are motor ships: engine all the way, no polar, no tacks. Each keeps its
+  own numbers, and you can change them.
+    Oil tanker     a ship for 50,000 tonnes of cargo: 183 m long, 32 m wide and 11 m deep in the water.
+                   14 knots on a calm day take 6.2 of her 8.8 MW, and 1.2 tonnes of fuel an hour.
+                   She keeps to water charted deeper than 20 m. Many small ports are too shallow for her.
+                   The text then tells how far outside she starts or stops.
+    Fishing boat   a boat for the coast, just under 15 m. 9 knots take 148 of her 350 kW, and 42 litres
+                   an hour.
+
+  What the weather does to this trip
+    The table under the list of routes tells it. The engine gives the same power all the way, and the app
+    works out how fast that drives the ship, hour by hour:
+      Calm day, no current    the same way without current, wind and waves
+      Current, Wind, Waves    what each of them costs (+) or saves (-), one after the other
+      This trip               all together: time, energy and fuel
+      The same at 14 kn       what it takes to hold that speed all the way, with more or less power
+    The energy is what the engine gives, and the electricity on board.
+    "Best time" also tells how much energy and fuel the quickest start saves against the slowest one.
+    "How sure" sails the trip in 30 versions of the forecast, as for a sailboat.
+
+  How it is worked out
+    Water     for the tanker with the method of Holtrop and Mennen, which designers use before a ship is
+              built. For the small boat from the friction on the hull and the wave that it makes.
+    Wind      pushes on what stands above the water, as the ship feels it when she moves.
+    Waves     with formulas from sea trials of new ships: STAWAVE-1, and Kreitner's for the small boat.
+    Current   carries the ship along. It changes the way she makes over ground, not the power.
+    Fuel      by how hard the engine works. Each kilo of fuel gives 3.2 kilos of CO2.
+  A real ship can be 10 to 15 % off. A dirty hull, half a cargo and the drag of shallow water are not in it.
+
+
+YOUR SAILBOAT
   The panel on the right holds a photo, name, type, length, draft, mast height and notes.
   Bridges that are too low for your mast are avoided. With a draft above 4 m the routes keep to
   water deeper than 10 m.
@@ -388,7 +432,9 @@ HOW THE BEST ROUTE IS CHOSEN
 
 WHAT THE APP DOES NOT KNOW
   Real ships (those in the simulator are made up), closures and notices, and speed limits.
-  Waves do not slow the boat down in the calculation. They only count against your limit.
+  Waves do not slow a sailboat down in the calculation. They only count against your limit. In rough water
+  choose a lower part of your polar. Motor ships do lose speed in waves.
+  Pilots, tugs, traffic lanes and what a port allows, for large ships.
   Steep waves where wind and tide meet are not in it either.
   Depths, rocks and bridges outside the frame between Bergen and Haugesund.
   Areas where you may not sail. Mark them with a circle.
@@ -399,6 +445,7 @@ WHAT THE APP DOES NOT KNOW
 CHANGE IT YOURSELF
   app\data\places.js    harbours, main fairways, bridges, narrow sounds, names on the chart
   app\js\engine.js      the route calculation
+  app\js\ship.js        the tanker and the fishing boat: their numbers, and what holds them back
   app\js\region.js      makes the chart and the weather for a trip outside the frame
   app\js\sky.js         the colours and streaks for wind, waves and current on the map
   app\js\timeline.js    the timeline at the bottom

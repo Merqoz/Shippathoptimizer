@@ -1,7 +1,7 @@
 {
   "name": "Sail Route Planner",
   "short_name": "Sail routes",
-  "description": "Plans sailing trips between Bergen and Haugesund with wind, current, depths and your own polar",
+  "description": "Plans trips between any two harbours in the world with wind, waves and current: for a sailboat with your own polar, an oil tanker or a fishing boat",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#ffffff",

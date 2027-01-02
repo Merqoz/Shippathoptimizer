@@ -1,7 +1,7 @@
 /* The boat panel: photo, details, polar diagram, and adding a polar from a CSV file or from a picture of the graph. Everything stays on this computer. */
 function makeBoat(use) {
   'use strict';
-  const { E, store, changed } = use;
+  const { E, store, changed, SHIPS } = use;
   const $ = id => document.getElementById(id), html = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), num = (e, d) => { const v = parseFloat(e.value); return Math.max(+e.min, Math.min(+e.max, Number.isFinite(v) ? v : d)); };
   const PICTURE = /\.(png|jpe?g|webp|gif|bmp|svg|avif|heic|heif|tiff?)$/i, isPicture = f => /^image\//.test(f.type) || PICTURE.test(f.name || '');
   const polars = [...window.POLARS, ...store.get('boats', [])], own = window.POLARS.length; let which = Math.min(polars.length - 1, store.get('boat', 0)), polar, now = null; try { polar = E.parsePolar(polars[which].csv); } catch { which = 0; polar = E.parsePolar(polars[0].csv); }
@@ -10,21 +10,43 @@ function makeBoat(use) {
   const HOW = ['tack', 'engine', 'least', 'reef1', 'reef2', 'room'], facts = { name: '', type: '', notes: '', length: 10.7, draft: 1.9, tack: 60, engine: 5.5, least: 3, reef1: 18, reef2: 24, room: 300, ...store.get('facts', {}) }; for (const k of ['name', 'type', 'notes', 'length', 'draft', ...HOW]) $(k).value = facts[k];
   $('mast').value = store.get('mast', 17); $('percent').value = store.get('percent', 85);
   const val = k => num($(k), +$(k).defaultValue);
-  const save = () => { for (const k of ['name', 'type', 'notes']) facts[k] = $(k).value; for (const k of ['length', 'draft', ...HOW]) facts[k] = val(k); store.set('facts', facts); };
+
+  /* ---------- the type of boat: a sailboat, or a motor ship with her own numbers (js/ship.js). Each type remembers what was typed for it ---------- */
+  const SAIL = { least: { length: [4, 60], draft: [0.3, 8], mast: [5, 60], engine: [0, 15] }, tanker: { length: [60, 340], beam: [10, 62], draft: [3, 23], mast: [15, 75], engine: [6, 20] }, fishing: { length: [7, 40], beam: [2.4, 12], draft: [1, 6.5], mast: [4, 25], engine: [4, 14] } };
+  $('engineBox').dataset.sail = $('engineBox').title; let kind = store.get('kind', 'sail'), made = null; if (!SHIPS.TYPES[kind]) kind = 'sail'; const isShip = () => kind !== 'sail', KEEP = { length: 'length', beam: 'beam', draft: 'draft', mast: 'height', engine: 'speed' };
+  function dress() {
+    document.body.classList.toggle('ship', isShip()); document.body.classList.toggle('large', isShip() && !!SHIPS.TYPES[kind].large); for (const b of document.querySelectorAll('#kind button')) b.setAttribute('aria-pressed', b.dataset.kind === kind); const T = SHIPS.TYPES[kind], own = isShip() ? { name: '', type: T.what, notes: '', room: T.large ? 500 : 300, ...T, ...store.get('ship-' + kind, {}) } : null;
+    for (const [k, [lo, hi]] of Object.entries(SAIL[isShip() ? kind : 'least'])) { $(k).min = lo; $(k).max = hi; } $('mastName').textContent = isShip() ? 'Height' : 'Mast height'; $('engineName').textContent = isShip() ? 'Cruise speed' : 'Engine speed'; $('engineBox').title = isShip() ? 'What she sails on a calm day. The engine gives the power for that speed all the way, so wind and waves from ahead make her slower.' : $('engineBox').dataset.sail; $('name').placeholder = isShip() ? 'Name of the ship' : 'Name of your boat'; $('type').placeholder = isShip() ? 'Type' : 'Type, for example Bavaria 36'; $('notes').placeholder = isShip() ? 'Notes: cargo, call sign, pilot' : 'Notes: sail number, call sign, sails, engine';
+    if (own) { for (const k in KEEP) $(k).value = own[KEEP[k]]; for (const k of ['name', 'notes', 'room']) $(k).value = own[k]; $('type').value = own.kindOf === undefined ? T.what : own.kindOf; } else { for (const k of ['name', 'type', 'notes', 'length', 'draft', ...HOW]) $(k).value = facts[k]; $('mast').value = store.get('mast', 17); } made = null; if (isShip()) curve();
+  }
+  // the ship as the calculation wants her. Her engine and what stands above the water follow from her size
+  const spec = () => ({ type: kind, length: val('length'), beam: val('beam'), draft: val('draft'), height: val('mast'), speed: val('engine') }), ship = () => { if (!isShip()) return null; const key = JSON.stringify(spec()); if (!made || made.key !== key) { made = SHIPS.make(spec()); made.key = key; } return made; };
+  // the power that each speed takes: on a calm day, and in wind and sea from ahead
+  function curve() {
+    const z = ship(), W = 320, H = 168, l = 40, b = 26, top = Math.min(z.max * 1.06, z.power(z.speed * 1.28)), v0 = Math.max(1, z.speed * 0.45), v1 = z.speed * 1.22, X = v => l + (v - v0) / (v1 - v0) * (W - l - 8), Y = p => H - b - p / top * (H - b - 10), mega = z.max > 2000, kw = p => mega ? (p / 1000).toFixed(1) : Math.round(p / 10) * 10, hard = z.large ? [25, 2.5] : [20, 1.5], line = (...w) => { const p = []; for (let v = v0; v <= v1; v += (v1 - v0) / 60) { const q = z.power(v, ...w); if (q > top) break; p.push(`${X(v).toFixed(1)} ${Y(q).toFixed(1)}`); } return 'M' + p.join('L'); }, step = mega ? 2000 * Math.ceil(top / 2000 / 5) : 50 * Math.ceil(top / 250), marks = []; for (let p = step; p < top; p += step) marks.push(p); const ticks = []; for (let v = Math.ceil(v0 / 2) * 2; v < v1; v += 2) ticks.push(v);
+    $('curve').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Power of the engine for each speed, on a calm day and in wind and waves from ahead"><g stroke="#DDE2E6">${marks.map(p => `<path d="M${l} ${Y(p).toFixed(1)}H${W - 8}"/>`).join('')}</g><g font-family="Schibsted Grotesk, sans-serif" font-size="11.5" fill="#5C6770">${marks.map(p => `<text x="${l - 6}" y="${(Y(p) + 4).toFixed(1)}" text-anchor="end">${kw(p)}</text>`).join('')}${ticks.map(v => `<text x="${X(v).toFixed(1)}" y="${H - 11}" text-anchor="middle">${v}</text>`).join('')}<text x="${W - 8}" y="${H - 0.5}" text-anchor="end">knots</text><text x="2" y="9">${mega ? 'MW' : 'kW'}</text></g><path d="M${l} ${Y(0)}H${W - 8}" stroke="#000"/>
+${z.max < top ? `<path d="M${l} ${Y(z.max).toFixed(1)}H${W - 8}" stroke="#B23A00" stroke-dasharray="4 3"/><text x="${l + 4}" y="${(Y(z.max) + 13).toFixed(1)}" font-size="11.5" font-family="Schibsted Grotesk, sans-serif" fill="#B23A00">all that the engine has</text>` : ''}<path d="${line(...[hard[0], 0, hard[1]])}" fill="none" stroke="#B23A00" stroke-width="2"/><path d="${line()}" fill="none" stroke="#00688A" stroke-width="2.4"/><circle cx="${X(z.speed).toFixed(1)}" cy="${Y(z.usual).toFixed(1)}" r="4.5" fill="#C2007B" stroke="#fff" stroke-width="1.5"/></svg>`;
+    const burn = z.burn(z.usual), slow = z.speedAt(z.usual, hard[0], 0, hard[1]); $('curveText').innerHTML = `<b style="color:#00688A">Calm day:</b> ${z.speed} kn takes ${mega ? (z.usual / 1000).toFixed(1) + ' MW' : Math.round(z.usual) + ' kW'} of ${mega ? (z.max / 1000).toFixed(1) + ' MW' : Math.round(z.max) + ' kW'} and burns ${burn > 400 ? (burn / 1000).toFixed(2) + ' tonnes' : Math.round(burn / SHIPS.FUEL.density) + ' litres'} of fuel an hour.${z.usual >= z.max * 0.999 ? ' That is all her engine can give.' : ''}<br><b style="color:#B23A00">${hard[0]} kn and ${hard[1]} m from ahead:</b> the same power gives ${slow.toFixed(1)} kn.`;
+  }
+  for (const b of document.querySelectorAll('#kind button')) b.onclick = () => { if (kind === b.dataset.kind) return; kind = b.dataset.kind; store.set('kind', kind); dress(); picture(); changed(true); };
+
+  const save = () => {
+    if (isShip()) { const o = { name: $('name').value, kindOf: $('type').value, notes: $('notes').value, room: val('room') }; for (const k in KEEP) o[KEEP[k]] = val(k); store.set('ship-' + kind, o); if (made === null || made.key !== JSON.stringify(spec())) curve(); return; }
+    for (const k of ['name', 'type', 'notes']) facts[k] = $(k).value; for (const k of ['length', 'draft', ...HOW]) facts[k] = val(k); store.set('facts', facts); };
   for (const k of ['name', 'type', 'notes']) $(k).oninput = save;
-  for (const k of ['length', 'draft', 'mast']) $(k).onchange = () => { $(k).value = val(k); save(); store.set('mast', val('mast')); picture(); if (k !== 'length') changed(); };
+  for (const k of ['length', 'beam', 'draft', 'mast']) $(k).onchange = () => { $(k).value = val(k); save(); if (!isShip()) store.set('mast', val('mast')); picture(); if (k !== 'length' || isShip()) changed(); };
   for (const k of HOW) $(k).onchange = () => { $(k).value = val(k); save(); changed(); };
   $('percent').onchange = () => { $('percent').value = val('percent'); store.set('percent', val('percent')); draw(); changed(); };
 
   /* ---------- photo, or a drawing to scale while there is none, with as much sail as is up at the hour on the time scale ---------- */
-  let sails = {}; function picture() {
-    const p = store.get('photo', null), pic = $('pic'); $('noPhoto').hidden = !p; $('addPhoto').textContent = p ? 'Change photo' : 'Add a photo'; if (p) { pic.innerHTML = '<img alt="Your boat">'; pic.firstChild.src = p; } else pic.innerHTML = BOATS.side({ length: val('length'), mast: val('mast'), draft: val('draft'), height: pic.clientHeight || 140, ...sails });
+  const photos = () => isShip() ? 'photo-' + kind : 'photo', photo = () => store.get(photos(), null); let sails = {}; function picture() {
+    const p = photo(), pic = $('pic'); $('noPhoto').hidden = !p; $('addPhoto').textContent = p ? 'Change photo' : 'Add a photo'; if (p) { pic.innerHTML = '<img alt="Your boat">'; pic.firstChild.src = p; } else pic.innerHTML = BOATS.side({ length: val('length'), mast: val('mast'), draft: val('draft'), height: pic.clientHeight || 140, ship: isShip() && kind, ...sails });
   }
-  { let was = 0; new ResizeObserver(() => { const h = $('pic').clientHeight; if (h !== was) { was = h; if (!store.get('photo', null)) picture(); } }).observe($('pic')); }
+  { let was = 0; new ResizeObserver(() => { const h = $('pic').clientHeight; if (h !== was) { was = h; if (!photo()) picture(); } }).observe($('pic')); }
   const load = f => new Promise((ok, no) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('This picture could not be opened. Save it as JPG or PNG and try again.')); i.src = u; });
   function paint(i, most) { const w = i.naturalWidth || i.width || 1200, h = i.naturalHeight || i.height || 900, k = Math.min(1, most / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); return c; }
-  async function setPhoto(f) { try { store.set('photo', paint(await load(f), 1000).toDataURL('image/jpeg', 0.84)); picture(); note(''); } catch (e) { note(e.message); } }
-  $('addPhoto').onclick = () => $('photoFile').click(); $('photoFile').onchange = () => { const f = $('photoFile').files[0]; $('photoFile').value = ''; if (f) setPhoto(f); }; $('noPhoto').onclick = () => { store.set('photo', null); picture(); };
+  async function setPhoto(f) { try { store.set(photos(), paint(await load(f), 1000).toDataURL('image/jpeg', 0.84)); picture(); note(''); } catch (e) { note(e.message); } }
+  $('addPhoto').onclick = () => $('photoFile').click(); $('photoFile').onchange = () => { const f = $('photoFile').files[0]; $('photoFile').value = ''; if (f) setPhoto(f); }; $('noPhoto').onclick = () => { store.set(photos(), null); picture(); }; dress();
 
   /* ---------- polar ---------- */
   const note = t => { $('polarNote').textContent = t; };
@@ -42,7 +64,7 @@ function makeBoat(use) {
   const up = b => !b || !val('reef1') ? '' : ['all sail up', 'first reef', 'second reef'][b.reef || 0] + (b.half && b.reef !== 2 ? ', foresail half in' : '');
   function live(b, wind, beating) {
     now = b && b.side < 4 ? { twa: b.twa, side: b.side, port: b.port, tws: wind, stw: b.stw } : null; draw();
-    const z = !b ? {} : b.side > 2 ? { none: true } : { reef: b.reef || 0, half: !!b.half }; if (JSON.stringify(z) !== JSON.stringify(sails)) { sails = z; if (!store.get('photo', null)) picture(); }
+    const z = !b ? {} : b.side > 2 ? { none: true } : { reef: b.reef || 0, half: !!b.half }; if (JSON.stringify(z) !== JSON.stringify(sails)) { sails = z; if (!photo()) picture(); }
     $('roseText').innerHTML = !b ? '' : b.side === 4 ? `<b>In harbour</b><br>${b.until}` : b.side === 3 ? `<b>Under engine</b><br>${b.stw.toFixed(1)} kn, sails down` : `<b>${beating ? 'Tacking towards the wind' : point(b.twa)[0].toUpperCase() + point(b.twa).slice(1)}</b>${up(b) ? ', ' + up(b) : ''}<br>${b.stw.toFixed(1)} kn, wind ${Math.round(b.twa)}° on the ${b.side ? 'starboard' : 'port'} side`;
   }
   new ResizeObserver(draw).observe($('rose'));
@@ -125,5 +147,5 @@ function makeBoat(use) {
   $('graphNo').onclick = () => $('graph').close(); $('graph').addEventListener('close', () => { G = null; $('graphLines').innerHTML = ''; }); addEventListener('resize', () => { if (G) sketch(); });
 
   list(); picture();
-  return { reading: () => G, params: () => ({ polar, percent: val('percent'), mast: val('mast'), draft: val('draft'), tack: val('tack'), engine: val('engine'), least: val('least'), reef1: val('reef1'), reef2: val('reef2'), room: val('room') }), live, up, name: () => facts.name, take, draw };
+  return { reading: () => G, ship, kind: () => kind, params: () => isShip() ? { polar, percent: 85, mast: val('mast'), draft: val('draft'), tack: 1, engine: val('engine'), least: 0, reef1: 0, reef2: 0, room: val('room'), ship: spec() } : { polar, percent: val('percent'), mast: val('mast'), draft: val('draft'), tack: val('tack'), engine: val('engine'), least: val('least'), reef1: val('reef1'), reef2: val('reef2'), room: val('room') }, live, up, name: () => $('name').value, take, draw };
 }
