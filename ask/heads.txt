@@ -1,0 +1,21 @@
+== origin https://merqoz.github.io
+HTTP/2 200 
+server: nginx
+date: Sat, 02 Jan 2027 03:23:06 GMT
+content-type: text/xml; charset=utf-8
+x-powered-by: PHP/8.4.29
+access-control-allow-origin: *
+strict-transport-security: max-age=15768000
+
+
+== origin null
+HTTP/2 200 
+server: nginx
+date: Sat, 02 Jan 2027 03:23:06 GMT
+content-type: text/xml; charset=utf-8
+x-powered-by: PHP/8.4.29
+access-control-allow-origin: *
+strict-transport-security: max-age=15768000
+
+
+https://vannstand.kartverket.no/tideapi.php?lat=59.4136&lon=5.2680&fromtime=2027-01-02T03:00&totime=2027-01-03T09:00&datatype=all&refcode=cd&place=&file=&lang=en&interval=60&dst=0&tzone=0&tide_request=locationdata

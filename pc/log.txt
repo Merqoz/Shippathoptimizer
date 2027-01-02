@@ -1,0 +1,145 @@
+﻿Windows PowerShell 5.1.26100.34029, Microsoft Windows NT 10.0.26100.0
+Start.bat says:
+  Getting the wind from MET Norway, 1 km between the points...
+  Getting the current and tide, 800 m between the points...
+  Getting the waves, and high and low water in Bergen...
+  Done.
+  Opening the app...
+  
+  Getting 30 versions of the wind forecast, to show how sure the answer is.
+  You can use the app meanwhile. This window closes by itself.
+  finished with 0 after 29 seconds
+  window    msedge: Sail Route Planner
+  opened as "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" 
+--app=file:///D:/a/_temp/Sail%20Route%20Planner%20%5B1%5D%20%C3%B8/app/index.html --start-maximized --no-first-run 
+The app says:
+  Browser   Edg/159.0.4402.55
+  Opened    after 0.5 seconds
+  Forecast  live, 56 hours, wind and current detailed, gusts met, waves met, tide table 18
+  Routes    after 6.7 seconds
+            Starts at 04:23, Sat 2 Jan.
+            	Time	Arrives	Top wind	Turns	Tide 1 13 h 50 min	18:13	7 kn	0	costs 23 min Best choice West of Bømlo, 
+outside Austevoll 2 12 h 47 min	17:10	6 kn	0	costs 24 min Bømlafjorden, Stokksundet, Selbjørnsfjorden, east of 
+Huftarøy 3 14 h 2 min	18:25	7 kn	0	costs 13 min West of Bømlo, Stolmasundet 4 14 h 20 min	18:43	7 kn	0	costs 26 min We
+  Sea marks 79 on the map, 79 of them lights, for example Utsira FFl(3) W 60s 80m 19M, Hellisøy FFl W 30s 47m 19M, 
+Slåtterøy Fl(2) W 30s 46m 19M
+  How sure  after 2.0 seconds, versions: met
+            How sure: 8 of 10 versions of the forecast give 13 h 15 min to 14 h 30 min. Allow for 14 h 30 min. None of 
+30 go above your limits for more than 15 minutes.
+  Says      Wind every kilometre, current with tide every 800 m: MET Norway, from 04:00 Sat to 11:00 Mon. Downloaded 
+04:23, Sat 2 Jan. Close the app and run Start.bat again for a newer forecast. | High and low water in Bergen: 
+Kartverket. The stream in the narrow sounds follows the pilot book, Den norske los. | Routes keep 300 m from water 
+charted under 5 m where there is room, about 150 m where there is less, and 40 m in the main fairways. Other boats and 
+local rules are not included. Planning aid only: check the official chart and notices before you sail.
+  Simulator after 127.5 seconds, sailing
+            1271 sea marks around the trip. In the dark 39 lights can be seen from the start, the brightest: Killingøy 
+Iso G 2s, green, 0.1 nm; Sjursholmen F R, red, 0.2 nm; Vestre Karmsund Oc(2) WRG 8s, red, 0.7 nm
+  Water     Water level0.80 mrising10 cm/h High water 05:58, 0.93 mUnder your keel at least 8.9 mKartverket, with wind 
+and air pressure, asked Kartverket for 3 places
+            6 of 6 boats arrive, 0 times aground, 0 touch one of the 105 other ships. Against the plan -0.8 to 0.3 %. 
+Worked out in 7.8 seconds
+  Own route after 0.9 seconds
+            12 h 9 min	16:32	4 kn	0	costs 1 min Your route 1 13 h 50 min	18:13	7 kn	0	costs 23 min Best choice West of 
+Bømlo, outsid
+  Timeline  10:36 | Heading | 354° | Off the wind | 70° | Boat speed | 5.5 kn, engine | Over ground | 5.4 kn | Wind | 
+4 kn from ENE | Current | 0.1 kn, 0.1 against | Next | engine off in 5 h 56 min
+  Drawn     2 corners, 38 nm. Go on, or click the finish.
+            after 1.3 seconds
+            13 h 54 min	18:17	7 kn	0	no change Your drawn route 1 13 h 50 min	18:13	7 kn	0	costs 23 min Best choice 
+West of Bømlo, o
+  World     Stavanger to Lerwick after 23.1 seconds
+            	Time	Arrives	Top wind	Turns	Current 1 40 h 20	20:47 Sun	21 kn	0	saves 71 min Best choice Further south 2 
+41 h 27	21:54 Sun	21 kn	0	saves 86 min Further south, second variant 3 48 h 23	04:50 Mon	22 kn	0	costs 1 min Past 
+Fitjar 4 53 h 59	10:26 Mon	22 kn	1	no change Past Austevoll 5 56 h 35	13:02 Mon	
+            Wind, gusts, waves and sea currents (without the tide): © ECMWF, the forecast for the whole world, a point 
+every 28 km and every 3 hours, from 16:00 Fri to Mon 11 Jan. Fetched 21:02, Fri 1 Jan. Near land and in fjords the 
+real wind can be quite different. | Tim
+  Simulator after 118.4 seconds, sailing
+            6 of 6 boats arrive, 0 times aground, 0 touch one of the 157 other ships. Against the plan 0.1 to 0.5 %. 
+Worked out in 18.4 seconds
+  Tanker    after 7.7 seconds
+            	Time	Arrives	Top wind	Fuel	Tide 1 4 h 59 min	09:29	6 kn	6.06 t	costs 5 min Best choice West of Bømlo, 
+outside Austevoll 2 5 h 3 min	09:33	6 kn	6.14 t	costs 2 min Bømlafjorden, Langenuen, east of Huftarøy 3 5 h 12 min	
+09:42	6 kn	6.32 t	cost
+            What the weather does to this trip Time Energy Fuel Calm day, no current 4 h 52 min 33.6 MWh 5.91 t 
+Current +5 min +0.6 MWh +0.10 t Wind +1 min +0.1 MWh +0.01 t Waves +2 min +0.2 MWh +0.04 t This trip 4 h 59 min 34.5 
+MWh 6.06 t The same at 14 kn 4 h 57 min 35.1 MWh 6.16 t
+  Simulator after 126.7 seconds, sailing
+            5 of 5 boats arrive, 0 times aground, 0 touch one of the 104 other ships. Against the plan -2.5 to 1.9 %. 
+Worked out in 3.3 seconds
+  Fishing   after 4.7 seconds
+            	Time	Arrives	Top wind	Fuel	Tide 1 7 h 52 min	12:25	7 kn	327 l	costs 3 min Best choice Bømlafjorden, 
+Langenuen, east of Huftarøy, Vatlestraumen 2 7 h 53 min	12:26	6 kn	328 l	costs 5 min Bømlafjorden, Stokksundet, 
+Selbjørnsfjorden, east of H
+            What the weather does to this trip Time Energy Fuel Calm day, no current 7 h 43 min 1236 kWh 322 l Current 
++4 min +11 kWh +3 l Wind +1 min +2 kWh +1 l Waves +3 min +8 kWh +2 l This trip 7 h 51 min 1258 kWh 327 l The same at 9 
+kn 7 h 47 min 1289 kWh 334 l
+  Errors    none
+The simulator without graphics says:
+ok  Haugesund to Bergen, start hour 8: boats that arrive               6.00  (6.00 to 6.00)
+ok     quickest against its plan                                       -0.80 % (-5.00 to 5.00)
+ok     slowest against its plan                                        0.16 % (-5.00 to 5.00)
+ok  Bergen to Haugesund, start hour 48: boats that arrive              6.00  (6.00 to 6.00)
+ok     quickest against its plan                                       0.66 % (-5.00 to 5.00)
+ok     slowest against its plan                                        1.70 % (-5.00 to 5.00)
+ok  Bergen to Haugesund, start hour 44: boats that arrive              6.00  (6.00 to 6.00)
+ok     quickest against its plan                                       0.24 % (-5.00 to 5.00)
+ok     slowest against its plan                                        0.78 % (-5.00 to 5.00)
+all as it should be
+::notice title=The app on a Windows PC::Windows PowerShell 5.1.26100.34029, Microsoft Windows NT 
+10.0.26100.0%0AStart.bat says:%0A  Getting the wind from MET Norway, 1 km between the points...%0A  Getting the 
+current and tide, 800 m between the points...%0A  Getting the waves, and high and low water in Bergen...%0A  Done.%0A  
+Opening the app...%0A  %0A  Getting 30 versions of the wind forecast, to show how sure the answer is.%0A  You can use 
+the app meanwhile. This window closes by itself.%0A  finished with 0 after 29 seconds%0A  window    msedge: Sail Route 
+Planner%0A  opened as "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" 
+--app=file:///D:/a/_temp/Sail%2520Route%2520Planner%2520%255B1%255D%2520%25C3%25B8/app/index.html --start-maximized 
+--no-first-run %0AThe app says:%0A  Browser   Edg/159.0.4402.55%0A  Opened    after 0.5 seconds%0A  Forecast  live, 56 
+hours, wind and current detailed, gusts met, waves met, tide table 18%0A  Routes    after 6.7 seconds%0A            
+Starts at 04:23, Sat 2 Jan.%0A            	Time	Arrives	Top wind	Turns	Tide 1 13 h 50 min	18:13	7 kn	0	costs 23 min 
+Best choice West of Bømlo, outside Austevoll 2 12 h 47 min	17:10	6 kn	0	costs 24 min Bømlafjorden, Stokksundet, 
+Selbjørnsfjorden, east of Huftarøy 3 14 h 2 min	18:25	7 kn	0	costs 13 min West of Bømlo, Stolmasundet 4 14 h 20 min	
+18:43	7 kn	0	costs 26 min We%0A  Sea marks 79 on the map, 79 of them lights, for example Utsira FFl(3) W 60s 80m 19M, 
+Hellisøy FFl W 30s 47m 19M, Slåtterøy Fl(2) W 30s 46m 19M%0A  How sure  after 2.0 seconds, versions: met%0A            
+How sure: 8 of 10 versions of the forecast give 13 h 15 min to 14 h 30 min. Allow for 14 h 30 min. None of 30 go above 
+your limits for more than 15 minutes.%0A  Says      Wind every kilometre, current with tide every 800 m: MET Norway, 
+from 04:00 Sat to 11:00 Mon. Downloaded 04:23, Sat 2 Jan. Close the app and run Start.bat again for a newer forecast. 
+| High and low water in Bergen: Kartverket. The stream in the narrow sounds follows the pilot book, Den norske los. | 
+Routes keep 300 m from water charted under 5 m where there is room, about 150 m where there is less, and 40 m in the 
+main fairways. Other boats and local rules are not included. Planning aid only: check the official chart and notices 
+before you sail.%0A  Simulator after 127.5 seconds, sailing%0A            1271 sea marks around the trip. In the dark 
+39 lights can be seen from the start, the brightest: Killingøy Iso G 2s, green, 0.1 nm; Sjursholmen F R, red, 0.2 nm; 
+Vestre Karmsund Oc(2) WRG 8s, red, 0.7 nm%0A  Water     Water level0.80 mrising10 cm/h High water 05:58, 0.93 mUnder 
+your keel at least 8.9 mKartverket, with wind and air pressure, asked Kartverket for 3 places%0A            6 of 6 
+boats arrive, 0 times aground, 0 touch one of the 105 other ships. Against the plan -0.8 to 0.3 %25. Worked out in 7.8 
+seconds%0A  Own route after 0.9 seconds%0A            12 h 9 min	16:32	4 kn	0	costs 1 min Your route 1 13 h 50 min	
+18:13	7 kn	0	costs 23 min Best choice West of Bømlo, outsid%0A  Timeline  10:36 | Heading | 354° | Off the wind | 70° 
+| Boat speed | 5.5 kn, engine | Over ground | 5.4 kn | Wind | 4 kn from ENE | Current | 0.1 kn, 0.1 against | Next | 
+engine off in 5 h 56 min%0A  Drawn     2 corners, 38 nm. Go on, or click the finish.%0A            after 1.3 
+seconds%0A            13 h 54 min	18:17	7 kn	0	no change Your drawn route 1 13 h 50 min	18:13	7 kn	0	costs 23 min Best 
+choice West of Bømlo, o%0A  World     Stavanger to Lerwick after 23.1 seconds%0A            	Time	Arrives	Top wind	
+Turns	Current 1 40 h 20	20:47 Sun	21 kn	0	saves 71 min Best choice Further south 2 41 h 27	21:54 Sun	21 kn	0	saves 86 
+min Further south, second variant 3 48 h 23	04:50 Mon	22 kn	0	costs 1 min Past Fitjar 4 53 h 59	10:26 Mon	22 kn	1	no 
+change Past Austevoll 5 56 h 35	13:02 Mon	%0A            Wind, gusts, waves and sea currents (without the tide): © 
+ECMWF, the forecast for the whole world, a point every 28 km and every 3 hours, from 16:00 Fri to Mon 11 Jan. Fetched 
+21:02, Fri 1 Jan. Near land and in fjords the real wind can be quite different. | Tim%0A  Simulator after 118.4 
+seconds, sailing%0A            6 of 6 boats arrive, 0 times aground, 0 touch one of the 157 other ships. Against the 
+plan 0.1 to 0.5 %25. Worked out in 18.4 seconds%0A  Tanker    after 7.7 seconds%0A            	Time	Arrives	Top wind	
+Fuel	Tide 1 4 h 59 min	09:29	6 kn	6.06 t	costs 5 min Best choice West of Bømlo, outside Austevoll 2 5 h 3 min	09:33	6 
+kn	6.14 t	costs 2 min Bømlafjorden, Langenuen, east of Huftarøy 3 5 h 12 min	09:42	6 kn	6.32 t	cost%0A            What 
+the weather does to this trip Time Energy Fuel Calm day, no current 4 h 52 min 33.6 MWh 5.91 t Current +5 min +0.6 MWh 
++0.10 t Wind +1 min +0.1 MWh +0.01 t Waves +2 min +0.2 MWh +0.04 t This trip 4 h 59 min 34.5 MWh 6.06 t The same at 14 
+kn 4 h 57 min 35.1 MWh 6.16 t%0A  Simulator after 126.7 seconds, sailing%0A            5 of 5 boats arrive, 0 times 
+aground, 0 touch one of the 104 other ships. Against the plan -2.5 to 1.9 %25. Worked out in 3.3 seconds%0A  Fishing   
+after 4.7 seconds%0A            	Time	Arrives	Top wind	Fuel	Tide 1 7 h 52 min	12:25	7 kn	327 l	costs 3 min Best choice 
+Bømlafjorden, Langenuen, east of Huftarøy, Vatlestraumen 2 7 h 53 min	12:26	6 kn	328 l	costs 5 min Bømlafjorden, 
+Stokksundet, Selbjørnsfjorden, east of H%0A            What the weather does to this trip Time Energy Fuel Calm day, 
+no current 7 h 43 min 1236 kWh 322 l Current +4 min +11 kWh +3 l Wind +1 min +2 kWh +1 l Waves +3 min +8 kWh +2 l This 
+trip 7 h 51 min 1258 kWh 327 l The same at 9 kn 7 h 47 min 1289 kWh 334 l%0A  Errors    none%0AThe simulator without 
+graphics says:%0Aok  Haugesund to Bergen, start hour 8: boats that arrive               6.00  (6.00 to 6.00)%0Aok     
+quickest against its plan                                       -0.80 %25 (-5.00 to 5.00)%0Aok     slowest against its 
+plan                                        0.16 %25 (-5.00 to 5.00)%0Aok  Bergen to Haugesund, start hour 48: boats 
+that arrive              6.00  (6.00 to 6.00)%0Aok     quickest against its plan                                       
+0.66 %25 (-5.00 to 5.00)%0Aok     slowest against its plan                                        1.70 %25 (-5.00 to 
+5.00)%0Aok  Bergen to Haugesund, start hour 44: boats that arrive              6.00  (6.00 to 6.00)%0Aok     quickest 
+against its plan                                       0.24 %25 (-5.00 to 5.00)%0Aok     slowest against its plan      
+                                  0.78 %25 (-5.00 to 5.00)%0Aall as it should be
