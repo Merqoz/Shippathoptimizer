@@ -341,7 +341,7 @@ function makeMap(base, over, E, info) {
         else put(q, 'both', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, `Engine ${on} to ${off}${then}`, 'engine', gap > 15 ? [[...a, 1], [...b, 0]] : [[...a, 1]]);
       }
       for (const [z, i, o] of both) { const [x, y] = scr(z.x, z.y); put(z, 'inout', x, y, `Engine ${info.hhmm(i.on)} to ${info.hhmm(i.off)}, ${info.hhmm(o.on)} to ${info.hhmm(o.off)}${o.then ? ', then ' + o.then : ''}`, 'engine', []); }
-      for (const z of r.oils || []) { const [x, y] = scr(z.x, z.y); put(z, 'oil', x, y, `${z.kind === 'heavy' ? 'Heavy oil' : 'Gas oil'} from ${info.hhmm(z.t)}`, 'oil', [[x, y, z.kind === 'heavy']]); }
+      for (const z of r.oils || []) { const [x, y] = scr(z.x, z.y); put(z, 'oil', x, y, z.text, 'oil', [[x, y, z.kind === 'heavy']]); }
       const roomy = r.run * V.k > 150 * ((r.trims || []).length + 1); for (const z of r.trims || []) { const [x, y] = scr(z.x, z.y), words = `${z.text} ${info.hhmm(z.t)}`; if (roomy || z === tip) put(z, z === tip ? 'tip' : 'sail', x, y, words, 'sail', [[x, y, 0]]); else out.push({ x, y, text: words, kind: 'sail', dots: [[x, y, 0]].filter(apart), box: null }); }
       return out;
     };
