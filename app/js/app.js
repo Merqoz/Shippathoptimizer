@@ -628,7 +628,7 @@
     if (pen) cap(pen.stops.length > 0);
     if (mode === 'nights' && boat.ship() && boat.ship().large) mode = 'now';      // she sails day and night
     S.mode = mode; S.later = S.planJob = S.job = S.scanJob = S.sureJob = 0; queue = []; turnsLeft = []; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode); const nightly = mode === 'nights', job = S.regionJob = ++S.tick, [a, b] = S.ends;
-    document.body.classList.remove('first'); listWay(); showStops(); const via = nightly ? [] : S.mine.stops; $('nightRow').hidden = $('planBox').hidden = !nightly; $('apartBox').hidden = nightly; $('versus').hidden = true;
+    document.body.classList.remove('first'); listWay(); showStops(); $('colTurns').textContent = boat.ship() ? 'Fuel' : 'Turns'; const via = nightly ? [] : S.mine.stops; $('nightRow').hidden = $('planBox').hidden = !nightly; $('apartBox').hidden = nightly; $('versus').hidden = true;
     if (PLANE.apart(a.lat, a.lon, b.lat, b.lon) < 200) { empty(); fail('Start and finish are the same place. Choose another.'); return; }
     if (![a, b, ...via].every(e => inside(e))) { $('fault').hidden = $('dayBox').hidden = true; $('bar').hidden = false; $('bar').firstChild.style.width = '3%'; $('list').style.opacity = .45; $('whenText').textContent = 'Getting the coast and the wind for this trip.'; }
     let N; try { N = await regionFor(a, b, (t, f) => { if (job === S.regionJob) { $('whenText').textContent = t + '.'; $('bar').firstChild.style.width = Math.round(3 + 55 * f) + '%'; } }, via); }
