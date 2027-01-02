@@ -220,7 +220,7 @@ dialog h1 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing
 @media (max-width: 1240px) {
   body:not(.wide) { grid-template: "plan chart" minmax(0, 1fr) "plan strip" auto / 416px minmax(0, 1fr); }
   #boat { grid-area: chart; justify-self: end; width: 336px; max-width: 100%; z-index: 3; }
-  body:not(.wide):not(.noboat) #tools .set:last-of-type { position: relative; z-index: 4; margin-right: 336px; }
+  body:not(.wide):not(.noboat) #tools { right: 346px; } body:not(.wide):not(.noboat) #tools .set:last-of-type { position: relative; z-index: 4; } body:not(.wide):not(.noboat) .view { right: 346px; width: fit-content; flex-wrap: wrap; }      /* the buttons stay beside the panel, not under it */
 }
 /* phone: one column, with the chart and the time scale before the list */
 @media (max-width: 860px) {
@@ -233,7 +233,7 @@ dialog h1 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing
   #strip { border-top: 0; border-bottom: 1px solid var(--ink); } body:not(.wide) #strip { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 8px 12px 16px; } #clock { grid-template-columns: 44px 1fr auto; } #span { grid-column: 3; margin: 0; } #span button { padding: 9px 10px; } #board { display: flex; flex-direction: column; gap: 10px; } #tracks { order: 1; margin-left: -12px; } #facts2 { order: 2; height: auto; padding: 0; flex-direction: column; align-items: stretch; gap: 12px; overflow: visible; } #startAt { order: -1; margin: 0 8px 0 0; padding: 9px; font-size: 15px; } body:not(.wide) #now { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px 14px; height: auto; } #now dd { white-space: normal; }
   #list { width: calc(100% + 32px); margin: 4px -16px 0; } #list tbody td:first-child { padding-left: 12px; } #list tbody tr:last-child td { padding-right: 12px; } #list .min { display: none; } #list col:nth-child(1) { width: 42px !important; } #list col:nth-child(3) { width: 80px !important; } #list col:nth-child(4) { width: 58px !important; } #list col:nth-child(5) { width: 40px !important; } #list col:nth-child(6) { width: 88px !important; }
   #boat { border: 0; overflow: visible; width: auto; justify-self: stretch; } #pic { height: 150px; } #rose { height: 280px; } .two, .read, #polarView .read { grid-template-columns: 1fr; } .stage { height: 46vh; } .side { max-height: none; } #graphLines { flex: none; overflow: visible; } #graph[open] .read { min-height: auto; } dialog { padding: 20px 18px 18px; }
-  body:not(.wide):not(.noboat) #tools .set:last-of-type { margin-right: 0; }
+  body:not(.wide):not(.noboat) #tools { right: 8px; } body:not(.wide):not(.noboat) .view { right: auto; flex-wrap: nowrap; }
 }
 /* fingers: a phone zooms in by itself on fields with small letters */
 @media (pointer: coarse) { input, select, textarea { font-size: 16px; } input[type=number] { width: 58px; } .three input { width: 64px; } .switch button { padding: 11px 6px; } .keys { display: none; } }

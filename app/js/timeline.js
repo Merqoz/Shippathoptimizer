@@ -4,7 +4,7 @@ const TIMELINE = (function () {
   'use strict';
   const FONT = '"Schibsted Grotesk", sans-serif', GREY = '#4A5057', FOLD = 52, STEPS = [0.25, 0.5, 1, 2, 3, 6, 12, 24];
   const SAIL = [['#0B6B35', '#fff', 'full sail'], ['#8FC4A3', '#000', 'first reef'], ['#D5E9DC', '#000', 'second reef']], ENGINE = '#8A5A00', WITH = [0, 104, 138], AGAINST = [179, 64, 31];
-  const HIGH = { arrow: 17, wind: 18, gust: 16, wave: 16, current: 16, gain: 16, tide: 12, sail: 14, oil: 14 }, NAMES = { wind: ['Wind', 'kn'], gust: ['Gusts', 'kn'], wave: ['Waves', 'm'], current: ['Current', 'kn'], gain: ['Wind push', 'kn'], sail: ['Sails', ''], oil: ['Oil', ''] }, OIL = { heavy: ['#2B2521', '#fff', 'heavy oil'], gas: ['#EFC877', '#000', 'gas oil'] };
+  const HIGH = { arrow: 17, wind: 18, gust: 16, wave: 16, current: 16, gain: 16, tide: 12, sail: 14, oil: 14 }, NAMES = { wind: ['Wind', 'kn'], gust: ['Gusts', 'kn'], wave: ['Waves', 'm'], current: ['Current', 'kn'], gain: ['Push', 'kn', 'Wind push'], sail: ['Sails', ''], oil: ['Oil', ''] }, OIL = { heavy: ['#2B2521', '#fff', 'heavy oil'], gas: ['#EFC877', '#000', 'gas oil'] };
   const push = v => { const t = Math.min(1, Math.abs(v) / 1.6) ** 0.75 * 0.9, c = v > 0 ? WITH : AGAINST; return `rgb(${c.map(q => Math.round(255 + (q - 255) * t)).join()})`; };
 
   // The time axis from d.a to d.b. Long stays in harbour are folded into a narrow strip, so that the hours under way get the room.
@@ -82,7 +82,7 @@ const TIMELINE = (function () {
     if (d.all && d.start != null) { const a = X(Math.max(d.a, d.start)), b = X(Math.min(d.b, d.end)); x.strokeStyle = '#fff'; x.lineWidth = 4; x.strokeRect(a, TOP - 0.5, b - a, bottom - TOP + 0.5); x.strokeStyle = d.color; x.lineWidth = 2; x.strokeRect(a, TOP - 0.5, b - a, bottom - TOP + 0.5); }
     if (d.note) text(d.note, L + 14, (TOP + bottom) / 2, { a: 'left', size: 14, c: '#000' });
     // names of the rows
-    for (const k of rows) if (NAMES[k]) { const [a, b] = NAMES[k]; text(narrow || !b ? a : `${a} ${b}`, L - 6, y[k] + HIGH[k] / 2 + 0.5, { a: 'right', size: 11.5, w: k === 'wind' ? 700 : 500, c: k === 'wind' ? '#000' : GREY }); }
+    for (const k of rows) if (NAMES[k]) { const [a, b, long] = NAMES[k]; text(narrow || !b ? a : `${long || a} ${b}`, L - 6, y[k] + HIGH[k] / 2 + 0.5, { a: 'right', size: 11.5, w: k === 'wind' ? 700 : 500, c: k === 'wind' ? '#000' : GREY }); }
     return { X, back, left: L, right: w - R, bottom };
   }
   return { draw, height };

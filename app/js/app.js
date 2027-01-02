@@ -782,8 +782,10 @@
   function layer(k) { map.layer(k); store.set('layer', k); for (const b of layered) b.setAttribute('aria-pressed', b.dataset.layer === k); keyed(); }
   for (const b of layered) b.onclick = () => layer(map.show.layer === b.dataset.layer ? null : b.dataset.layer); layer(store.get('layer', 'wind'));
   const phone = () => innerWidth <= 860, top = () => $('tools').offsetHeight + (pen ? 66 : 16);
+  // in a narrow window the panel with the boat lies over the map: then the trip gets the room beside it, if there is enough
+  const beside = () => { const c = document.body.classList; return !phone() && innerWidth <= 1240 && !c.contains('wide') && !c.contains('noboat') && $('chart').clientWidth > 336 + 240 ? 336 : 0; };
   function trip() {
-    const p = map.area, all = S.ends.map(e => [e.lat, e.lon]), go = low => map.fit(p.length ? p : all, phone() ? 26 : 54, [top(), 0, low, 0]); go(phone() ? pen ? 30 : 88 : 40);
+    const p = map.area, all = S.ends.map(e => [e.lat, e.lon]), go = low => map.fit(p.length ? p : all, phone() ? 26 : 54, [top(), beside(), low, 0]); go(phone() ? pen ? 30 : 88 : 40);
     if (phone() || $('key').hidden) return; const k = $('key').getBoundingClientRect(), c = $('chart').getBoundingClientRect(); if (all.some(q => { const [x, y] = map.spot(...q); return x > k.left - c.left - 100 && y > k.top - c.top - 18; })) go(112);      // no port under the key to the colours
   }
   $('in').onclick = () => map.zoom(1.5); $('out').onclick = () => map.zoom(1 / 1.5); $('fit').onclick = trip; $('all').onclick = map.whole;
