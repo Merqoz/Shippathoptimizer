@@ -87,7 +87,7 @@ The engine gives the same power all the way, and [ship.js](app/js/ship.js) works
 
 **Oil.** In open water the tanker burns heavy oil, which is what is left when crude oil is refined, and near land gas oil. [oil.js](app/js/oil.js) works out where she changes. You choose where open water begins, and whether she has a scrubber. Without one she burns gas oil in the emission control areas too.
 
-![A trip of the tanker from Rotterdam to Bergen. Signs on the route tell where she changes to heavy oil and back to gas oil, and a table tells what current, wind and waves cost](docs/oil.png)
+![A trip of the tanker from Rotterdam to Bergen on 2 January 2027. Signs on the route tell where she changes to heavy oil and back to gas oil, the bar under the map shows the same by the hour, and on the right a small picture tells how hard the wind pushes her](docs/oil.png)
 
 | | Oil tanker | Fishing boat |
 |---|---|---|
