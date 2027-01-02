@@ -97,7 +97,7 @@
     const u = { uSun: V(0, 1, 0), uSunLight: V(), uZenith: V(), uHorizon: V(), uCover: { value: 0.5 }, uSee: { value: 24000 }, uClock: { value: 0 }, uStars: { value: 0 }, uShade: { value: 0 }, uCloudAt: { value: new THREE.Vector2() }, uNoise: { value: noise }, uAirMap: { value: clear.texture }, uSkyA: { value: maps[0].texture }, uSkyB: { value: maps[1].texture }, uSkyMix: { value: 1 } };
     const own = { tLight: { value: table(THREE, T1.light, W.LW, W.LH) }, tMore: { value: table(THREE, T1.more, W.MW, W.MH) }, uA: V(), uB: V(), uToA: V(0, 1, 0), uToB: V(0, 1, 0), uFloorZ: V(), uFloorH: V(), uHazy: { value: 1.6 } }, sky = { ...own, tPuff: { value: cube.texture }, tOld: { value: null }, uLampC: V(), uBelow: V(), uEye: { value: new THREE.Vector2() }, uKeep: { value: 0 }, uTurn: { value: 0 }, uSun: u.uSun, uZenith: u.uZenith, uHorizon: u.uHorizon, uCover: u.uCover, uCloudAt: u.uCloudAt, uNoise: u.uNoise, uClock: u.uClock };
     const cover = 'uniform vec3 uSun, uZenith, uHorizon; uniform float uCover, uClock; uniform vec2 uCloudAt; uniform sampler2D uNoise; ' + SIM.AIR.match(/float coverAt[^\n]*/)[0], mAir = pass.mat(SKY_LIGHT + ' void main() { gl_FragColor = vec4(air(wayOf(vUv)), 1.0); }', own), mSky = pass.mat(cover + SKY_LIGHT + CLOUDS, sky, { defines: { STEPS: fine ? 44 : 26 } });
-    const air = { uniforms: u, high: 30, from: 180, night: 0, lamp: 'sun', exposure: 0.92, moon: null, pass, half }; let strip = 0, round = 0, cur = 1, old = 0, work = 2, shown = null, blend = 1, moved = 9; const STRIPS = 20;
+    const air = { uniforms: u, high: 30, from: 180, night: 0, lamp: 'sun', exposure: 0.92, moon: null, pass, half }; let strip = 0, round = 0, cur = 1, old = 0, work = 2, shown = null, blend = 1, moved = 9, place = [0, 0]; const STRIPS = 20;
 
     /* sun: { high, from } as it is shown, moon: { high, from, lit }, wind: strong wind brings more cloud. */
     air.set = (sun, moon, wind) => {
@@ -111,10 +111,10 @@
       own.uA.value.setScalar(K); own.uB.value.set(.86 * Km, .95 * Km, 1.1 * Km); own.uToA.value.set(...S); own.uToB.value.set(...M); own.uFloorZ.value.set(...floorZ.map(v => v * f)); own.uFloorH.value.set(...floorH.map(v => v * f)); own.uHazy.value = 1.5 + 2.2 * grey; const C = moonlit && sun.high < -7 ? B.map(v => v * 1.15) : cloudy.map(v => v * Math.min(K, 30) / Math.PI * (1 - 0.35 * grey) * clamp((sun.high + 3.2) / 2.5, 0, 1)); sky.uLampC.value.set(...C); sky.uBelow.value.set(...[0, 1, 2].map(k => u.uHorizon.value.toArray()[k] * 0.50 + B[k] * 0.02));
       u.uStars.value = clamp((-5 - sun.high) / 8, 0, 1); u.uCover.value = clamp(0.40 + (wind - 8) * 0.010, 0.34, 0.70); u.uSee.value = (sun.high < -3 ? 17000 : 30000) - 11000 * grey; u.uShade.value = (air.lamp === 'sun' ? 0.72 * clamp((sun.high - 2) / 9, 0, 1) : air.lamp === 'moon' ? 0.45 : 0); air.exposure = 0.92 + 1.45 * night + (1 - shine) * 0.85 * night;
     };
-    /* Renews the pictures of the sky: a strip for each picture on the screen, all of it when the light has jumped */
+    /* Renews the pictures of the sky: a strip for each picture on the screen, all of it when the light has jumped, or when you look from another boat far away */
     air.draw = (real, eye) => {
       sky.uEye.value.set(eye.x / 1000, eye.z / 1000);
-      if (!shown) return; if (moved > 0.02) pass.run(mAir, clear); const first = round < 3, all = moved > 2.5 || first, many = all ? STRIPS * (first ? 3 - round : 1) : moved > 0.15 ? 5 : 1; moved = 0;
+      if (!shown) return; if (moved > 0.02) pass.run(mAir, clear); const c = u.uCloudAt.value, jump = Math.max(...[c.x - place[0], c.y - place[1]].map(v => Math.abs(v - Math.round(v)))) > 0.02, first = round < 3, all = moved > 2.5 || first || jump; place = [c.x, c.y]; if (all) strip = 0; const many = all ? STRIPS * (first ? 3 - round : 1) : moved > 0.15 ? 5 : 1; moved = 0;
       for (let k = 0; k < many; k++) {
         const t = maps[work], a = Math.floor(strip * SIZE / STRIPS), b = Math.floor((strip + 1) * SIZE / STRIPS); sky.tOld.value = maps[cur].texture; sky.uKeep.value = first ? round / (round + 1) : all || many > 1 ? 0 : 0.6; sky.uTurn.value = round % 16; t.scissorTest = true; t.scissor.set(0, a, SIZE, b - a); t.texture.generateMipmaps = strip === STRIPS - 1; pass.run(mSky, t);
         if (++strip === STRIPS) { strip = 0; round++; [old, cur, work] = [cur, work, old]; u.uSkyA.value = maps[old].texture; u.uSkyB.value = maps[cur].texture; blend = all ? 1 : 0; }
@@ -159,9 +159,9 @@
     };
     air.dome = new THREE.Group(); air.dome.add(dome, points);
 
-    /* All that is round a boat, as light: what its paint, steel and windows mirror. Drawn again when the light has changed. Gives a texture for scene.environment */
-    let maker = null, round0 = null, lit = null; air.around = () => {
-      const now = [air.high, air.from, round > 2 ? 1 : 0]; if (lit && Math.abs(now[0] - lit[0]) < (Math.abs(now[0]) < 8 ? 0.6 : 2) && Math.abs(SIM.wrap(now[1] - lit[1])) < 8 && now[2] === lit[2]) return round0 && round0.texture; lit = now; maker = maker || new THREE.PMREMGenerator(gl); const s = new THREE.Scene(), d = new THREE.Mesh(dome.geometry, dome.material), up = du.uSolUp.value, was = round0; d.scale.setScalar(5); d.frustumCulled = false; s.add(d); du.uSolUp.value = 0; round0 = maker.fromScene(s, 0.02, 0.1, 50, { size: 64 }); du.uSolUp.value = up; if (was) was.dispose(); return round0.texture;
+    /* All that is round a boat, as light: what its paint, steel and windows mirror. Drawn again when the light has changed, and once more when the sky has been renewed after that. Gives a texture for scene.environment */
+    let maker = null, round0 = null, lit = null, again = 0; air.around = () => {
+      const now = [air.high, air.from, round > 2 ? 1 : 0]; if (lit && Math.abs(now[0] - lit[0]) < (Math.abs(now[0]) < 8 ? 0.6 : 2) && Math.abs(SIM.wrap(now[1] - lit[1])) < 8 && now[2] === lit[2]) { if (!again || round < again) return round0 && round0.texture; again = 0; } else again = round + 1; lit = now; maker = maker || new THREE.PMREMGenerator(gl); const s = new THREE.Scene(), d = new THREE.Mesh(dome.geometry, dome.material), up = du.uSolUp.value, was = round0; d.scale.setScalar(5); d.frustumCulled = false; s.add(d); du.uSolUp.value = 0; round0 = maker.fromScene(s, 0.02, 0.1, 50, { size: 64 }); du.uSolUp.value = up; if (was) was.dispose(); return round0.texture;
     };
     // the same as "sunny" in the shader, for one place: 1 in the sun, less in the shadow of a cloud
     const grain = noise.image.data, pick = (x, y, k) => { const u = ((x % 1) + 1) % 1 * 256 - 0.5, v = ((y % 1) + 1) % 1 * 256 - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, at = (a, b) => grain[(((b + 256) % 256) * 256 + (a + 256) % 256) * 4 + k] / 255; return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g; };

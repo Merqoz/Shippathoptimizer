@@ -1,11 +1,13 @@
 /* Runs the route engine in the background so the window stays responsive. Started from text, so it also works from a plain folder. */
-function workerMain(E) {
+function workerMain(E, SHIPS) {
   'use strict';
   let chart, places, wx, lines = [], many = null, held = null, lanes = [], lanesFor = 0, bed = null; const graphs = new Map(), polars = new Map();
 
   // zones: the person's own circles, { x, y, r, kind }: 'out' = stay out of it, 'engine' = the engine is off inside, 'motor' = the engine is on inside
+  // the depth class that a draught needs: at least 5, 10 or 20 metres on the chart
+  const needs = draft => draft > 8.5 ? 4 : draft > 4 ? 3 : 2;
   function graph(mast, draft, zones = []) {
-    const deep = draft > 4 ? 3 : 2, shut = places.bridges.filter(b => mast + places.airGap > b[1]), out = zones.filter(z => z.kind === 'out').map(z => [z.x, z.y, z.r]), key = deep + shut.map(b => b[0]).join('|') + out.join('|');
+    const deep = needs(draft), shut = places.bridges.filter(b => mast + places.airGap > b[1]), out = zones.filter(z => z.kind === 'out').map(z => [z.x, z.y, z.r]), key = deep + shut.map(b => b[0]).join('|') + out.join('|');
     if (!graphs.has(key)) {
       if (graphs.size > 2) graphs.delete(graphs.keys().next().value);
       graphs.set(key, E.buildGraph({ ...chart, depth: E.unpackDepth(chart.depth, chart.w, chart.h) }, { minClass: deep, keepOff: 150, fairwayKeepOff: chart.world ? 0 : 40, spacing: 12, fairways: [...places.fairways, ...lines.map(z => [1.7 * chart.cell, z.chain])], pins: lines.flatMap(z => z.chain), bars: shut.map(b => [...b[2], ...b[3]]), sounds: places.sounds, shut: out }));
@@ -13,14 +15,14 @@ function workerMain(E) {
     return graphs.get(key);
   }
   function boat(p) {
-    const key = [p.percent, p.tack, JSON.stringify(p.polar)].join('|'); if (!polars.has(key)) polars.set(key, E.makePolar(p.polar, p.percent, p.tack / 3600)); return polars.get(key);
+    const key = [p.percent, p.tack, JSON.stringify(p.polar), JSON.stringify(p.ship || 0)].join('|'); if (!polars.has(key)) { const pol = E.makePolar(p.polar, p.percent, p.tack / 3600); if (p.ship) pol.ship = SHIPS.make(p.ship); polars.set(key, pol); } return polars.get(key);      // a motor ship: the engine runs all the way, at the speed that js/ship.js gives
   }
   // p.rule: 'sail' = the engine stays off all the way, 'engine' = it runs all the way
   function plan(p) {
     const zones = p.zones || [], g = graph(p.mast, p.draft, zones), piece = chart.world ? E.sharedWater(g, p.from, p.to) : g.main, from = E.nearestNode(g, ...p.from, piece), to = E.nearestNode(g, ...p.to, piece);
     if (from === to) throw new Error('Start and finish are the same place, or too close together for this chart.');
-    const some = k => zones.filter(z => z.kind === k).map(z => [z.x, z.y, z.r]), quiet = some('engine'), loud = some('motor'), engine = p.rule === 'sail' ? 0 : p.engine, out = zones.filter(z => z.kind === 'out').map(z => [z.x, z.y, Math.PI * z.r * z.r / 1e6]);
-    return [g, boat(p), { from, to, t0: p.t0, limit: p.limit, gust: p.gust, wave: p.wave, zigzag: p.zigzag / 60, still: !p.tide, tack: p.tack / 3600, engine, only: p.rule === 'engine', least: p.least, reef: [p.reef1, p.reef2 ? Math.max(p.reef1, p.reef2) : Infinity], room: p.room, dock: chart.cell > 125 ? [false, false] : p.dock, count: p.count, minApart: p.apart / 100,
+    const some = k => zones.filter(z => z.kind === k).map(z => [z.x, z.y, z.r]), quiet = some('engine'), loud = some('motor'), motor = !!p.ship, engine = p.rule === 'sail' && !motor ? 0 : p.engine, out = zones.filter(z => z.kind === 'out').map(z => [z.x, z.y, Math.PI * z.r * z.r / 1e6]);
+    return [g, boat(p), { from, to, t0: p.t0, limit: motor ? 0 : p.limit, gust: motor ? 0 : p.gust, wave: motor ? 0 : p.wave, zigzag: motor ? 0 : p.zigzag / 60, still: !p.tide, tack: p.tack / 3600, engine, only: p.rule === 'engine' || motor, least: p.least, reef: [p.reef1, p.reef2 ? Math.max(p.reef1, p.reef2) : Infinity], room: p.room, dock: chart.cell > 125 ? [false, false] : p.dock, count: p.count, minApart: p.apart / 100,
       islands: out.length ? [...chart.islands, ...out].sort((a, b) => b[2] - a[2]) : chart.islands, minIsland: g.scale * g.scale, slowest: 2.2, quiet, hush: quiet.length ? E.hush(g, quiet) : null, loud, roar: engine && loud.length ? E.hush(g, loud) : null, piece }];
   }
 
@@ -28,7 +30,7 @@ function workerMain(E) {
    * p.stops: [{ x, y, stay: hours }], p.rules: one more than the stops, p.way: the line that was pulled, [[x, y], ...]. Away from the points the route stays beside it.
    * Gives { legs, stops: where the route passes them }, or { stuck: the stretch where there is no way } */
   function own(p) {
-    if (p.straight) return straight(p); const [g0, pol, o0] = plan(p), places = p.stops.map(s => [s.x, s.y]), [g, nodes] = places.length ? E.pinned(g0, places, o0.piece, [o0.from, o0.to]) : [g0, []], way = [o0.from, ...nodes, o0.to]; let lane = null;
+    if (p.ship) p = { ...p, rules: p.rules.map(() => 'engine') }; if (p.straight) return straight(p); const [g0, pol, o0] = plan(p), places = p.stops.map(s => [s.x, s.y]), [g, nodes] = places.length ? E.pinned(g0, places, o0.piece, [o0.from, o0.to]) : [g0, []], way = [o0.from, ...nodes, o0.to]; let lane = null;
     if (p.way && p.way.length > 1) { lane = E.besides(g, p.way, 7); for (const [x, y] of places) { const r = 1.4 * E.distTo(p.way, x, y) + 8 * g.S * g.cell; for (let a = 0; a < g.n; a++) if ((g.X[a] - x) ** 2 + (g.Y[a] - y) ** 2 < r * r) lane[a] = 1; } }
     const through = lane => { const legs = []; let t = p.t0; for (let k = 0; k + 1 < way.length; k++) {
       const { stops, rules, way: line, base, ...plain } = p, rule = rules[k] || 'auto', dock = [k === 0 && p.dock[0], k + 2 === way.length && p.dock[1]], q = { ...o0, from: way[k], to: way[k + 1], t0: t, leadOnly: true, dock: chart.cell > 125 ? [false, false] : dock, engine: rule === 'sail' ? 0 : o0.engine, only: rule === 'engine' };
@@ -46,7 +48,7 @@ function workerMain(E) {
   /* The same, where the person has drawn the lines: straight from point to point, exactly there. Only where a line goes over land, through a circle to keep out of or under a bridge
    * that is too low, the app finds the way round, as near the line as it can. look: what is wrong with the line { land, shoal: metres, out, bar: its name } */
   function straight(p) {
-    const [g, pol, o0] = plan(p), { stops, rules, way: line, base, straight: _, ...plain } = p, deep = p.draft > 4 ? 3 : 2, low = places.bridges.filter(b => p.mast + places.airGap > b[1]), out = (p.zones || []).filter(z => z.kind === 'out').map(z => [z.x, z.y, z.r]); bed = bed || E.unpackDepth(chart.depth, chart.w, chart.h);
+    const [g, pol, o0] = plan(p), { stops, rules, way: line, base, straight: _, ...plain } = p, deep = needs(p.draft), low = places.bridges.filter(b => p.mast + places.airGap > b[1]), out = (p.zones || []).filter(z => z.kind === 'out').map(z => [z.x, z.y, z.r]); bed = bed || E.unpackDepth(chart.depth, chart.w, chart.h);
     const at = a => [g.X[a], g.Y[a]], beneath = (a, b) => E.under(bed, chart, a, b, deep, out, low.map(z => [...z[2], ...z[3]])), open = (a, b) => { const u = beneath(a, b); return !u.land && u.out < 0 && u.bar < 0; };
     // the point of the network that can be reached from a place in a straight line. Is there none, the place lies on land or in a lake: then the route passes the nearest point instead
     const seat = q => { const near = [], far = (100 * g.cell) ** 2; for (let a = 0; a < g.n; a++) if (g.comp[a] === o0.piece) { const d = (g.X[a] - q[0]) ** 2 + (g.Y[a] - q[1]) ** 2; if (d < far) near.push([d, a]); } near.sort((a, b) => a[0] - b[0]); const z = near.slice(0, 60).find(([, a]) => open(q, at(a))); return z ? [z[1], q] : (a => [a, at(a)])(E.nearestNode(g, ...q, o0.piece)); };

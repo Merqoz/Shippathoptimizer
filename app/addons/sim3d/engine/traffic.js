@@ -141,7 +141,7 @@
 
     /* ---------- who meets whom ---------- */
     const deals = new Map(), norway = o.norway === undefined ? trip.zone === 'Europe/Oslo' : o.norway, RANGE = 7500;
-    const crew = boats.map((b, i) => ({ id: -1 - i, b, x: 0, y: 0, vx: 0, vy: 0, head: 0, length: b.spec.length, kind: 'sail', side: 0, meets: b.meets = [], trade: false, near: true }));
+    const crew = boats.map((b, i) => ({ id: -1 - i, b, x: 0, y: 0, vx: 0, vy: 0, head: 0, length: b.spec.length, kind: 'sail', side: 0, meets: b.meets = [], trade: !!b.spec.shape, near: true }));      // trade: a ship at work, not a pleasure boat
     function sees(a, b, dist) { if (dist < 500) return true; const n = Math.min(14, Math.ceil(dist / 260)); for (let k = 1; k < n; k++) if (world.toLand(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n) <= 0) return false; return true; }
     const roomAt = z => clamp((Math.min(world.toLand(z.x, z.y), 2500) - 120) / 900, 0, 1), busy = (x, y) => { for (const l of lanes) if (l.quay) for (const p of [l.points[0], l.points[l.points.length - 1]]) if (Math.abs(p[0] - x) < 1100 && Math.abs(p[1] - y) < 1100) return true; return false; };
     // two ships that both follow their lanes round a bend may point at each other for a while, and still pass each on her own side
@@ -163,7 +163,8 @@
         else if (n.dist > 1.25 * space && (n.tcpa < -8 || n.cpa > 1.7 * space && n.tcpa > 0) && (deal.rule !== 13 || n.dist > 2.2 * space) || n.dist > RANGE * 0.95) { deals.delete(key); continue; }
         // the engine was started or stopped, or she went about: another rule may count now
         if (deal.rule !== 13 && (deal.ka !== a.kind || deal.kb !== b.kind || a.kind === 'sail' && b.kind === 'sail' && (deal.sa !== a.side || deal.sb !== b.side))) { if (deal.ka) Object.assign(deal, SIM.duty(a, b, { tight: deal.tight, norway, wind: world.wind(a.x, a.y, t, true) })); Object.assign(deal, { ka: a.kind, kb: b.kind, sa: a.side, sb: b.side }); }
-        if (n.tcpa > 0 && n.tcpa < Math.max(55, 25 + Math.max(a.length, b.length) * 0.5) && n.cpa < 0.6 * space) deal.last = true; const other = { give: 'keep', keep: 'give', both: 'both' }[deal.first], tell = (me, her, act) => me.meets.push({ ship: her, act, rule: deal.rule, how: deal.how, cpa: n.cpa, tcpa: n.tcpa, dist: n.dist, space, danger, last: !!deal.last, tight: deal.tight }); tell(a, b, deal.first); tell(b, a, other);
+        const stands = deal.first === 'keep' ? a : b, gives = stands === a ? b : a, large = deal.first !== 'both' && stands.length > 80 && gives.length < 30; if (n.tcpa > 0 && n.tcpa < (large ? 22 : Math.max(55, 25 + Math.max(a.length, b.length) * 0.5)) && n.cpa < 0.6 * space) deal.last = true;      // a large ship cannot dodge a small boat in the last minutes: the small one has time
+        const other = { give: 'keep', keep: 'give', both: 'both' }[deal.first], tell = (me, her, act) => me.meets.push({ ship: her, act, rule: deal.rule, how: deal.how, cpa: n.cpa, tcpa: n.tcpa, dist: n.dist, space, danger, last: !!deal.last, tight: deal.tight }); tell(a, b, deal.first); tell(b, a, other);
       }
     }
     // those that a ship must keep clear of now: by the rules, or because the other one does nothing

@@ -1,6 +1,6 @@
 # Sail Route Planner
 
-Plans a sailing trip between any two ports in the world, with the wind, the waves, the current and the polar diagram of your own boat. Between Bergen and Haugesund in Norway it also knows the depths, the bridges and the tide.
+Plans a trip between any two ports in the world, with the wind, the waves and the current: for a sailboat with your own polar diagram, for an oil tanker, or for a small fishing boat. Between Bergen and Haugesund in Norway it also knows the depths, the bridges and the tide.
 
 **[Open the app in your browser](https://merqoz.github.io/Shippathoptimizer/)**
 
@@ -22,17 +22,24 @@ Plans a sailing trip between any two ports in the world, with the wind, the wave
 - **Night stops:** finds the best start time in the whole forecast, and a harbour to sleep in on the way.
 - **Signs on the map:** where the engine goes on and off, and where to take a reef or half the foresail.
 - **Your boat:** photo, draft, mast height and polar. It reads a polar from a CSV file or from a picture of the graph.
+- **Kinds of boat:** sailboat, oil tanker or fishing boat. For the two motor ships the app works out the engine power, and tells what current, wind and waves do to the time, the energy and the fuel of the trip.
 - **How sure:** checks each trip against 30 versions of the forecast.
 - **Sail in 3D:** a simulator where you sail the trip in real time, in the wind and waves of the forecast. Five ghost boats sail the five routes beside you. Steer yourself, or let the helmsman do it.
 - **Water level in 3D:** how high the sea stands now, in metres above the zero of the chart, with the next high and low water. The sea falls and rises along the shore. In Norway it is Kartverket's forecast, elsewhere it is worked out from the nearest tide stations.
 - **Lights at night in 3D:** lighthouses, lanterns and buoys stand where they really stand. In the dark each blinks in its own rhythm, in the colour that it has from where your boat is.
 - **Other ships in 3D:** car ferries on their real lines, cargo ships, fishing boats and small boats. A card tells who keeps clear, which rule says so, and what to do.
 
-![Your boat and a ghost boat under sail in front of a cargo ship. A card says that she keeps clear of you, and why, and another one shows the water level](docs/simulator.jpg)
+![Your sailboat in a fresh breeze in front of a cargo ship. A card says that she keeps clear of you, and why](docs/simulator.jpg)
+
+![The oil tanker in 34 knots of wind. A card tells how much energy the engine has given so far, and how she stands against the same ship on a calm day](docs/tanker.jpg)
+
+![A trip of the oil tanker from Haugesund to Bergen. The quickest start saves 29 minutes and 3.3 MWh against the slowest, and a table tells what current, wind and waves do to time, energy and fuel](docs/tanker-plan.png)
+
+![The fishing boat in rough water, with a man at the net hauler](docs/fishing.jpg)
 
 ![The boats lie still in Bergen. Houses stand on the slopes where the town really is, and a card shows that the water is 1.42 m above the zero of the chart and still rising](docs/bergen.jpg)
 
-![The same shore at low water and at high water: brown seaweed and grey barnacles come out of the sea, and a black edge marks high water](docs/tide.jpg)
+![The same rock at low water and at high water: brown seaweed and grey barnacles come out of the sea, and a black edge marks high water](docs/tide.jpg)
 
 ![Leaving Haugesund at night in the simulator: three lights gleam green, red and white on the water, and signs tell the colour, rhythm and distance of each](docs/night.jpg)
 
@@ -65,6 +72,19 @@ Sun, moon, stars and planets stand where they really are. Between Bergen and Hau
 It is an add-on in a folder of its own, [app/addons/sim3d](app/addons/sim3d/README.md), and the planner works without it. Inside there are two parts that do not mix: an engine without graphics, which knows the wind, the waves and how the boats move, and a 3D view with [three.js](https://threejs.org), which draws what the engine says. It is for fun and practice, not for navigation.
 
 ![The parts of the project: the planner, the simulator with its helmsman, engine, other ships and 3D view, and what can come later](docs/plan.png)
+
+## The motor ships
+
+The engine gives the same power all the way, and [ship.js](app/js/ship.js) works out how fast that drives the ship, hour by hour: against the water (the tanker by the method of Holtrop and Mennen), the air, and the waves (STAWAVE-1 for the tanker, Kreitner's formula for the small boat). The current carries her along. The same sum runs in the planner and, second by second, in the simulator, where the mass of the ship, her slow turning and her pilot come on top.
+
+| | Oil tanker | Fishing boat |
+|---|---|---|
+| Size | 183 m long, 32.2 m wide, 11 m deep | 14.9 m long, 5.2 m wide, 2.4 m deep |
+| Speed on a calm day | 14 knots | 9 knots |
+| Engine power for that | 6.2 of 8.8 MW | 148 of 350 kW |
+| Fuel | 1.22 t an hour | 42 l an hour |
+
+An example on the sample day: from Haugesund to Bergen the tanker needs 4 h 49 min and 33.3 MWh on a calm day. Started at 08:00, with the tide, she needs 4 h 30 min and 31.1 MWh. Started at 13:00 it is half an hour more. These are numbers as designers use them before a ship is built. A real ship can be 10 to 15 % off.
 
 ## Two ways to use it
 
@@ -105,13 +125,14 @@ The heights of the land for the simulator are made in the same way by [heights.y
 | `app/data/ports.js`, `app/data/world.js` | Ports, names, and the coarse coast of the whole world |
 | `app/data/chart.js` | Depths in squares of 25 m |
 | `app/data/marks.js`, `app/js/marks.js`, `app/js/lights.js` | The sea marks between Stavanger and Bergen, how they are fetched and drawn, and what a light does and shows from where |
+| `app/js/ship.js`, `app/js/boatdraw.js` | The tanker and the fishing boat: what holds them back, what the engine burns, and how they look on the map |
 | `app/addons/sim3d` | The simulator, with [its own guide](app/addons/sim3d/README.md) |
 | `app/start.ps1`, `app/fetch.cs` | Get the forecast |
 | `app/polars` | A polar to use as a template |
 | `world` | Makes the map of the world, the list of ports, the sea marks, the heights of the land and the ferry lines |
 | `tests` | Checks that run with Node. Nothing to install: `node tests/known.js` |
 
-`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground. `fleets.js` does the same on 270 trips, with winds from every side, and takes a quarter of an hour. `rules.js` checks who gives way at sea, `traffic.js` lets the six boats sail among the other ships, `lights.js` checks the rhythm, the colours and the range of the lights against the list of lights, `drawn.js` checks routes that are drawn by hand, and `sailed.js` lets the boats sail such routes.
+`known.js` compares the calculation with trips worked out by hand. `agree.js` and `many.js` take longer: they compare the two ways of searching, and try every pair of harbours. `sim3d.js` lets six boats sail three trips in the simulator without graphics: all must arrive in about the planned time, and none may run aground. `fleets.js` does the same on 270 trips, with winds from every side, and takes a quarter of an hour. `rules.js` checks who gives way at sea, `traffic.js` lets the six boats sail among the other ships, `ships.js` checks the motor ships: power and speed against known ships of that size, and the table of a trip against a sum of its own. `ship3d.js` lets them sail without graphics: turning, stopping, and trips between ports taken at random. `lights.js` checks the rhythm, the colours and the range of the lights against the list of lights, `drawn.js` checks routes that are drawn by hand, and `sailed.js` lets the boats sail such routes.
 
 The others need a downloaded forecast in `app/data`. `forecast.js` checks that the app can read it, `compare.js` compares it with MET Norway's simpler forecast, and `open.js` opens the app in Edge or Chrome, presses **Start now**, and lets the six boats of the simulator sail the whole trip. `world.js` sails trips out in the world with the finished page, and checks that they stay off the land. After each change GitHub also runs `Start.bat` on a Windows PC.
 
