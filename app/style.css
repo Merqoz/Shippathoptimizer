@@ -47,7 +47,7 @@ i.point { flex: none; display: inline-block; width: 11px; height: 11px; margin: 
 .place li { padding: 6px 10px; cursor: pointer; line-height: 1.3; } .place li + li { border-top: 1px solid var(--rule); } .place li b { font-weight: 700; } .place li span { color: var(--soft); font-size: 13px; } .place li[aria-selected=true] { background: var(--land); } .place li.none { cursor: default; color: var(--soft); } .place li.map b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; font-weight: 600; }
 #swap { grid-area: swap; align-self: center; width: 40px; height: 56px; padding: 0; border: 0; background: none; display: grid; place-items: center; margin-top: -14px; } #swap:hover { background: #F1F5F8; }
 
-.switch { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ink); } body.large .switch { grid-template-columns: 1fr 1fr; } body.ship #compare th:last-child, body.ship #compare td:last-child { padding-left: 10px; text-align: right; }
+.switch { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--ink); } body.large .switch { grid-template-columns: 1fr 1fr; } body.ship .trio { grid-template-columns: 1fr; } body.ship .trio button { border-left: 0; } body.ship #compare th:last-child, body.ship #compare td:last-child { padding-left: 10px; text-align: right; }
 .switch button { padding: 8px; border: 0; background: #fff; font-weight: 600; font-size: 15px; }
 .switch button + button { border-left: 1px solid var(--ink); }
 .switch button[aria-pressed=true] { background: var(--ink); color: #fff; }
