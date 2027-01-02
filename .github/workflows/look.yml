@@ -12,21 +12,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, browser: edge, more: '--use-angle=d3d11-warp' }
-          - { os: windows-latest, browser: firefox, more: '' }
-          - { os: macos-latest, browser: chrome, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit --window-size=1920,1180' }
-    name: ${{ matrix.browser }} on ${{ matrix.os }}
+          - { os: windows-latest, browser: edge, ship: tanker, more: '--use-angle=d3d11-warp' }
+          - { os: windows-latest, browser: firefox, ship: fishing, more: '' }
+          - { os: macos-latest, browser: chrome, ship: tanker, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit --window-size=1920,1180' }
+          - { os: macos-latest, browser: chrome, ship: fishing, more: '--use-angle=metal --disable-gpu-vsync --disable-frame-rate-limit --window-size=1920,1180' }
+          - { os: windows-latest, browser: edge, ship: '', more: '--use-angle=d3d11-warp' }
+    name: ${{ matrix.browser }} on ${{ matrix.os }} ${{ matrix.ship }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - shell: bash
         run: |
-          mkdir -p out; node tests/look.js out ${{ matrix.browser }} ${{ matrix.more }} 2>&1 | tee out/log.txt
+          mkdir -p out; node tests/look.js out ${{ matrix.browser }} --ship=${{ matrix.ship }} ${{ matrix.more }} 2>&1 | tee out/log.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ${{ matrix.os }}-${{ matrix.browser }}
+          name: ${{ matrix.os }}-${{ matrix.browser }}-${{ matrix.ship || 'sail' }}
           path: out
   keep:
     name: Keep the pictures
@@ -39,5 +41,5 @@ jobs:
         with:
           path: all
       - run: |
-          cd all && date > when.txt && git init -q -b probe-out && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "The simulator on other machines, second version"
+          cd all && date > when.txt && git init -q -b probe-out && git add -A && git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "The simulator on other machines, with the ships"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" probe-out
