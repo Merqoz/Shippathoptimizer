@@ -418,8 +418,9 @@ KINDS OF BOAT
               oil, so she burns 6 % more of it. Each kilo gives 3.1 or 3.2 kilos of CO2.
   How good is it? The app is fitted to one number for each tanker: what she burns loaded at 13 knots. The
   Baltic Exchange has three more for each: loaded at 11 knots, and empty at 12 and at 11. The app comes
-  within 6 % of them on average, and the worst one is 19 % off. A dirty hull, half a cargo and the drag of
-  shallow water are not in it.
+  within 6 % of them on average, and the worst one is 19 % off. Those ships have no scrubber: its pumps
+  take a little more oil, which is not in it. Nor are a dirty hull, half a cargo and the drag of shallow
+  water.
 
 
 YOUR SAILBOAT

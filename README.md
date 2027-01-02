@@ -98,7 +98,7 @@ The engine gives the same power all the way, and [ship.js](app/js/ship.js) works
 
 There are larger and smaller ships to choose from, and you can type in your own: what she burns a day is enough for the app to fit itself to her.
 
-**How good is it?** For each of the five tankers the app is fitted to one number of the Baltic Exchange's standard ships: what she burns loaded at 13 knots. They publish three more for each: loaded at 11 knots, empty at 12 and at 11. The app comes within 6 % of those on average, and the worst one is 19 % off.
+**How good is it?** For each of the five tankers the app is fitted to one number of the Baltic Exchange's standard ships: what she burns loaded at 13 knots. They publish three more for each: loaded at 11 knots, empty at 12 and at 11. The app comes within 6 % of those on average, and the worst one is 19 % off. Those ships have no scrubber, and its pumps take a little more oil, which the app leaves out.
 
 An example on the sample day: from Haugesund to Bergen the tanker needs 5 h 11 min and 25.7 MWh on a calm day. Started at 08:00, with the tide, she needs 4 h 47 min and 23.7 MWh. Started at 12:00 it is 36 minutes more.
 
