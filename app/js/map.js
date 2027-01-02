@@ -138,11 +138,12 @@ function makeMap(base, over, E, info) {
 
   /* ----- arrows for wind and current, with the strength in figures ----- */
   // an arrow with the wind or the stream, and the strength at its tail. All have the same length: the figure and the colour tell the strength
+  const tail = (x, y, u, v, text) => { const s = Math.hypot(u, v), q = text.length > 2 ? 24 : 21; return [x - u / s * q, y + v / s * (q - 1)]; };      // where the figure stands
   function vane(x, y, u, v, text, color) {
     const s = Math.hypot(u, v), dx = u / s, dy = -v / s, hx = x + dx * 15, hy = y + dy * 15, tx = x - dx * 11, ty = y - dy * 11, W = 4.6, L = 10; ox.lineCap = 'butt'; for (const [c, a] of [['rgba(255,255,255,.85)', 3.4], [color, 0]]) {
       ox.strokeStyle = ox.fillStyle = c; ox.lineWidth = 2 + a; ox.beginPath(); ox.moveTo(tx - dx * a / 3, ty - dy * a / 3); ox.lineTo(hx - dx * L * 0.8, hy - dy * L * 0.8); ox.stroke(); ox.beginPath(); ox.moveTo(hx, hy); ox.lineTo(hx - dx * L - dy * W, hy - dy * L + dx * W); ox.lineTo(hx - dx * L * 0.76, hy - dy * L * 0.76); ox.lineTo(hx - dx * L + dy * W, hy - dy * L - dx * W); ox.closePath(); if (a) { ox.lineWidth = a; ox.stroke(); } ox.fill();
     }
-    ox.font = `700 12px ${FONT}`; ox.textAlign = 'center'; ox.textBaseline = 'middle'; ox.lineJoin = 'round'; ox.strokeStyle = 'rgba(255,255,255,.88)'; ox.lineWidth = 3.4; const q = text.length > 2 ? 24 : 21, a = x - dx * q, b = y - dy * (q - 1); ox.strokeText(text, a, b); ox.fillStyle = color; ox.fillText(text, a, b); ox.lineCap = 'round';
+    ox.font = `700 12px ${FONT}`; ox.textAlign = 'center'; ox.textBaseline = 'middle'; ox.lineJoin = 'round'; ox.strokeStyle = 'rgba(255,255,255,.88)'; ox.lineWidth = 3.4; const [a, b] = tail(x, y, u, v, text); ox.strokeText(text, a, b); ox.fillStyle = color; ox.fillText(text, a, b); ox.lineCap = 'round';
   }
   // they stay clear of names, signs and buttons
   function vanes(z) {
@@ -150,7 +151,8 @@ function makeMap(base, over, E, info) {
     // gusts and waves at a place: in the region from its own forecast, elsewhere from the one for the world
     const now = region.src.start + time * 36e5, W = abroad(), scalar = (n, rx, ry, lat, lon) => rx >= 0 ? E.scalar(region.src.wx[n], rx, ry, time) : W ? W[n](lat, lon, now) : null;
     if (k === 'wave') { for (const [x, y, , , , rx, ry, la, lo] of field('wind', 120, 0)) if ((rx >= 0 || world.open(la, lo) > 0.6) && free(x, y)) { const r = scalar('wave', rx, ry, la, lo); if (r === null) continue; const t = r.toFixed(1); ox.font = `700 12.5px ${FONT}`; ox.textAlign = 'center'; ox.textBaseline = 'middle'; ox.lineJoin = 'round'; ox.strokeStyle = 'rgba(255,255,255,.88)'; ox.lineWidth = 3.4; ox.strokeText(t, x, y); ox.fillStyle = '#1D3F73'; ox.fillText(t, x, y); put2(x, y); } return; }
-    for (const [x, y, u, v, s, rx, ry, la, lo] of field(stream ? 'current' : 'wind', stream ? region.home ? 74 : 96 : 118, stream ? 0.5 : 0)) { if (s < (stream ? 0.15 : 1) || !free(x, y)) continue; const g = k === 'gust' ? scalar('gust', rx, ry, la, lo) : s; if (g === null) continue; vane(x, y, u, v, stream ? s.toFixed(1) : String(Math.round(g)), stream ? '#005368' : '#1F2933'); put2(x, y); }
+    for (const [x, y, u, v, s, rx, ry, la, lo] of field(stream ? 'current' : 'wind', stream ? region.home ? 74 : 96 : 118, stream ? 0.5 : 0)) { if (s < (stream ? 0.15 : 1) || !free(x, y)) continue; const g = k === 'gust' ? scalar('gust', rx, ry, la, lo) : s; if (g === null) continue; const text = stream ? s.toFixed(1) : String(Math.round(g)), [a, b] = tail(x, y, u, v, text), seat = [a - 4 * text.length, b - 7, a + 4 * text.length, b + 7];
+      if (boxes.some(o => !o.off && o[0] < seat[2] && o[2] > seat[0] && o[1] < seat[3] && o[3] > seat[1])) continue; vane(x, y, u, v, text, stream ? '#005368' : '#1F2933'); put2(x, y); boxes.push(seat); }
   }
   // Arrows at fixed places on the map: in the region from its own forecast, everywhere else from the one for the whole world. [x, y, to the east, to the north, speed]
   function field(kind, gap, off) {
@@ -179,7 +181,8 @@ function makeMap(base, over, E, info) {
       for (let d = size * 0.62; d < size * 0.62 + 62; d += 12) block(x + Math.sin(a) * d - 9, y - Math.cos(a) * d - 9, x + Math.sin(a) * d + 9, y - Math.cos(a) * d + 9);
     }
     circles(); const flags = stopSpots();
-    const place = routes[sel] && !speck(routes[sel]) && signSpots(routes[sel]); for (let i = 0; i < routes.length; i++) routes[i].spot = findSpot(routes[i], i); const signs = place ? place() : []; if (respot) { respot = false; boxes = boxes.filter(b => !b.off); }
+    const place = routes[sel] && !speck(routes[sel]) && signSpots(routes[sel]); const change = respot && routes[sel] ? (routes[sel].oils || []).map(q => { const [p, b] = scr(q.x, q.y); return [p - 60, b - 39, p + 60, b + 39]; }) : [];      // the number of the chosen route leaves room for the signs of the oil
+    for (let i = 0; i < routes.length; i++) routes[i].spot = findSpot(routes[i], i, i === sel ? change : []); const signs = place ? place() : []; if (respot) { respot = false; boxes = boxes.filter(b => !b.off); }
     if (lamp && lamp.light) beam(lamp); seamarks(); vanes(z); if (!show.official) for (const { m, x, y } of seen2) if (m.light && (metre() > 1 / 70 || marks.reach(m.light) >= 9.8)) { const b = marks.ringed(m) ? [x - 7, y - 7, x + 7, y + 7] : [x - 5, y - 5, x + 8, y + 8]; b.mark = true; boxes.push(b); } if (show.ports) harbours(z); if (ruled && !drawing) ruler();
     // routes: chosen one last, so it lies on top. Faint while a new one is drawn
     const order = routes.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
@@ -240,9 +243,10 @@ function makeMap(base, over, E, info) {
       const town = p.kind === 0 || p.kind === 3, r = town ? 2.4 + Math.min(1.6, p.rank * 0.14) : 2.6; ox.beginPath(); ox.arc(x, y, r + 1.4, 0, 7); ox.fillStyle = 'rgba(255,255,255,.9)'; ox.fill(); ox.beginPath(); ox.arc(x, y, r, 0, 7); if (town) { ox.fillStyle = INK; ox.fill(); } else { ox.strokeStyle = '#0B5570'; ox.lineWidth = 1.6; ox.stroke(); }
     }
     for (const d of dots) boxes.push([d.x - 4, d.y - 4, d.x + 4, d.y + 4]);                    // names do not cover other ports
+    const roads = drawing ? [] : routes.map((r, i) => [i === sel, way(r.path)]), crossed = (a, b, tw, all) => roads.some(([chosen, l]) => (all || chosen) && l.some(([x, y]) => x > a - 4 && x < a + tw + 4 && y > b - 9 && y < b + 9));      // and keep off the lines of the routes, which lie on top of them
     for (const d of dots) {
       const p = d.p, town = p.kind === 0 || p.kind === 3; if (p !== port && (tell > 90 || show.official || taken.includes(p.name) || !town && z < FROM[p.rank] + 0.9)) continue; const text = p.name.length > 34 ? p.name.slice(0, 32) + '…' : p.name; ox.font = `${town ? p.rank > 7 ? 700 : 600 : 500} ${town ? p.rank > 9 ? 13.5 : 12.5 : 12}px ${FONT}`; const tw = ox.measureText(text).width;
-      const free = [[7, 0], [-7 - tw, 0], [-tw / 2, -13], [-tw / 2, 13]].map(([a, b]) => [d.x + a, d.y + b]).find(([a, b]) => a > 2 && a + tw < w - 2 && !boxes.some(u => u[0] < a + tw + 2 && u[2] > a - 2 && u[1] < b + 7 && u[3] > b - 7) && !covered.some(u => u[0] < a + tw && u[2] > a && u[1] < b + 7 && u[3] > b - 7)) || (p === port ? [d.x + 7, d.y] : null); if (!free) continue;
+      const seats = [[7, 0], [-7 - tw, 0], [-tw / 2, -13], [-tw / 2, 13]].map(([a, b]) => [d.x + a, d.y + b]).filter(([a, b]) => a > 2 && a + tw < w - 2 && !boxes.some(u => u[0] < a + tw + 2 && u[2] > a - 2 && u[1] < b + 7 && u[3] > b - 7) && !covered.some(u => u[0] < a + tw && u[2] > a && u[1] < b + 7 && u[3] > b - 7)), free = seats.find(([a, b]) => !crossed(a, b, tw, true)) || seats.find(([a, b]) => !crossed(a, b, tw)) || (p === port ? seats[0] || [d.x + 7, d.y] : null); if (!free) continue;
       boxes.push([free[0] - 2, free[1] - 8, free[0] + tw + 2, free[1] + 8]); d.box = boxes[boxes.length - 1]; tell++; ox.textAlign = 'left'; ox.strokeStyle = 'rgba(255,255,255,.92)'; ox.lineWidth = 3.4; ox.strokeText(text, free[0], free[1] + 0.5); ox.fillStyle = town ? INK : '#0B4A61'; ox.fillText(text, free[0], free[1] + 0.5); if (p === port) { ox.beginPath(); ox.arc(d.x, d.y, 7, 0, 7); ox.strokeStyle = INK; ox.lineWidth = 2; ox.stroke(); }
     }
   }
@@ -295,6 +299,8 @@ function makeMap(base, over, E, info) {
 
   /* ----- routes ----- */
   const label = i => names[i] && names[i] !== 'My point' ? names[i] : i ? 'Finish' : 'Start', rank = i => i === hot ? 9 : i === sel ? 8 : i === 0 ? 7 : routes[i].own ? 6 : -i, pinAt = e => { if (e.x !== undefined) return scr(e.x, e.y); return spot(e.lat, e.lon); };
+  // points on the screen along a line, close enough together that no name slips between them
+  function way(path) { const n = lift(), out = []; let o = null; for (const [X, Y] of path) { const q = put(X + n, Y); if (o && !(Math.max(o[0], q[0]) < 0 || Math.min(o[0], q[0]) > w || Math.max(o[1], q[1]) < 0 || Math.min(o[1], q[1]) > h)) { const l = Math.hypot(q[0] - o[0], q[1] - o[1]), m = Math.min(400, Math.ceil(l / 7)); for (let i = 0; i <= m; i++) out.push([o[0] + (q[0] - o[0]) * i / (m || 1), o[1] + (q[1] - o[1]) * i / (m || 1)]); } o = q; } return out; }
   function line(path) { const n = lift(); ox.beginPath(); path.forEach(([X, Y], i) => { const [x, y] = put(X + n, Y); if (i) ox.lineTo(x, y); else ox.moveTo(x, y); }); }
   // a leg on the map: straight on the flat map of the region, so slightly bent here when it is long
   function lay(points) { const out = []; points.forEach(([x, y], k) => { if (k) { const [a, b] = points[k - 1], n = Math.min(60, Math.ceil(Math.hypot(x - a, y - b) / 25000)); for (let i = 1; i < n; i++) out.push(flat(a + (x - a) * i / n, b + (y - b) * i / n)); } out.push(flat(x, y)); }); return out; }
@@ -311,9 +317,9 @@ function makeMap(base, over, E, info) {
     const go = dir => { const out = []; let left = reach; for (let i = n; i + dir >= 0 && i + dir < s.length && left > 0; i += dir) { const [a, b] = s[i], [c, d] = s[i + dir], l = Math.hypot(c - a, d - b), f = l > left ? left / l : 1; out.push([a + (c - a) * f, b + (d - b) * f]); left -= l; } return out; };
     const p = [...go(-1).reverse(), s[n], ...go(1)]; ox.beginPath(); p.forEach(([x, y], i) => { if (i) ox.lineTo(x, y); else ox.moveTo(x, y); }); ox.strokeStyle = '#fff'; ox.lineWidth = 6.5; ox.stroke(); ox.strokeStyle = r.color; ox.lineWidth = 3.5; ox.stroke();
   }
-  function findSpot(r, i) {
-    if (!r.tags.length) return null; const R = i === 0 ? 13 : 11, ok = ([x, y]) => x > 20 && y > 60 && x < w - 20 && y < h - 40 && !boxes.some(b => b[0] < x + R + 3 && b[2] > x - R - 3 && b[1] < y + R + 3 && b[3] > y - R - 3);
-    if (respot || !r.tag) r.tag = r.tags.find(p => ok(scr(p[0], p[1]))) || r.tags[0]; const [x, y] = scr(r.tag[0], r.tag[1]); boxes.push([x - R - 2, y - R - 2, x + R + 2, y + R + 2]); return [x, y];
+  function findSpot(r, i, off) {
+    if (!r.tags.length) return null; const R = i === 0 ? 13 : 11, clear = ([x, y], l) => !l.some(b => b[0] < x + R + 3 && b[2] > x - R - 3 && b[1] < y + R + 3 && b[3] > y - R - 3), ok = q => q[0] > 20 && q[1] > 60 && q[0] < w - 20 && q[1] < h - 40 && clear(q, boxes);
+    if (respot || !r.tag) { const good = r.tags.filter(p => ok(scr(p[0], p[1]))); r.tag = off.length && good.find(p => clear(scr(p[0], p[1]), off)) || good[0] || r.tags[0]; } const [x, y] = scr(r.tag[0], r.tag[1]); boxes.push([x - R - 2, y - R - 2, x + R + 2, y + R + 2]); return [x, y];
   }
   /* Signs along the chosen route: nights in harbour, where the engine goes on and off, and where the sails change. Each looks for a free spot beside its place:
    * the harbours first, then the numbers of the routes, then the others. On and off lie together in one sign when they are close on the screen.
