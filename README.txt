@@ -365,6 +365,10 @@ KINDS OF BOAT
     Loaded, Empty    an empty tanker takes sea water in her side tanks and lies about 4 m higher. She needs
                      less power and gets into shallower water, but the wind pushes her sideways with half
                      as much again.
+    Limits           the fishing boat is small, so she has limits for the weather, as the sailboat has: 30
+                     knots of wind, gusts of 42 and waves of 3 m. Time above them counts extra, so in bad
+                     weather she keeps behind the islands. Open "Limits" on the left to change them. The
+                     tanker has none.
 
   Wind on the ship
     She has no sails, but her hull and house stand in the wind: the tanker with 2,000 square metres from

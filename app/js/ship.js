@@ -76,7 +76,7 @@ function makeShips() {
     const burn = (kw, oil = 'gas') => { const load = clamp(kw / s.max, 0.05, 1); return (kw * s.burns * (0.455 * load * load - 0.710 * load + 1.280) + s.own * 210) / 1000 * FUEL.gas.heat / FUEL[oil].heat; };
 
     /* The same as a table, for the search: knots for so much wind (kn), from so many degrees off the bow, in waves of so many metres. */
-    let grid = null; const WIND = 4, TURN = 15, HIGH = 0.5, nw = 17, na = 13, nh = 19, table = () => { grid = new Float32Array(nw * na * nh); for (let h = 0, i = 0; h < nh; h++) for (let w = 0; w < nw; w++) for (let a = 0; a < na; a++, i++) grid[i] = speed(usual, w * WIND, a * TURN, h * HIGH); return grid; };
+    let grid = null; const WIND = 4, TURN = 15, HIGH = 0.25, nw = 17, na = 13, nh = 37, table = () => { grid = new Float32Array(nw * na * nh); for (let h = 0, i = 0; h < nh; h++) for (let w = 0; w < nw; w++) for (let a = 0; a < na; a++, i++) grid[i] = speed(usual, w * WIND, a * TURN, h * HIGH); return grid; };
     const at = (wind, angle, high) => { const g = grid || table(), w = Math.min(wind / WIND, nw - 1.001), a = Math.min(Math.abs(angle) / TURN, na - 1.001), h = Math.min(high / HIGH, nh - 1.001), i = w | 0, j = a | 0, k = h | 0, p = w - i, q = a - j, r = h - k, n = (k * nw + i) * na + j, m = n + nw * na, f = o => (g[o] * (1 - q) + g[o + 1] * q) * (1 - p) + (g[o + na] * (1 - q) + g[o + na + 1] * q) * p; return f(n) * (1 - r) + f(m) * r; };
 
     /* A trip along a line of points, as the weather wants it.  E: the route engine, wx: the forecast, t0: hours, still: no current.

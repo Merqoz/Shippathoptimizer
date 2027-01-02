@@ -22,7 +22,7 @@ function workerMain(E, SHIPS) {
     const zones = p.zones || [], g = graph(p.mast, p.draft, zones), piece = chart.world ? E.sharedWater(g, p.from, p.to) : g.main, from = E.nearestNode(g, ...p.from, piece), to = E.nearestNode(g, ...p.to, piece);
     if (from === to) throw new Error('Start and finish are the same place, or too close together for this chart.');
     const some = k => zones.filter(z => z.kind === k).map(z => [z.x, z.y, z.r]), quiet = some('engine'), loud = some('motor'), motor = !!p.ship, engine = p.rule === 'sail' && !motor ? 0 : p.engine, out = zones.filter(z => z.kind === 'out').map(z => [z.x, z.y, Math.PI * z.r * z.r / 1e6]);
-    return [g, boat(p), { from, to, t0: p.t0, limit: motor ? 0 : p.limit, gust: motor ? 0 : p.gust, wave: motor ? 0 : p.wave, zigzag: motor ? 0 : p.zigzag / 60, still: !p.tide, tack: p.tack / 3600, engine, only: p.rule === 'engine' || motor, least: p.least, reef: [p.reef1, p.reef2 ? Math.max(p.reef1, p.reef2) : Infinity], room: p.room, dock: chart.cell > 125 ? [false, false] : p.dock, count: p.count, minApart: p.apart / 100,
+    return [g, boat(p), { from, to, t0: p.t0, limit: p.limit, gust: p.gust, wave: p.wave, zigzag: motor ? 0 : p.zigzag / 60, still: !p.tide, tack: p.tack / 3600, engine, only: p.rule === 'engine' || motor, least: p.least, reef: [p.reef1, p.reef2 ? Math.max(p.reef1, p.reef2) : Infinity], room: p.room, dock: chart.cell > 125 ? [false, false] : p.dock, count: p.count, minApart: p.apart / 100,
       islands: out.length ? [...chart.islands, ...out].sort((a, b) => b[2] - a[2]) : chart.islands, minIsland: g.scale * g.scale, slowest: 2.2, quiet, hush: quiet.length ? E.hush(g, quiet) : null, loud, roar: engine && loud.length ? E.hush(g, loud) : null, piece }];
   }
 
